@@ -749,6 +749,15 @@ SearchAllLogsCheckBox_Changed(
 
     private CancellationTokenSource? _exportCancellation;
 
+    // Only reopens Explorer if it's been a while since the last download
+    // -- without this, downloading several log groups back to back (or
+    // clicking a group's own Download right after the bulk one) popped a
+    // fresh window every single time, on top of the same folder already
+    // open from the previous download. Static, not per-view-instance, so
+    // it holds even if the module gets recreated when switching tabs.
+    private static DateTime? _lastDownloadFolderOpenedUtc;
+    private static readonly TimeSpan ReopenDownloadFolderAfter = TimeSpan.FromMinutes(10);
+
     // Each group's header carries its own checkbox (LogGroupResult.IsSelected)
     // -- with at least one checked, the two bulk buttons below limit
     // themselves to just the checked group(s), same idea as S3 Explorer's
@@ -865,28 +874,50 @@ SearchAllLogsCheckBox_Changed(
         {
             _exportCancellation = new CancellationTokenSource();
 
-            var exportFolder =
+            // One stable folder for every CloudWatch log download, ever --
+            // not a fresh dated subfolder each time, which used to scatter
+            // past downloads across dozens of folders with nothing to
+            // browse them together by. Each download still gets a unique
+            // name within it (timestamp + group), so repeat downloads
+            // never collide or overwrite an earlier one.
+            var rootFolder =
                 Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                     "Downloads",
                     "KubaToolKit",
-                    "CloudWatchLogs",
-                    DateTime.Now.ToString("yyyy-MM-dd_HHmmss"));
+                    "CloudWatchLogs");
 
-            Directory.CreateDirectory(exportFolder);
+            Directory.CreateDirectory(rootFolder);
+
+            var downloadLabel = BuildDownloadLabel(groups);
+
+            string resultPath;
 
             if (singleFile)
             {
-                await ExportAsSingleFileAsync(groups, exportFolder, _exportCancellation.Token);
+                resultPath = await ExportAsSingleFileAsync(groups, rootFolder, downloadLabel, _exportCancellation.Token);
             }
             else
             {
-                await ExportAsOneFilePerEntryAsync(groups, exportFolder, _exportCancellation.Token);
+                resultPath = await ExportAsOneFilePerEntryAsync(groups, rootFolder, downloadLabel, _exportCancellation.Token);
             }
 
             SearchProgressBar.Value = 0;
 
-            Process.Start(new ProcessStartInfo { FileName = exportFolder, UseShellExecute = true });
+            Logger.Debug($"CloudWatchLogsView: log download finished -- {resultPath}");
+
+            var sinceLastOpen = DateTime.UtcNow - (_lastDownloadFolderOpenedUtc ?? DateTime.MinValue);
+
+            if (sinceLastOpen > ReopenDownloadFolderAfter)
+            {
+                // Opens the shared root, not the specific file/subfolder
+                // just written -- every past download lives in there too,
+                // which is the whole point of no longer scattering them
+                // across a fresh dated folder each time.
+                Process.Start(new ProcessStartInfo { FileName = rootFolder, UseShellExecute = true });
+
+                _lastDownloadFolderOpenedUtc = DateTime.UtcNow;
+            }
         }
         catch (OperationCanceledException)
         {
@@ -909,19 +940,25 @@ SearchAllLogsCheckBox_Changed(
         }
     }
 
-    // One local file per individual log line -- each group gets its own
-    // subfolder (so two groups can't collide on the same file names, and
-    // so hundreds/thousands of per-line files don't all land loose in one
-    // folder), named 0001_<timestamp>.log, 0002_<timestamp>.log, etc.
-    // Progress text is throttled to every few entries; updating it on
-    // every single one would otherwise dominate the time this takes when
-    // there are a lot of them.
-    private async Task
+    // One local file per individual log line, under a subfolder unique to
+    // this download (named after the group, or the group count, plus a
+    // timestamp -- so repeat downloads of the same group over time sit
+    // side by side under the shared root instead of overwriting each
+    // other) -- and one further subfolder per group inside that when more
+    // than one group is involved, so their files can't collide with each
+    // other either. Progress text is throttled to every few entries;
+    // updating it on every single one would otherwise dominate the time
+    // this takes when there are a lot of them.
+    private async Task<string>
     ExportAsOneFilePerEntryAsync(
         List<LogGroupResult> groups,
-        string exportFolder,
+        string rootFolder,
+        string downloadLabel,
         CancellationToken cancellationToken)
     {
+        var downloadFolder =
+            MakeUniqueFolder(rootFolder, $"{downloadLabel}_{DateTime.Now:yyyy-MM-dd_HHmmss}");
+
         var totalEntries = groups.Sum(group => group.Logs.Count);
         var written = 0;
 
@@ -931,8 +968,8 @@ SearchAllLogsCheckBox_Changed(
 
             var groupFolder =
                 groups.Count > 1
-                    ? Path.Combine(exportFolder, SanitizeFileName(displayName))
-                    : exportFolder;
+                    ? Path.Combine(downloadFolder, SanitizeFileName(displayName))
+                    : downloadFolder;
 
             Directory.CreateDirectory(groupFolder);
 
@@ -962,19 +999,26 @@ SearchAllLogsCheckBox_Changed(
             }
         }
 
-        ProgressTextBlock.Text = $"Downloaded {totalEntries} log(s) to {exportFolder}";
+        ProgressTextBlock.Text = $"Downloaded {totalEntries} log(s) to {downloadFolder}";
+
+        return downloadFolder;
     }
 
     // A single combined file, each group's lines under its own "====
     // <group> ====" header so the file stays readable without the
-    // Expanders' own grouping to lean on.
-    private async Task
+    // Expanders' own grouping to lean on. Named after the group (or the
+    // group count) plus a timestamp, directly in the shared root -- no
+    // subfolder needed for just one file, but still unique enough that
+    // repeat downloads never overwrite an earlier one.
+    private async Task<string>
     ExportAsSingleFileAsync(
         List<LogGroupResult> groups,
-        string exportFolder,
+        string rootFolder,
+        string downloadLabel,
         CancellationToken cancellationToken)
     {
-        var filePath = Path.Combine(exportFolder, "cloudwatch-logs.log");
+        var filePath =
+            MakeUniqueFilePath(rootFolder, $"{downloadLabel}_{DateTime.Now:yyyy-MM-dd_HHmmss}", ".log");
 
         await using var writer = new StreamWriter(filePath);
 
@@ -1010,6 +1054,8 @@ SearchAllLogsCheckBox_Changed(
         var totalLines = groups.Sum(group => group.Logs.Count);
 
         ProgressTextBlock.Text = $"Downloaded {totalLines} log(s) from {total} group(s) to {filePath}";
+
+        return filePath;
     }
 
     private static IEnumerable<string>
@@ -1018,6 +1064,51 @@ SearchAllLogsCheckBox_Changed(
         group.Logs
             .OrderBy(entry => entry.Timestamp)
             .Select(entry => $"{entry.Timestamp}  {entry.Message}");
+
+    // "3 log groups" or a single group's own display name, sanitized --
+    // what each download's unique file/folder name is built from, so it
+    // reads as something meaningful rather than just a timestamp.
+    private static string
+    BuildDownloadLabel(
+        List<LogGroupResult> groups) =>
+        groups.Count == 1
+            ? SanitizeFileName(LogGroupNameConverter.Strip(groups[0].LogGroup))
+            : $"{groups.Count}-groups";
+
+    private static string
+    MakeUniqueFolder(
+        string rootFolder,
+        string baseName)
+    {
+        var folder = Path.Combine(rootFolder, baseName);
+        var counter = 1;
+
+        while (Directory.Exists(folder))
+        {
+            folder = Path.Combine(rootFolder, $"{baseName} ({++counter})");
+        }
+
+        Directory.CreateDirectory(folder);
+
+        return folder;
+    }
+
+    private static string
+    MakeUniqueFilePath(
+        string folder,
+        string baseName,
+        string extension)
+    {
+        var filePath = Path.Combine(folder, baseName + extension);
+        var counter = 1;
+
+        while (File.Exists(filePath))
+        {
+            filePath = Path.Combine(folder, $"{baseName} ({++counter}){extension}");
+        }
+
+        return filePath;
+    }
 
     private void
     SetDownloadButtonsEnabled(
