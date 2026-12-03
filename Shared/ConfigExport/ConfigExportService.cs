@@ -50,9 +50,17 @@ public class ConfigExportService
         string filePath) =>
         File.WriteAllText(filePath, JsonSerializer.Serialize(bundle, SerializerOptions));
 
+    // shouldOverwriteCollection is asked once per collection name already
+    // present locally -- true overwrites that collection's file with the
+    // imported one, false skips importing it. Left null (the default),
+    // every such collision is skipped, same as Environments/Wiki/
+    // Incidents below already do. Kept as a callback rather than a
+    // message box call here so this service stays UI-agnostic; the
+    // actual prompting lives in ConfigExportWindow.
     public ConfigImportSummary
     Import(
-        string filePath)
+        string filePath,
+        Func<string, bool>? shouldOverwriteCollection = null)
     {
         var bundle =
             JsonSerializer.Deserialize<ConfigExportBundle>(File.ReadAllText(filePath), SerializerOptions)
@@ -60,7 +68,7 @@ public class ConfigExportService
 
         var summary = new ConfigImportSummary();
 
-        ImportCollections(bundle, summary);
+        ImportCollections(bundle, summary, shouldOverwriteCollection);
         ImportEnvironments(bundle, summary);
         ImportAtlassianSettings(bundle, summary);
         ImportWiki(bundle, summary);
@@ -217,7 +225,8 @@ public class ConfigExportService
     private static void
     ImportCollections(
         ConfigExportBundle bundle,
-        ConfigImportSummary summary)
+        ConfigImportSummary summary,
+        Func<string, bool>? shouldOverwriteCollection)
     {
         if (bundle.Collections.Count == 0)
         {
@@ -226,10 +235,37 @@ public class ConfigExportService
 
         Directory.CreateDirectory(CollectionStorageService.CollectionsFolder);
 
+        var existingByName = GetExistingCollectionPathsByName();
+
         foreach (var file in bundle.Collections)
         {
             if (file.Content == null)
             {
+                continue;
+            }
+
+            var name = file.Content["info"]?["name"]?.GetValue<string>();
+
+            // A name collision used to always get a " (2)" file alongside
+            // the existing one -- harmless on disk, but the two now show
+            // up as one duplicate-named collection in the tree (the same
+            // warning a sync-tool conflict copy triggers), which is what
+            // actually read as an "error" on import. Asking per name
+            // instead lets it genuinely replace the existing one when
+            // that's what's wanted.
+            if (!string.IsNullOrWhiteSpace(name)
+                && existingByName.TryGetValue(name, out var existingPath))
+            {
+                if (shouldOverwriteCollection?.Invoke(name) != true)
+                {
+                    summary.CollectionsSkippedExisting++;
+                    continue;
+                }
+
+                File.WriteAllText(existingPath, file.Content.ToJsonString(SerializerOptions));
+
+                summary.CollectionsOverwritten++;
+
                 continue;
             }
 
@@ -239,6 +275,38 @@ public class ConfigExportService
 
             summary.CollectionsImported++;
         }
+    }
+
+    private static Dictionary<string, string>
+    GetExistingCollectionPathsByName()
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        var folder = CollectionStorageService.CollectionsFolder;
+
+        if (!Directory.Exists(folder))
+        {
+            return result;
+        }
+
+        foreach (var file in Directory.GetFiles(folder, "*.json"))
+        {
+            try
+            {
+                var name = JsonNode.Parse(File.ReadAllText(file))?["info"]?["name"]?.GetValue<string>();
+
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    result[name] = file;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"ConfigExportService: failed to read existing collection '{file}'.", ex);
+            }
+        }
+
+        return result;
     }
 
     private static void

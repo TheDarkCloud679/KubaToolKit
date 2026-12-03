@@ -66,7 +66,7 @@ public partial class ConfigExportWindow
 
         try
         {
-            var summary = _service.Import(dialog.FileName);
+            var summary = _service.Import(dialog.FileName, ConfirmOverwriteCollection);
 
             AppMessageBox.Show(summary.ToDisplayText(), "Import configuration");
         }
@@ -77,4 +77,14 @@ public partial class ConfigExportWindow
             AppMessageBox.Show(ex.Message, "Import error");
         }
     }
+
+    private static bool
+    ConfirmOverwriteCollection(
+        string name) =>
+        AppMessageBox.Show(
+            $"A collection named \"{name}\" already exists here. Overwrite it with the imported version?",
+            "Collection already exists",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question)
+        == MessageBoxResult.Yes;
 }

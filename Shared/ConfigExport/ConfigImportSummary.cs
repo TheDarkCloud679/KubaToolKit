@@ -3,12 +3,17 @@ using System.Text;
 namespace KubaToolKit.Shared.ConfigExport;
 
 // What ConfigExportService.Import actually did, for the one message box
-// ConfigExportWindow shows afterwards -- everything here is additive
-// (nothing imported ever overwrites or deletes existing data), so the
-// "skipped" counts are informational, not failures.
+// ConfigExportWindow shows afterwards. Everything is additive (never
+// overwrites or deletes existing data) except a collection whose name
+// collides with one already here, which the user is asked about by
+// name as it's found -- CollectionsOverwritten counts how many of those
+// they said yes to; the rest of the "skipped" counts are informational,
+// not failures.
 public class ConfigImportSummary
 {
     public int CollectionsImported { get; set; }
+    public int CollectionsOverwritten { get; set; }
+    public int CollectionsSkippedExisting { get; set; }
     public int EnvironmentsImported { get; set; }
     public int EnvironmentsSkippedExisting { get; set; }
     public bool AtlassianBaseUrlApplied { get; set; }
@@ -24,7 +29,11 @@ public class ConfigImportSummary
     {
         var lines = new StringBuilder();
 
-        lines.AppendLine($"Collections: {CollectionsImported} added.");
+        lines.AppendLine(
+            CollectionsOverwritten > 0 || CollectionsSkippedExisting > 0
+                ? $"Collections: {CollectionsImported} added, {CollectionsOverwritten} overwritten, "
+                    + $"{CollectionsSkippedExisting} skipped (kept the existing one)."
+                : $"Collections: {CollectionsImported} added.");
 
         lines.AppendLine(
             EnvironmentsSkippedExisting > 0
