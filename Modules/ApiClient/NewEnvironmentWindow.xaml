@@ -28,14 +28,7 @@
             x:Name="BlankTemplateRadio"
             GroupName="Template"
             Content="Blank"
-            Margin="0,0,0,14"/>
-
-        <TextBlock
-            FontSize="11"
-            TextWrapping="Wrap"
-            Margin="0,0,0,16"
-            Foreground="{StaticResource TextMutedBrush}"
-            Text="Copies the template's variable names and Get Token setup (same auth method) -- only the variables start blank, to fill in via Sync from AWS or by hand."/>
+            Margin="0,0,0,16"/>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="Cancel" Width="90" Margin="0,0,8,0" Click="CancelButton_Click"/>

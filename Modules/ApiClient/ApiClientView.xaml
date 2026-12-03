@@ -1104,14 +1104,6 @@
                                     <ComboBoxItem Content="API Key"/>
                                 </ComboBox>
 
-                                <TextBlock
-                                    x:Name="InheritAuthPanel"
-                                    Margin="0,10,0,0"
-                                    TextWrapping="Wrap"
-                                    FontSize="12"
-                                    Foreground="{StaticResource TextSecondaryBrush}"
-                                    Text="Computed at send time from the parent folder or collection's authentication (right-click it &#8594; «Edit authentication»)."/>
-
                                 <StackPanel
                                     x:Name="BearerAuthPanel"
                                     Margin="0,10,0,0"

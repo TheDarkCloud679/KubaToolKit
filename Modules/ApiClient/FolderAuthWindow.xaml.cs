@@ -51,25 +51,19 @@ public partial class FolderAuthWindow
         object sender,
         SelectionChangedEventArgs e)
     {
-        if (InheritAuthPanel == null
-            || BearerAuthPanel == null
+        if (BearerAuthPanel == null
             || BasicAuthPanel == null
             || ApiKeyAuthPanel == null)
         {
             return;
         }
 
-        InheritAuthPanel.Visibility = Visibility.Collapsed;
         BearerAuthPanel.Visibility = Visibility.Collapsed;
         BasicAuthPanel.Visibility = Visibility.Collapsed;
         ApiKeyAuthPanel.Visibility = Visibility.Collapsed;
 
         switch (AuthTypeCombo.SelectedIndex)
         {
-            case 0:
-                InheritAuthPanel.Visibility = Visibility.Visible;
-                break;
-
             case 2:
                 BearerAuthPanel.Visibility = Visibility.Visible;
                 break;
