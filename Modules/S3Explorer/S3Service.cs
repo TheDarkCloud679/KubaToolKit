@@ -1141,4 +1141,24 @@ DeleteFile(
                 response.IsTruncated == true ? response.NextContinuationToken : null
         };
     }
+
+    // True when key is the only real file under its own folder/prefix --
+    // reuses GetFiles' own listing (same delimiter, same folder-marker
+    // exclusion) rather than a separate query, so this agrees with
+    // whatever the grid itself would show for that folder.
+    public async Task<bool>
+    IsLastFileInFolder(
+        string profile,
+        string bucketName,
+        string key)
+    {
+        var lastSlash = key.LastIndexOf('/');
+        var prefix = lastSlash >= 0 ? key[..(lastSlash + 1)] : "";
+
+        var page = await GetFiles(profile, bucketName, prefix);
+
+        return page.NextContinuationToken == null
+            && page.Items.Count == 1
+            && page.Items[0].Key == key;
+    }
 }

@@ -1514,17 +1514,34 @@ S3DeleteFile_Click(object sender, RoutedEventArgs e)
             {
                 return;
             }
+
+            var bucket = BucketCombo.SelectedItem?.ToString();
+
+            // Other systems can rely on a folder/prefix existing at all
+            // (listing it, writing new files into it) without expecting
+            // S3's own "folders are just key prefixes" quirk -- deleting
+            // the one file left in it makes the prefix vanish with
+            // nothing to warn them it ever did. Worth a stronger prompt
+            // here, since by the time that shows up as an error somewhere
+            // else there's nothing left in S3 to point back at this.
+            var isLastFile =
+                await _s3Service.IsLastFileInFolder(_currentProfile!, bucket!, file.Key);
+
             var confirm =
                 AppMessageBox.Show(
-                    $"Delete '{file.Name}' ?",
+                    isLastFile
+                        ? $"Delete '{file.Name}' ? It's the last file in this folder -- other "
+                            + "systems expecting the folder to still exist may break once it's empty."
+                        : $"Delete '{file.Name}' ?",
                     "Confirm delete",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Warning);
+
             if (confirm != MessageBoxResult.Yes)
             {
                 return;
             }
-            var bucket = BucketCombo.SelectedItem?.ToString();
+
             await _s3Service.DeleteFile(_currentProfile!, bucket!, file.Key);
             await RefreshCurrentFolder();
         }
