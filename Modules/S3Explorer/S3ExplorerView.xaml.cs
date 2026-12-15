@@ -607,6 +607,24 @@ ClearSearchRoot(
             return;
         }
 
+        // A hard ceiling, not just a "are you sure" -- downloading and
+        // holding this many files in memory at once isn't something to
+        // let through even with confirmation. Right-clicking a more
+        // specific folder and choosing "Search from here" narrows the
+        // scope down before trying again.
+        if (candidates.Count > 2000)
+        {
+            AppMessageBox.Show(
+                $"This scope has {candidates.Count} .json/.xml files -- too many to load for a content "
+                + "search. Right-click a more specific folder and choose \"Search from here\" to narrow "
+                + "it down first.",
+                "Scope too large",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+
+            return;
+        }
+
         if (candidates.Count > 100)
         {
             var confirmed =
