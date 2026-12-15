@@ -33,7 +33,8 @@ public partial class
     FileViewerWindow(
         string title,
         string content,
-        string? subtitle = null)
+        string? subtitle = null,
+        string? initialSearchText = null)
     {
         InitializeComponent();
 
@@ -102,6 +103,24 @@ public partial class
 
         PreviewKeyDown +=
         FileViewerWindow_PreviewKeyDown;
+
+        // Opened from a content search result -- land straight on the
+        // first match already selected and scrolled into view, same as
+        // Ctrl+F would, instead of making the user retype what they just
+        // searched for. Deferred to Loaded: ScrollToLine needs the editor
+        // to have actually been laid out at least once first.
+        if (!string.IsNullOrWhiteSpace(initialSearchText))
+        {
+            SearchPanel.Visibility =
+                Visibility.Visible;
+
+            SearchTextBox.Text =
+                initialSearchText;
+
+            Loaded +=
+                (_, _) =>
+                    FindNext_Click(this, new RoutedEventArgs());
+        }
     }
 
     private JsonCardViewResult?

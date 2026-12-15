@@ -632,96 +632,58 @@ ReadArchiveFile(
         .ToList();
     }
 
-    // .json/.xml only for now -- most of what's actually in these
-    // buckets, and both are plain text, so a straight substring check
-    // against the downloaded content is enough without needing to
-    // understand either format. Every matching-extension file under the
-    // prefix gets downloaded and read in full to check it, so this is far
-    // heavier than the key-only SearchFiles above -- capped the same way
-    // (100 results) and skips anything too big to be a sane text file to
-    // begin with, rather than pulling a huge binary-ish file into memory
-    // for nothing.
-    private static readonly HashSet<string> ContentSearchableExtensions =
+    // .json/.xml only for now -- most of what's actually in these buckets,
+    // and both are plain text, so a straight substring check against the
+    // downloaded content is enough without needing to understand either
+    // format. Shared between S3ExplorerView (building the candidate list
+    // for S3ContentSearchWindow) and LoadFileContents below.
+    public static readonly HashSet<string> ContentSearchableExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".json", ".xml" };
 
     private const long ContentSearchMaxFileSize = 10 * 1024 * 1024;
 
-    public async Task<List<S3ObjectItem>>
-    SearchFileContents(
+    // Downloads every file in the list and reads it as text, for
+    // S3ContentSearchWindow to then search in memory as the user types --
+    // one client for the whole batch rather than one per file. Anything
+    // over ContentSearchMaxFileSize is skipped (logged, not thrown) rather
+    // than pulling a huge, probably-not-actually-text file into memory for
+    // nothing; a single other failure (permissions, a deleted key) is
+    // likewise logged and skipped so it doesn't abort the whole batch.
+    public async Task<List<(S3ObjectItem Item, string Content)>>
+    LoadFileContents(
         string profile,
         string bucket,
-        string prefix,
-        string searchText,
+        List<S3ObjectItem> files,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        Logger.Debug(
-            $"S3Service: content search '{searchText}' (bucket '{bucket}', prefix '{prefix}').");
-
         var credentials = GetCredentials(profile);
 
         using var client = new AmazonS3Client(credentials, RegionEndpoint.EUWest3);
 
-        var results = new List<S3ObjectItem>();
-        var filesScanned = 0;
-        const int maxResults = 100;
-        string? continuationToken = null;
+        var results = new List<(S3ObjectItem, string)>();
 
-        do
+        for (var i = 0; i < files.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var response =
-                await client.ListObjectsV2Async(
-                    new ListObjectsV2Request
-                    {
-                        BucketName = bucket,
-                        Prefix = prefix ?? "",
-                        ContinuationToken = continuationToken
-                    },
-                    cancellationToken);
+            var file = files[i];
 
-            foreach (var item in response.S3Objects)
+            if (file.Size > ContentSearchMaxFileSize)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                if (results.Count >= maxResults)
-                {
-                    break;
-                }
-
-                var size = item.Size ?? 0;
-
-                if (!ContentSearchableExtensions.Contains(Path.GetExtension(item.Key))
-                    || size == 0
-                    || size > ContentSearchMaxFileSize)
-                {
-                    continue;
-                }
-
-                filesScanned++;
-                progress?.Report(filesScanned);
-
+                Logger.Debug($"S3Service: skipping '{file.Key}' ({file.Size} bytes), too large to load for content search.");
+            }
+            else
+            {
                 try
                 {
-                    using var getResponse =
-                        await client.GetObjectAsync(bucket, item.Key, cancellationToken);
+                    using var response = await client.GetObjectAsync(bucket, file.Key, cancellationToken);
 
-                    using var reader = new StreamReader(getResponse.ResponseStream);
+                    using var reader = new StreamReader(response.ResponseStream);
 
                     var content = await reader.ReadToEndAsync(cancellationToken);
 
-                    if (content.Contains(searchText, StringComparison.OrdinalIgnoreCase))
-                    {
-                        results.Add(
-                            new S3ObjectItem
-                            {
-                                Name = item.Key.Split('/').Last(),
-                                Key = item.Key,
-                                Size = size,
-                                LastModified = item.LastModified ?? DateTime.MinValue
-                            });
-                    }
+                    results.Add((file, content));
                 }
                 catch (OperationCanceledException)
                 {
@@ -729,21 +691,14 @@ ReadArchiveFile(
                 }
                 catch (Exception ex)
                 {
-                    Logger.Error($"S3Service: failed to read '{item.Key}' while searching its content.", ex);
+                    Logger.Error($"S3Service: failed to load '{file.Key}' for content search.", ex);
                 }
             }
 
-            if (results.Count >= maxResults)
-            {
-                break;
-            }
-
-            continuationToken =
-                response.IsTruncated == true ? response.NextContinuationToken : null;
+            progress?.Report(i + 1);
         }
-        while (continuationToken != null);
 
-        return results.OrderBy(x => x.Name).ToList();
+        return results;
     }
 
     private void

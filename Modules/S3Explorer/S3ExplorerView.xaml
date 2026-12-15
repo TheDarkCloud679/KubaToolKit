@@ -177,13 +177,14 @@
                     </StackPanel>
                 </Border>
 
-                <CheckBox
-                    x:Name="SearchFileContentCheckBox"
+                <Button
+                    x:Name="SearchFileContentButton"
                     Grid.Column="5"
                     Margin="16,0,0,0"
                     VerticalAlignment="Center"
-                    Content="Search file content"
-                    ToolTip="Also search inside .json/.xml files, not just their names -- slower, downloads and reads each one."/>
+                    Content="Search content..."
+                    Click="SearchFileContentButton_Click"
+                    ToolTip="Open a window to search inside .json/.xml files' content -- scoped to the current name search's results if there are any, otherwise everything under &quot;search from here&quot;."/>
             </Grid>
         </Border>
 

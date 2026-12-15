@@ -32,6 +32,13 @@ public partial class S3ExplorerView
     // enough files that this takes a while.
     private CancellationTokenSource? _s3LoadFilesCancellation;
 
+    // True right after RunSearchAsync populates _s3Files with a name
+    // search's results, false once it's back to a plain folder listing --
+    // SearchFileContentButton_Click reads this to decide whether to scope
+    // itself to just those results (refining a name search) or to
+    // everything under the current search prefix.
+    private bool _s3FilesAreSearchResults;
+
     public S3ExplorerView()
     {
         InitializeComponent();
@@ -157,6 +164,7 @@ LoadS3RootFolders()
                 null;
 
             _s3Files.Clear();
+            _s3FilesAreSearchResults = false;
 
             UpdateSelectionState();
 
@@ -539,11 +547,8 @@ RunSearchAsync(
             return;
         }
 
-        var searchContent = SearchFileContentCheckBox.IsChecked == true;
-
         Logger.Debug(
-            $"S3ExplorerView: search '{searchText}' (bucket '{bucket}', prefix '{_s3SearchPrefix}', "
-            + $"content={searchContent}).");
+            $"S3ExplorerView: search '{searchText}' (bucket '{bucket}', prefix '{_s3SearchPrefix}').");
 
         try
         {
@@ -558,35 +563,25 @@ RunSearchAsync(
 
             var progress =
                 new Progress<int>(
-                    value =>
+                    page =>
                     {
                         SearchProgressBar.IsIndeterminate =
                             true;
 
                         S3QueueText.Text =
-                            searchContent
-                                ? $"Searching file content... {value} scanned"
-                                : $"Searching S3... page {value}";
+                            $"Searching S3... page {page}";
                     });
 
             _s3SearchCancellation =
             new CancellationTokenSource();
             var results =
-                searchContent
-                    ? await _s3Service.SearchFileContents(
-                        _currentProfile,
-                        bucket,
-                        _s3SearchPrefix ?? "",
-                        searchText,
-                        progress,
-                        _s3SearchCancellation.Token)
-                    : await _s3Service.SearchFiles(
-                        _currentProfile,
-                        bucket,
-                        _s3SearchPrefix ?? "",
-                        searchText,
-                        progress,
-                        _s3SearchCancellation.Token);
+                await _s3Service.SearchFiles(
+                    _currentProfile,
+                    bucket,
+                    _s3SearchPrefix ?? "",
+                    searchText,
+                    progress,
+                    _s3SearchCancellation.Token);
             _s3Files.Clear();
             if (results.Count >= 100)
             {
@@ -605,8 +600,11 @@ RunSearchAsync(
             // Search results are a self-contained, already-capped (100)
             // set, not a folder listing -- cancel any folder-files load
             // still running from whichever folder was browsed last, and
-            // show this set's own count instead.
+            // show this set's own count instead. Remembered so "Search
+            // content..." knows to scope itself to just these results
+            // rather than re-listing the whole prefix.
             _s3LoadFilesCancellation?.Cancel();
+            _s3FilesAreSearchResults = true;
             UpdateLoadedFilesCountText();
 
             S3FilesGrid.ItemsSource =
@@ -640,6 +638,95 @@ RunSearchAsync(
             S3ProgressCard.Visibility =
                 Visibility.Collapsed;
         }
+    }
+
+    // Opens S3ContentSearchWindow, scoped to whichever candidate files
+    // make sense right now: if _s3Files currently holds a name search's
+    // results, just those (narrowing a name search down further by
+    // content); otherwise every .json/.xml file under the current search
+    // prefix, found the same way "search from here" scopes a name search.
+    private async void
+    SearchFileContentButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var bucket = BucketCombo.SelectedItem?.ToString();
+
+        if (string.IsNullOrWhiteSpace(_currentProfile) || string.IsNullOrWhiteSpace(bucket))
+        {
+            return;
+        }
+
+        List<S3ObjectItem> candidates;
+
+        try
+        {
+            if (_s3FilesAreSearchResults && _s3Files.Count > 0)
+            {
+                candidates =
+                    _s3Files
+                        .Where(f => S3Service.ContentSearchableExtensions.Contains(Path.GetExtension(f.Key)))
+                        .ToList();
+            }
+            else
+            {
+                SearchFileContentButton.IsEnabled = false;
+
+                var allFiles =
+                    await _s3Service.ListAllObjectsRecursive(_currentProfile, bucket, _s3SearchPrefix ?? "");
+
+                candidates =
+                    allFiles
+                        .Where(f => S3Service.ContentSearchableExtensions.Contains(Path.GetExtension(f.Key)))
+                        .ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("S3ExplorerView: failed to list candidate files for content search.", ex);
+
+            AppMessageBox.Show(ex.ToString(), "Search content error");
+
+            return;
+        }
+        finally
+        {
+            SearchFileContentButton.IsEnabled = true;
+        }
+
+        if (candidates.Count == 0)
+        {
+            AppMessageBox.Show(
+                "No .json/.xml files found in this scope.",
+                "Search file content");
+
+            return;
+        }
+
+        if (candidates.Count > 100)
+        {
+            var confirmed =
+                AppMessageBox.Show(
+                    $"This will download and scan {candidates.Count} files -- that can take a while and "
+                    + "use a fair amount of memory. Continue?",
+                    "Large scope",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning)
+                == MessageBoxResult.Yes;
+
+            if (!confirmed)
+            {
+                return;
+            }
+        }
+
+        var window =
+            new S3ContentSearchWindow(_s3Service, _currentProfile, bucket, candidates)
+            {
+                Owner = Window.GetWindow(this)
+            };
+
+        window.Show();
     }
 
     private void
@@ -797,6 +884,7 @@ RefreshCurrentFolder()
         var cancellationToken = _s3LoadFilesCancellation.Token;
 
         _s3Files.Clear();
+        _s3FilesAreSearchResults = false;
 
         S3CancelLoadFilesButton.Visibility = Visibility.Visible;
 
