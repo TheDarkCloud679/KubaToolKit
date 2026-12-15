@@ -97,6 +97,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*" MinWidth="0"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <Border
@@ -175,6 +176,14 @@
                             MouseLeftButtonUp="S3ClearSearchScope_Click"/>
                     </StackPanel>
                 </Border>
+
+                <CheckBox
+                    x:Name="SearchFileContentCheckBox"
+                    Grid.Column="5"
+                    Margin="16,0,0,0"
+                    VerticalAlignment="Center"
+                    Content="Search file content"
+                    ToolTip="Also search inside .json/.xml files, not just their names -- slower, downloads and reads each one."/>
             </Grid>
         </Border>
 

@@ -539,8 +539,11 @@ RunSearchAsync(
             return;
         }
 
+        var searchContent = SearchFileContentCheckBox.IsChecked == true;
+
         Logger.Debug(
-            $"S3ExplorerView: search '{searchText}' (bucket '{bucket}', prefix '{_s3SearchPrefix}').");
+            $"S3ExplorerView: search '{searchText}' (bucket '{bucket}', prefix '{_s3SearchPrefix}', "
+            + $"content={searchContent}).");
 
         try
         {
@@ -555,26 +558,35 @@ RunSearchAsync(
 
             var progress =
                 new Progress<int>(
-                    page =>
+                    value =>
                     {
                         SearchProgressBar.IsIndeterminate =
                             true;
 
                         S3QueueText.Text =
-                            $"Searching S3... page {page}";
+                            searchContent
+                                ? $"Searching file content... {value} scanned"
+                                : $"Searching S3... page {value}";
                     });
 
             _s3SearchCancellation =
             new CancellationTokenSource();
             var results =
-    await _s3Service
-        .SearchFiles(
-            _currentProfile,
-            bucket,
-            _s3SearchPrefix ?? "",
-            searchText,
-            progress,
-            _s3SearchCancellation.Token);
+                searchContent
+                    ? await _s3Service.SearchFileContents(
+                        _currentProfile,
+                        bucket,
+                        _s3SearchPrefix ?? "",
+                        searchText,
+                        progress,
+                        _s3SearchCancellation.Token)
+                    : await _s3Service.SearchFiles(
+                        _currentProfile,
+                        bucket,
+                        _s3SearchPrefix ?? "",
+                        searchText,
+                        progress,
+                        _s3SearchCancellation.Token);
             _s3Files.Clear();
             if (results.Count >= 100)
             {

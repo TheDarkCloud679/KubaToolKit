@@ -632,6 +632,119 @@ ReadArchiveFile(
         .ToList();
     }
 
+    // .json/.xml only for now -- most of what's actually in these
+    // buckets, and both are plain text, so a straight substring check
+    // against the downloaded content is enough without needing to
+    // understand either format. Every matching-extension file under the
+    // prefix gets downloaded and read in full to check it, so this is far
+    // heavier than the key-only SearchFiles above -- capped the same way
+    // (100 results) and skips anything too big to be a sane text file to
+    // begin with, rather than pulling a huge binary-ish file into memory
+    // for nothing.
+    private static readonly HashSet<string> ContentSearchableExtensions =
+        new(StringComparer.OrdinalIgnoreCase) { ".json", ".xml" };
+
+    private const long ContentSearchMaxFileSize = 10 * 1024 * 1024;
+
+    public async Task<List<S3ObjectItem>>
+    SearchFileContents(
+        string profile,
+        string bucket,
+        string prefix,
+        string searchText,
+        IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        Logger.Debug(
+            $"S3Service: content search '{searchText}' (bucket '{bucket}', prefix '{prefix}').");
+
+        var credentials = GetCredentials(profile);
+
+        using var client = new AmazonS3Client(credentials, RegionEndpoint.EUWest3);
+
+        var results = new List<S3ObjectItem>();
+        var filesScanned = 0;
+        const int maxResults = 100;
+        string? continuationToken = null;
+
+        do
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var response =
+                await client.ListObjectsV2Async(
+                    new ListObjectsV2Request
+                    {
+                        BucketName = bucket,
+                        Prefix = prefix ?? "",
+                        ContinuationToken = continuationToken
+                    },
+                    cancellationToken);
+
+            foreach (var item in response.S3Objects)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (results.Count >= maxResults)
+                {
+                    break;
+                }
+
+                var size = item.Size ?? 0;
+
+                if (!ContentSearchableExtensions.Contains(Path.GetExtension(item.Key))
+                    || size == 0
+                    || size > ContentSearchMaxFileSize)
+                {
+                    continue;
+                }
+
+                filesScanned++;
+                progress?.Report(filesScanned);
+
+                try
+                {
+                    using var getResponse =
+                        await client.GetObjectAsync(bucket, item.Key, cancellationToken);
+
+                    using var reader = new StreamReader(getResponse.ResponseStream);
+
+                    var content = await reader.ReadToEndAsync(cancellationToken);
+
+                    if (content.Contains(searchText, StringComparison.OrdinalIgnoreCase))
+                    {
+                        results.Add(
+                            new S3ObjectItem
+                            {
+                                Name = item.Key.Split('/').Last(),
+                                Key = item.Key,
+                                Size = size,
+                                LastModified = item.LastModified ?? DateTime.MinValue
+                            });
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error($"S3Service: failed to read '{item.Key}' while searching its content.", ex);
+                }
+            }
+
+            if (results.Count >= maxResults)
+            {
+                break;
+            }
+
+            continuationToken =
+                response.IsTruncated == true ? response.NextContinuationToken : null;
+        }
+        while (continuationToken != null);
+
+        return results.OrderBy(x => x.Name).ToList();
+    }
 
     private void
      AddToTree(
