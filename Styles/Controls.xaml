@@ -1557,6 +1557,13 @@
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
         <Setter Property="ColumnHeaderHeight" Value="34"/>
         <Setter Property="RowHeight" Value="30"/>
+        <!-- DataGrid's own default is item-based scrolling, where a
+             ScrollViewer's VerticalOffset/ViewportHeight count ROWS, not
+             pixels, but MainWindow's wheel handler assumes pixels for
+             every ScrollViewer it finds; on a DataGrid that mismatch
+             turned one wheel notch into a jump of several rows, worse the
+             more rows there are. -->
+        <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel"/>
     </Style>
 
     <Style TargetType="DataGridColumnHeader">

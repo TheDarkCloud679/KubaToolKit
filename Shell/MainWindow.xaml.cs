@@ -830,7 +830,27 @@ MainWindow_PreviewMouseWheel(
         MouseWheelEventArgs e)
     {
         var linesPerNotch = ScrollSpeedBehavior.GetLinesPerNotch(scroll);
-        var pixelsPerNotch = linesPerNotch > 0 ? linesPerNotch * 16 : PixelsPerNotch;
+
+        double pixelsPerNotch;
+
+        if (linesPerNotch > 0)
+        {
+            pixelsPerNotch = linesPerNotch * 16;
+        }
+        else if (scroll.TemplatedParent is DataGrid && scroll.ViewportHeight > 0)
+        {
+            // A DataGrid's own internal ScrollViewer (now pixel-scrolling,
+            // see the DataGrid style) pages by exactly what's currently
+            // visible -- precise regardless of how many rows fit on
+            // screen, instead of a fixed distance that read as "way too
+            // far" the more rows a grid actually has loaded. Dragging the
+            // scrollbar itself is still the fast way to cover more ground.
+            pixelsPerNotch = scroll.ViewportHeight;
+        }
+        else
+        {
+            pixelsPerNotch = PixelsPerNotch;
+        }
 
         bool scrollingUp = e.Delta > 0;
         bool atTop = scroll.VerticalOffset <= 0;
