@@ -24,6 +24,8 @@ public partial class S3ExplorerView
     private ArchiveExplorerWindow? _archiveExplorer;
     private CancellationTokenSource? _downloadCancellation;
 
+    private const int ContentSearchMaxCandidates = 2000;
+
     // LoadFirstFilesPage pages through every ListObjectsV2 page itself
     // (1000 keys each) rather than stopping after the first and waiting
     // for a "Load more" click -- set while that loop is running so
@@ -576,13 +578,23 @@ ClearSearchRoot(
             {
                 SearchFileContentButton.IsEnabled = false;
 
-                var allFiles =
-                    await _s3Service.ListAllObjectsRecursive(_currentProfile, bucket, _s3SearchPrefix ?? "");
+                S3ProgressCard.Visibility = Visibility.Visible;
+                SearchProgressBar.IsIndeterminate = true;
+                S3LoadingText.Visibility = Visibility.Collapsed;
 
+                var progress =
+                    new Progress<int>(page => S3QueueText.Text = $"Listing files for content search... page {page}");
+
+                // Filters to .json/.xml and stops early past the cap
+                // checked below -- no point listing further pages of a
+                // scope that's going to get rejected as too large anyway.
                 candidates =
-                    allFiles
-                        .Where(f => S3Service.ContentSearchableExtensions.Contains(Path.GetExtension(f.Key)))
-                        .ToList();
+                    await _s3Service.ListContentSearchCandidates(
+                        _currentProfile,
+                        bucket,
+                        _s3SearchPrefix ?? "",
+                        ContentSearchMaxCandidates,
+                        progress);
             }
         }
         catch (Exception ex)
@@ -596,6 +608,9 @@ ClearSearchRoot(
         finally
         {
             SearchFileContentButton.IsEnabled = true;
+
+            SearchProgressBar.IsIndeterminate = false;
+            S3ProgressCard.Visibility = Visibility.Collapsed;
         }
 
         if (candidates.Count == 0)
@@ -611,12 +626,14 @@ ClearSearchRoot(
         // holding this many files in memory at once isn't something to
         // let through even with confirmation. Right-clicking a more
         // specific folder and choosing "Search from here" narrows the
-        // scope down before trying again.
-        if (candidates.Count > 2000)
+        // scope down before trying again. The exact count past this point
+        // is just wherever ListContentSearchCandidates happened to stop,
+        // not the scope's true total, hence "over" rather than "has".
+        if (candidates.Count > ContentSearchMaxCandidates)
         {
             AppMessageBox.Show(
-                $"This scope has {candidates.Count} .json/.xml files -- too many to load for a content "
-                + "search. Right-click a more specific folder and choose \"Search from here\" to narrow "
+                $"This scope has over {ContentSearchMaxCandidates} .json/.xml files -- too many to load for "
+                + "a content search. Right-click a more specific folder and choose \"Search from here\" to narrow "
                 + "it down first.",
                 "Scope too large",
                 MessageBoxButton.OK,

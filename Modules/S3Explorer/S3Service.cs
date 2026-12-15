@@ -974,6 +974,74 @@ DeleteFile(
         return results;
     }
 
+    // Like ListAllObjectsRecursive, but filters to .json/.xml while paging
+    // and stops as soon as more than maxResults match -- the caller treats
+    // going over that as a hard "too large, narrow the scope" rejection
+    // anyway, so there's no point listing (and paying for) further pages
+    // just to throw the result away.
+    public async Task<List<S3ObjectItem>>
+    ListContentSearchCandidates(
+        string profile,
+        string bucket,
+        string prefix,
+        int maxResults,
+        IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var credentials =
+            GetCredentials(profile);
+
+        using var client =
+            new AmazonS3Client(credentials, RegionEndpoint.EUWest3);
+
+        var results = new List<S3ObjectItem>();
+        var pagesProcessed = 0;
+        string? continuationToken = null;
+
+        do
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var response =
+                await client.ListObjectsV2Async(
+                    new ListObjectsV2Request
+                    {
+                        BucketName = bucket,
+                        Prefix = prefix,
+                        ContinuationToken = continuationToken
+                    },
+                    cancellationToken);
+
+            results.AddRange(
+                response.S3Objects
+                    .Where(x => (x.Size ?? 0) > 0
+                        && ContentSearchableExtensions.Contains(Path.GetExtension(x.Key)))
+                    .Select(x => new S3ObjectItem
+                    {
+                        Name = x.Key.Split('/').Last(),
+                        Key = x.Key,
+                        Size = x.Size ?? 0,
+                        LastModified = x.LastModified ?? DateTime.MinValue
+                    }));
+
+            pagesProcessed++;
+            progress?.Report(pagesProcessed);
+
+            if (results.Count > maxResults)
+            {
+                break;
+            }
+
+            continuationToken =
+                response.IsTruncated == true
+                    ? response.NextContinuationToken
+                    : null;
+        }
+        while (continuationToken != null);
+
+        return results;
+    }
+
     // Streams each object straight from S3 into its zip entry -- no
     // intermediate temp files, and download + compression happen
     // together as the bytes flow through, instead of two separate
