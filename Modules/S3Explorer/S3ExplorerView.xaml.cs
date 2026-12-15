@@ -45,6 +45,16 @@ public partial class S3ExplorerView
     OnProfileChanged(
         string? profile)
     {
+        // MainWindow calls this every time the S3 module becomes the
+        // active one, not just when the profile actually changed --
+        // reloading the bucket list from scratch every time reset the
+        // selected bucket (and whatever folder was open in it) back to
+        // square one on every switch away and back, for no reason.
+        if (profile == _currentProfile && BucketCombo.ItemsSource != null)
+        {
+            return;
+        }
+
         _currentProfile =
             profile;
 
