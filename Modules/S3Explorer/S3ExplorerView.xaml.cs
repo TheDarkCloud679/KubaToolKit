@@ -25,14 +25,12 @@ public partial class S3ExplorerView
     private CancellationTokenSource? _downloadCancellation;
     private CancellationTokenSource? _s3SearchCancellation;
 
-    // Set from the current folder listing's own NextContinuationToken --
-    // null once there's nothing left on the server to load. Drives the
-    // "Load more" button rather than this view (or GetFiles) ever trying
-    // to fetch an entire huge prefix in one shot.
-    private string? _s3NextContinuationToken;
-    private bool _s3LoadingMoreFiles;
-    private string? _s3LoadMoreBucket;
-    private string? _s3LoadMorePrefix;
+    // LoadFirstFilesPage pages through every ListObjectsV2 page itself
+    // (1000 keys each) rather than stopping after the first and waiting
+    // for a "Load more" click -- set while that loop is running so
+    // CancelLoadS3Files_Click has something to cancel on a folder with
+    // enough files that this takes a while.
+    private CancellationTokenSource? _s3LoadFilesCancellation;
 
     public S3ExplorerView()
     {
@@ -593,10 +591,11 @@ RunSearchAsync(
             }
 
             // Search results are a self-contained, already-capped (100)
-            // set, not a folder-listing page -- clear any pending "Load
-            // more" left over from whichever folder was browsed last.
-            _s3NextContinuationToken = null;
-            UpdateLoadMoreState();
+            // set, not a folder listing -- cancel any folder-files load
+            // still running from whichever folder was browsed last, and
+            // show this set's own count instead.
+            _s3LoadFilesCancellation?.Cancel();
+            UpdateLoadedFilesCountText();
 
             S3FilesGrid.ItemsSource =
                 _s3Files;
@@ -766,7 +765,12 @@ RefreshCurrentFolder()
     // Shared by RefreshCurrentFolder (tree selection) and NavigateToPrefix
     // (breadcrumb click) -- always the FIRST page of a (new) folder, which
     // is also the one moment it's safe to blow away whatever was loaded
-    // before. LoadMoreS3Files_Click appends on top of this instead.
+    // before. Keeps paging through ListObjectsV2 (1000 keys per call)
+    // itself until there's nothing left on the server, rather than
+    // stopping after one page and waiting for a "Load more" click --
+    // each page still lands in the grid as it arrives, so a huge folder
+    // fills in progressively instead of the UI looking frozen.
+    // CancelLoadS3Files_Click lets a huge folder be backed out of early.
     private async Task
     LoadFirstFilesPage(
         string bucket,
@@ -776,84 +780,67 @@ RefreshCurrentFolder()
         // otherwise silently hide everything in the new one.
         S3FilterTextBox.Text = "";
 
-        var page =
-            await _s3Service.GetFiles(_currentProfile!, bucket, prefix);
+        _s3LoadFilesCancellation?.Cancel();
+        _s3LoadFilesCancellation = new CancellationTokenSource();
+        var cancellationToken = _s3LoadFilesCancellation.Token;
 
         _s3Files.Clear();
 
-        foreach (var file in page.Items)
-        {
-            _s3Files.Add(file);
-        }
-
-        _s3LoadMoreBucket = bucket;
-        _s3LoadMorePrefix = prefix;
-        _s3NextContinuationToken = page.NextContinuationToken;
-
-        UpdateLoadMoreState();
-    }
-
-    private void
-    UpdateLoadMoreState()
-    {
-        S3LoadMoreButton.Visibility =
-            _s3NextContinuationToken != null ? Visibility.Visible : Visibility.Collapsed;
-
-        S3FilesLoadedCountText.Text =
-            _s3Files.Count == 1 ? "1 file loaded" : $"{_s3Files.Count} files loaded";
-    }
-
-    private async void
-    LoadMoreS3Files_Click(
-        object sender,
-        RoutedEventArgs e)
-    {
-        if (_s3LoadingMoreFiles
-            || _s3NextContinuationToken == null
-            || _s3LoadMoreBucket == null
-            || _s3LoadMorePrefix == null
-            || string.IsNullOrWhiteSpace(_currentProfile))
-        {
-            return;
-        }
-
-        _s3LoadingMoreFiles = true;
-        S3LoadMoreButton.IsEnabled = false;
+        S3CancelLoadFilesButton.Visibility = Visibility.Visible;
 
         try
         {
-            var page =
-                await _s3Service.GetFiles(
-                    _currentProfile,
-                    _s3LoadMoreBucket,
-                    _s3LoadMorePrefix,
-                    _s3NextContinuationToken);
+            string? continuationToken = null;
 
-            foreach (var file in page.Items)
+            do
             {
-                _s3Files.Add(file);
+                var page =
+                    await _s3Service.GetFiles(
+                        _currentProfile!,
+                        bucket,
+                        prefix,
+                        continuationToken,
+                        cancellationToken);
+
+                foreach (var file in page.Items)
+                {
+                    _s3Files.Add(file);
+                }
+
+                continuationToken = page.NextContinuationToken;
+
+                UpdateLoadedFilesCountText(stillLoading: continuationToken != null);
             }
-
-            _s3NextContinuationToken = page.NextContinuationToken;
-
-            UpdateLoadMoreState();
-
-            Dispatcher.BeginInvoke(
-                new Action(() => DataGridSortHelper.RefreshColumnWidths(S3FilesGrid)),
-                System.Windows.Threading.DispatcherPriority.Loaded);
+            while (continuationToken != null);
         }
-        catch (Exception ex)
+        catch (OperationCanceledException)
         {
-            Logger.Error("S3ExplorerView: failed to load more files.", ex);
-
-            AppMessageBox.Show(ex.ToString(), "S3 - load more");
+            Logger.Debug($"S3ExplorerView: file listing cancelled ({_s3Files.Count} file(s) loaded so far).");
         }
         finally
         {
-            _s3LoadingMoreFiles = false;
-            S3LoadMoreButton.IsEnabled = true;
+            _s3LoadFilesCancellation = null;
+
+            S3CancelLoadFilesButton.Visibility = Visibility.Collapsed;
+
+            UpdateLoadedFilesCountText();
         }
     }
+
+    private void
+    UpdateLoadedFilesCountText(
+        bool stillLoading = false)
+    {
+        var countText = _s3Files.Count == 1 ? "1 file loaded" : $"{_s3Files.Count} files loaded";
+
+        S3FilesLoadedCountText.Text = stillLoading ? $"{countText}..." : countText;
+    }
+
+    private void
+    CancelLoadS3Files_Click(
+        object sender,
+        RoutedEventArgs e) =>
+        _s3LoadFilesCancellation?.Cancel();
 
     // Filters whatever's currently loaded (this page plus any appended via
     // Load More) -- instant, no extra AWS call. Separate from the deep

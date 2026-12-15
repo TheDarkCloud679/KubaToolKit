@@ -1088,7 +1088,8 @@ DeleteFile(
         string profile,
         string bucketName,
         string prefix,
-        string? continuationToken = null)
+        string? continuationToken = null,
+        CancellationToken cancellationToken = default)
     {
         var chain = new CredentialProfileStoreChain();
 
@@ -1109,7 +1110,7 @@ DeleteFile(
                 ContinuationToken = continuationToken
             };
 
-        var response = await client.ListObjectsV2Async(request);
+        var response = await client.ListObjectsV2Async(request, cancellationToken);
 
         var items =
             response
