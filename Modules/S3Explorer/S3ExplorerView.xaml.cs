@@ -23,7 +23,6 @@ public partial class S3ExplorerView
     private bool _isOpeningS3File;
     private ArchiveExplorerWindow? _archiveExplorer;
     private CancellationTokenSource? _downloadCancellation;
-    private CancellationTokenSource? _s3SearchCancellation;
 
     // LoadFirstFilesPage pages through every ListObjectsV2 page itself
     // (1000 keys each) rather than stopping after the first and waiting
@@ -31,13 +30,6 @@ public partial class S3ExplorerView
     // CancelLoadS3Files_Click has something to cancel on a folder with
     // enough files that this takes a while.
     private CancellationTokenSource? _s3LoadFilesCancellation;
-
-    // True right after RunSearchAsync populates _s3Files with a name
-    // search's results, false once it's back to a plain folder listing --
-    // SearchFileContentButton_Click reads this to decide whether to scope
-    // itself to just those results (refining a name search) or to
-    // everything under the current search prefix.
-    private bool _s3FilesAreSearchResults;
 
     public S3ExplorerView()
     {
@@ -164,7 +156,6 @@ LoadS3RootFolders()
                 null;
 
             _s3Files.Clear();
-            _s3FilesAreSearchResults = false;
 
             UpdateSelectionState();
 
@@ -532,119 +523,29 @@ ClearSearchRoot(
         }
     }
 
-    public async Task
-RunSearchAsync(
-    string searchText)
+    // Redirects the shared top Search bar here instead of running it as
+    // its own recursive AWS key search -- now that a folder's files all
+    // load at once (no more "Load more"), the instant, no-AWS-call filter
+    // below already covers searching by name, and "Search content..."
+    // covers going beyond this one folder when that's genuinely needed.
+    public void
+    RedirectToLocalFilter()
     {
-        var bucket =
-            BucketCombo
-                .SelectedItem?
-                .ToString();
+        AppMessageBox.Show(
+            "Use the filter box below the toolbar to search within this folder's files.",
+            "Search in S3 Explorer");
 
-        if (string.IsNullOrWhiteSpace(_currentProfile)
-            || string.IsNullOrWhiteSpace(bucket))
-        {
-            return;
-        }
+        S3FilterTextBox.Focus();
 
-        Logger.Debug(
-            $"S3ExplorerView: search '{searchText}' (bucket '{bucket}', prefix '{_s3SearchPrefix}').");
-
-        try
-        {
-            S3ProgressCard.Visibility =
-                Visibility.Visible;
-
-            SearchProgressBar.Value =
-                0;
-
-            S3LoadingText.Visibility =
-                Visibility.Collapsed;
-
-            var progress =
-                new Progress<int>(
-                    page =>
-                    {
-                        SearchProgressBar.IsIndeterminate =
-                            true;
-
-                        S3QueueText.Text =
-                            $"Searching S3... page {page}";
-                    });
-
-            _s3SearchCancellation =
-            new CancellationTokenSource();
-            var results =
-                await _s3Service.SearchFiles(
-                    _currentProfile,
-                    bucket,
-                    _s3SearchPrefix ?? "",
-                    searchText,
-                    progress,
-                    _s3SearchCancellation.Token);
-            _s3Files.Clear();
-            if (results.Count >= 100)
-            {
-                AppMessageBox.Show(
-                    "More than 100 files were found.\nPlease refine your search.",
-                    "Too many results",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-            }
-
-            foreach (var file in results)
-            {
-                _s3Files.Add(file);
-            }
-
-            // Search results are a self-contained, already-capped (100)
-            // set, not a folder listing -- cancel any folder-files load
-            // still running from whichever folder was browsed last, and
-            // show this set's own count instead. Remembered so "Search
-            // content..." knows to scope itself to just these results
-            // rather than re-listing the whole prefix.
-            _s3LoadFilesCancellation?.Cancel();
-            _s3FilesAreSearchResults = true;
-            UpdateLoadedFilesCountText();
-
-            S3FilesGrid.ItemsSource =
-                _s3Files;
-
-            UpdateSelectionState();
-
-            Logger.Info(
-                $"S3ExplorerView: search '{searchText}' completed, {results.Count} result(s).");
-
-            Dispatcher.BeginInvoke(
-                new Action(() => DataGridSortHelper.RefreshColumnWidths(S3FilesGrid)),
-                System.Windows.Threading.DispatcherPriority.Loaded);
-        }
-        catch (
-    OperationCanceledException)
-        {
-            Logger.Debug("S3ExplorerView: search canceled.");
-        }
-        catch (Exception ex)
-        {
-            Logger.Error($"S3ExplorerView: search '{searchText}' failed.", ex);
-
-            throw;
-        }
-        finally
-        {
-            SearchProgressBar.IsIndeterminate =
-                false;
-
-            S3ProgressCard.Visibility =
-                Visibility.Collapsed;
-        }
+        S3FilterTextBox.SelectAll();
     }
 
     // Opens S3ContentSearchWindow, scoped to whichever candidate files
-    // make sense right now: if _s3Files currently holds a name search's
-    // results, just those (narrowing a name search down further by
-    // content); otherwise every .json/.xml file under the current search
-    // prefix, found the same way "search from here" scopes a name search.
+    // make sense right now: if the filter box above the grid is currently
+    // narrowing this folder down by name, just the files it's showing
+    // (narrowing that down further by content); otherwise every .json/.xml
+    // file under the current search prefix, found the same way "search
+    // from here" scopes things.
     private async void
     SearchFileContentButton_Click(
         object sender,
@@ -661,10 +562,13 @@ RunSearchAsync(
 
         try
         {
-            if (_s3FilesAreSearchResults && _s3Files.Count > 0)
+            var filterText = S3FilterTextBox.Text.Trim();
+
+            if (!string.IsNullOrEmpty(filterText) && _s3Files.Count > 0)
             {
                 candidates =
                     _s3Files
+                        .Where(f => MatchesLocalFilter(f, filterText))
                         .Where(f => S3Service.ContentSearchableExtensions.Contains(Path.GetExtension(f.Key)))
                         .ToList();
             }
@@ -741,7 +645,6 @@ RunSearchAsync(
     CancelSearch()
     {
         _downloadCancellation?.Cancel();
-        _s3SearchCancellation?.Cancel();
     }
 
     private void
@@ -884,7 +787,6 @@ RefreshCurrentFolder()
         var cancellationToken = _s3LoadFilesCancellation.Token;
 
         _s3Files.Clear();
-        _s3FilesAreSearchResults = false;
 
         S3CancelLoadFilesButton.Visibility = Visibility.Visible;
 
@@ -942,10 +844,11 @@ RefreshCurrentFolder()
         RoutedEventArgs e) =>
         _s3LoadFilesCancellation?.Cancel();
 
-    // Filters whatever's currently loaded (this page plus any appended via
-    // Load More) -- instant, no extra AWS call. Separate from the deep
-    // Search (RunSearchAsync), which scans the server side across the
-    // whole prefix/bucket instead of just what's already on screen.
+    // Filters whatever's currently loaded for this folder -- instant, no
+    // AWS call -- which is what the shared top Search bar now redirects
+    // to (RedirectToLocalFilter) instead of running its own recursive
+    // search. "Search content..." reads this same text to scope itself to
+    // whatever this is currently showing.
     private void
     S3FilterTextBox_TextChanged(
         object sender,
@@ -957,9 +860,14 @@ RefreshCurrentFolder()
         view.Filter =
             string.IsNullOrEmpty(filterText)
                 ? null
-                : item => item is S3ObjectItem file
-                    && file.Name.Contains(filterText, StringComparison.OrdinalIgnoreCase);
+                : item => item is S3ObjectItem file && MatchesLocalFilter(file, filterText);
     }
+
+    private static bool
+    MatchesLocalFilter(
+        S3ObjectItem file,
+        string filterText) =>
+        file.Name.Contains(filterText, StringComparison.OrdinalIgnoreCase);
 
     private async Task
 OpenS3File(

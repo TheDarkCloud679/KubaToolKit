@@ -377,16 +377,7 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
         {
             if (S3ModeRadio?.IsChecked == true)
             {
-                SearchButton.IsEnabled = false;
-
-                try
-                {
-                    await _s3View.RunSearchAsync(SearchTextBox.Text);
-                }
-                finally
-                {
-                    SearchButton.IsEnabled = true;
-                }
+                _s3View.RedirectToLocalFilter();
 
                 return;
             }
