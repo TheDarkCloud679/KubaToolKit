@@ -512,19 +512,36 @@ public partial class DashboardView
         MouseButtonEventArgs e)
     {
         if (DataGridSortHelper.FindAncestor<DataGridColumnHeader>(e.OriginalSource as DependencyObject)
-            is { } header)
+            is not { } header)
         {
-            DataGridSortHelper.SortByColumn(
-                _ec2Metrics,
-                Ec2Grid.Columns,
-                header.Column,
-                ref _ec2SortColumn,
-                ref _ec2SortDirection);
-
             return;
         }
 
-        if (Ec2Grid.SelectedItem is not Ec2MetricItem item
+        DataGridSortHelper.SortByColumn(
+            _ec2Metrics,
+            Ec2Grid.Columns,
+            header.Column,
+            ref _ec2SortColumn,
+            ref _ec2SortDirection);
+    }
+
+    // Only the State cell opens the chart now (same per-cell
+    // hover-frame-then-double-click pattern as RDS's CPU/Activity cells,
+    // via MetricCellStyle) -- it used to fire on a double-click anywhere
+    // in the row, which this single metric's own cell didn't visually
+    // invite the way CPU/Activity's hover frame does.
+    private void
+    StateMetric_MouseLeftButtonDown(
+        object sender,
+        MouseButtonEventArgs e)
+    {
+        if (e.ClickCount != 2)
+        {
+            return;
+        }
+
+        if (sender is not FrameworkElement element
+            || element.DataContext is not Ec2MetricItem item
             || string.IsNullOrWhiteSpace(_currentProfile))
         {
             return;
