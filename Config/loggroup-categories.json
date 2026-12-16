@@ -22,15 +22,18 @@
       {"Name": "Fraud", "Patterns": ["Fraud"]},
       {"Name": "KubaCache", "Patterns": ["kubacache"]},
       {"Name": "Lambda", "Patterns": ["lambda/aws", "lambda/kp", "lambda-insights"]},
+      {"Name": "Media", "Patterns": ["Media"]},
       {"Name": "Nexum", "Patterns": ["Nexum"]},
+      {"Name": "Operations", "Patterns": ["Operations"]},
       {"Name": "Payments", "Patterns": ["Payments"]},
       {"Name": "PostDeployment", "Patterns": ["PostDeployement"]},
+      {"Name": "PublicAPI", "Patterns": ["PublicAPI"]},
       {"Name": "Receipt", "Patterns": ["Receipt"]},
       {"Name": "Settings", "Patterns": ["Settings"]},
       {"Name": "UDManager", "Patterns": ["udmanager", "UDManager"]},
       {"Name": "User", "Patterns": ["User"]},
       {"Name": "Webhook", "Patterns": ["Webhook"]},
-      {"Name": "Else", "Patterns": ["LogsToElasticsearch", "ExecuteSql", "Health"]}
+      {"Name": "Else", "Patterns": ["LogsToElasticsearch", "ExecuteSql", "Health", "welcome"]}
     ]
   },
   {
