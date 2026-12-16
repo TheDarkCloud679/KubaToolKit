@@ -152,7 +152,7 @@
       {"Name": "UDManager", "Patterns": ["udmanager", "UDManager"]},
       {"Name": "User", "Patterns": ["User"]},
       {"Name": "Webhook", "Patterns": ["Webhook"]},
-      {"Name": "Else", "Patterns": ["LogsToElasticsearch", "ExecuteSql", "Health"]}
+      {"Name": "Else", "Patterns": ["LogsToElasticsearch", "ExecuteSql", "Health", "topologyimport"]}
     ]
   },
   {
