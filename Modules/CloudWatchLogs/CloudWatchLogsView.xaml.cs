@@ -1523,4 +1523,51 @@ BuildLogGroupTree(
         MouseWheelEventArgs e)
     {
     }
+
+    private void
+    LogGroupFilterTextBox_TextChanged(
+        object sender,
+        TextChangedEventArgs e)
+    {
+        var filterText =
+            LogGroupFilterTextBox.Text.Trim();
+
+        if (string.IsNullOrEmpty(filterText))
+        {
+            LogGroupsTreeView.ItemsSource = _logGroupTree;
+            return;
+        }
+
+        var matches = new List<LogGroupNode>();
+
+        CollectMatchingLeaves(_logGroupTree, filterText, matches);
+
+        LogGroupsTreeView.ItemsSource = matches;
+    }
+
+    // Flattens the tree down to just the leaf log groups whose full name
+    // contains the filter text, so someone can search by substring without
+    // knowing which category/subcategory a log group landed under -- the
+    // checkboxes still bind to the same underlying nodes used for search.
+    private static void
+    CollectMatchingLeaves(
+        IEnumerable<LogGroupNode> nodes,
+        string filterText,
+        List<LogGroupNode> matches)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.IsLeaf)
+            {
+                if (node.FullPath.Contains(filterText, StringComparison.OrdinalIgnoreCase))
+                {
+                    matches.Add(node);
+                }
+
+                continue;
+            }
+
+            CollectMatchingLeaves(node.Children, filterText, matches);
+        }
+    }
 }

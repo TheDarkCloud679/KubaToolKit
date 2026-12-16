@@ -129,6 +129,7 @@
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <CheckBox
@@ -139,9 +140,16 @@
                     FontWeight="SemiBold"
                     Checked="SearchAllLogsCheckBox_Changed"
                     Unchecked="SearchAllLogsCheckBox_Changed"/>
+                <TextBox
+                    x:Name="LogGroupFilterTextBox"
+                    Grid.Row="1"
+                    Margin="0,0,0,8"
+                    VerticalContentAlignment="Center"
+                    ToolTip="Filter log groups by name -- narrows the list as you type, no new AWS call"
+                    TextChanged="LogGroupFilterTextBox_TextChanged"/>
                 <TreeView
                     x:Name="LogGroupsTreeView"
-                    Grid.Row="1"
+                    Grid.Row="2"
                     PreviewMouseWheel="LogGroupsTreeView_PreviewMouseWheel">
 
                     <TreeView.ItemTemplate>
