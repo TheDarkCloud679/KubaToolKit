@@ -8,19 +8,16 @@
     ]
   },
   {
-    "Name": "Lambda",
+    "Name": "Database",
     "Patterns": [
-      "lambda",
-      "lambda-insights",
-      "Lambda"
-    ],
-    "SubCategories": [
-      {
-        "Name": "Contract",
-        "Patterns": [
-          "contract"
-        ]
-      }
+      "rds",
+      "RDSOSMetrics"
+    ]
+  },
+  {
+    "Name": "ECS",
+    "Patterns": [
+      "ecs"
     ]
   },
   {
@@ -30,24 +27,52 @@
     ]
   },
   {
-    "Name": "Database",
-    "Patterns": [
-      "rds",
-      "RDSOSMetrics"
-    ]
-  },
-  {
     "Name": "KubaCache",
     "Patterns": [
       "redis",
-	  "kubacache",
-	  "KubaCache"
+      "kubacache",
+      "KubaCache"
     ]
   },
   {
-    "Name": "ECS",
+    "Name": "Lambda",
     "Patterns": [
-      "ecs"
+      "lambda",
+      "lambda-insights",
+      "Lambda"
+    ],
+    "SubCategories": [
+      {"Name": "Analytics", "Patterns": ["Analytics"]},
+      {"Name": "Authorizer", "Patterns": ["Authorizer"]},
+      {"Name": "CCH", "Patterns": ["Cch"]},
+      {"Name": "CDK", "Patterns": ["CDK"]},
+      {"Name": "Cityway", "Patterns": ["Cityway"]},
+      {"Name": "Compasion", "Patterns": ["Compasion"]},
+      {"Name": "Contract", "Patterns": ["contract"]},
+      {"Name": "Customer", "Patterns": ["Customer"]},
+      {"Name": "DataIntegration", "Patterns": ["DataIntegration"]},
+      {"Name": "Export GTFS", "Patterns": ["gtfsexport"]},
+      {"Name": "Financial", "Patterns": ["Financial"]},
+      {"Name": "Fraud", "Patterns": ["Fraud"]},
+      {"Name": "KubaCache", "Patterns": ["kubacache"]},
+      {"Name": "Lambda", "Patterns": ["lambda/aws"]},
+      {"Name": "Lambda", "Patterns": ["lambda/kp"]},
+      {"Name": "Lambda", "Patterns": ["lambda-insights"]},
+      {"Name": "Nexum", "Patterns": ["Nexum"]},
+      {"Name": "Payments", "Patterns": ["Payments"]},
+      {"Name": "Payments", "Patterns": ["Payments"]},
+      {"Name": "PostDeployment", "Patterns": ["PostDeployement"]},
+      {"Name": "Receipt", "Patterns": ["Receipt"]},
+      {"Name": "Settings", "Patterns": ["Settings"]},
+      {"Name": "UDManager", "Patterns": ["udmanager"]},
+      {"Name": "UDManager", "Patterns": ["UDManager"]},
+      {"Name": "User", "Patterns": ["User"]},
+      {"Name": "Webhook", "Patterns": ["Webhook"]},
+      {"Name": "Webhook", "Patterns": ["Webhook"]},
+      {"Name": "Webhook", "Patterns": ["Webhook"]},
+      {"Name": "Else", "Patterns": ["LogsToElasticsearch"]},
+      {"Name": "Else", "Patterns": ["ExecuteSql"]},
+      {"Name": "Else", "Patterns": ["Health"]}
     ]
   },
   {
