@@ -129,27 +129,34 @@
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <CheckBox
-                    x:Name="SearchAllLogsCheckBox"
+                <Grid
                     Grid.Row="0"
-                    Margin="0,0,0,10"
-                    Content="Search in all log groups"
-                    FontWeight="SemiBold"
-                    Checked="SearchAllLogsCheckBox_Changed"
-                    Unchecked="SearchAllLogsCheckBox_Changed"/>
-                <TextBox
-                    x:Name="LogGroupFilterTextBox"
-                    Grid.Row="1"
-                    Margin="0,0,0,8"
-                    VerticalContentAlignment="Center"
-                    ToolTip="Filter log groups by name -- narrows the list as you type, no new AWS call"
-                    TextChanged="LogGroupFilterTextBox_TextChanged"/>
+                    Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <CheckBox
+                        x:Name="SearchAllLogsCheckBox"
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        Content="Search in all log groups"
+                        FontWeight="SemiBold"
+                        Checked="SearchAllLogsCheckBox_Changed"
+                        Unchecked="SearchAllLogsCheckBox_Changed"/>
+                    <TextBox
+                        x:Name="LogGroupFilterTextBox"
+                        Grid.Column="1"
+                        Width="140"
+                        VerticalContentAlignment="Center"
+                        ToolTip="Filter log groups by name -- narrows the list as you type, no new AWS call"
+                        TextChanged="LogGroupFilterTextBox_TextChanged"/>
+                </Grid>
                 <TreeView
                     x:Name="LogGroupsTreeView"
-                    Grid.Row="2"
+                    Grid.Row="1"
                     PreviewMouseWheel="LogGroupsTreeView_PreviewMouseWheel">
 
                     <TreeView.ItemTemplate>
