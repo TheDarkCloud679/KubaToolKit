@@ -158,6 +158,14 @@
     "Name": "Step Functions",
     "Patterns": [
       "StepFunction"
+    ],
+    "SubCategories": [
+      {"Name": "Compensation", "Patterns": ["Compensation"]},
+      {"Name": "Export GTFS", "Patterns": ["GtfsExport"]},
+      {"Name": "Financial", "Patterns": ["Financial"]},
+      {"Name": "Fraud", "Patterns": ["Fraud"]},
+      {"Name": "Nexum", "Patterns": ["Nexum"]},
+      {"Name": "PostDeployment", "Patterns": ["PostDeployment"]}
     ]
   }
 ]
