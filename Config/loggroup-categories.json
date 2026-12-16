@@ -22,6 +22,7 @@
       {"Name": "Export GTFS", "Patterns": ["gtfsexport"]},
       {"Name": "Financial", "Patterns": ["Financial"]},
       {"Name": "Fraud", "Patterns": ["Fraud"]},
+      {"Name": "KSI", "Patterns": ["KSI"]},
       {"Name": "KubaCache", "Patterns": ["kubacache"]},
       {"Name": "Lambda", "Patterns": ["lambda/aws", "lambda/kp", "lambda-insights"]},
       {"Name": "Media", "Patterns": ["Media"]},
