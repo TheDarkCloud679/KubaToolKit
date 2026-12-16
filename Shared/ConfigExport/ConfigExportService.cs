@@ -299,7 +299,7 @@ public class ConfigExportService
 
         Directory.CreateDirectory(CollectionStorageService.EnvironmentsFolder);
 
-        var existingNames = GetExistingEnvironmentNames();
+        var existingEnvironments = GetExistingEnvironments();
 
         foreach (var file in bundle.Environments)
         {
@@ -312,12 +312,24 @@ public class ConfigExportService
                 file.Content["name"]?.GetValue<string>()
                 ?? Path.GetFileNameWithoutExtension(file.FileName);
 
-            // Never overwritten -- a colleague may already have this
-            // environment set up with their own real values, which this
-            // shouldn't silently replace.
-            if (existingNames.Contains(name))
+            if (existingEnvironments.TryGetValue(name, out var existing))
             {
-                summary.EnvironmentsSkippedExisting++;
+                // A same-named environment already here with at least one
+                // value filled in is left alone -- a colleague may have
+                // their own real values set up, which this shouldn't
+                // silently replace. One with every value still blank is
+                // just an empty placeholder, so the imported values fill
+                // it in instead of being skipped as if nothing changed.
+                if (existing.HasAnyValue)
+                {
+                    summary.EnvironmentsSkippedExisting++;
+                    continue;
+                }
+
+                File.WriteAllText(existing.Path, file.Content.ToJsonString(SerializerOptions));
+
+                summary.EnvironmentsOverwritten++;
+
                 continue;
             }
 
@@ -329,16 +341,17 @@ public class ConfigExportService
         }
     }
 
-    private static HashSet<string>
-    GetExistingEnvironmentNames()
+    private static Dictionary<string, (string Path, bool HasAnyValue)>
+    GetExistingEnvironments()
     {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var environments =
+            new Dictionary<string, (string Path, bool HasAnyValue)>(StringComparer.OrdinalIgnoreCase);
 
         var folder = CollectionStorageService.EnvironmentsFolder;
 
         if (!Directory.Exists(folder))
         {
-            return names;
+            return environments;
         }
 
         foreach (var file in Directory.GetFiles(folder, "*.json"))
@@ -349,7 +362,10 @@ public class ConfigExportService
 
                 if (env != null && !string.IsNullOrWhiteSpace(env.Name))
                 {
-                    names.Add(env.Name);
+                    var hasAnyValue =
+                        env.Values?.Any(v => !string.IsNullOrWhiteSpace(v.Value)) == true;
+
+                    environments[env.Name] = (file, hasAnyValue);
                 }
             }
             catch (Exception ex)
@@ -358,7 +374,7 @@ public class ConfigExportService
             }
         }
 
-        return names;
+        return environments;
     }
 
     private static void

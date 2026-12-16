@@ -15,6 +15,7 @@ public class ConfigImportSummary
     public int CollectionsOverwritten { get; set; }
     public int CollectionsSkippedExisting { get; set; }
     public int EnvironmentsImported { get; set; }
+    public int EnvironmentsOverwritten { get; set; }
     public int EnvironmentsSkippedExisting { get; set; }
     public bool AtlassianBaseUrlApplied { get; set; }
     public int AtlassianFavoritesAdded { get; set; }
@@ -36,8 +37,9 @@ public class ConfigImportSummary
                 : $"Collections: {CollectionsImported} added.");
 
         lines.AppendLine(
-            EnvironmentsSkippedExisting > 0
-                ? $"Environments: {EnvironmentsImported} added, {EnvironmentsSkippedExisting} skipped (name already exists here)."
+            EnvironmentsOverwritten > 0 || EnvironmentsSkippedExisting > 0
+                ? $"Environments: {EnvironmentsImported} added, {EnvironmentsOverwritten} filled in (existing one had no values), "
+                    + $"{EnvironmentsSkippedExisting} skipped (existing one already had values)."
                 : $"Environments: {EnvironmentsImported} added.");
 
         if (AtlassianBaseUrlApplied || AtlassianFavoritesAdded > 0 || AtlassianFiltersAdded > 0)
