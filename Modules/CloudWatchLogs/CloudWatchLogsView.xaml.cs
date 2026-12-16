@@ -1314,25 +1314,8 @@ BuildLogGroupTree(
                 ??=
                     uncategorized;
 
-            // A category's own patterns (e.g. "Contract" under "Lambda",
-            // configured in loggroup-categories.json) take priority over
-            // the hardcoded keyword subcategories below -- a log group
-            // that matches neither just stays directly under the category.
-            var configSubCategory =
-                matchedCategoryConfig
-                    ?.SubCategories
-                    .FirstOrDefault(sub =>
-                        sub.Patterns
-                            .Any(pattern =>
-                                logGroup.Contains(
-                                    pattern,
-                                    StringComparison
-                                        .OrdinalIgnoreCase)))
-                    ?.Name;
-
             var subCategory =
-                configSubCategory
-                ?? GetSubCategory(
+                GetSubCategory(
                     logGroup);
 
             LogGroupNode
@@ -1403,7 +1386,61 @@ BuildLogGroupTree(
                         stageNode);
             }
 
-            stageNode
+            // A category's own patterns (e.g. "Contract" under "Lambda",
+            // configured in loggroup-categories.json) further split a
+            // stage folder by domain -- a log group that matches none of
+            // them just stays directly under the stage, same as before
+            // this existed.
+            var configSubCategory =
+                matchedCategoryConfig
+                    ?.SubCategories
+                    .FirstOrDefault(sub =>
+                        sub.Patterns
+                            .Any(pattern =>
+                                logGroup.Contains(
+                                    pattern,
+                                    StringComparison
+                                        .OrdinalIgnoreCase)))
+                    ?.Name;
+
+            var leafParent =
+                stageNode;
+
+            if (!string.IsNullOrWhiteSpace(
+                    configSubCategory))
+            {
+                var configSubCategoryNode =
+                    stageNode
+                        .Children
+                        .FirstOrDefault(
+                            x =>
+                                x.Name
+                                == configSubCategory);
+
+                if (configSubCategoryNode
+                    == null)
+                {
+                    configSubCategoryNode =
+                        new LogGroupNode
+                        {
+                            Name =
+                                configSubCategory,
+
+                            FullPath =
+                                configSubCategory
+                        };
+
+                    stageNode
+                        .Children
+                        .Add(
+                            configSubCategoryNode);
+                }
+
+                leafParent =
+                    configSubCategoryNode;
+            }
+
+            leafParent
                 .Children
                 .Add(
                     new LogGroupNode
