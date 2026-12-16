@@ -5,6 +5,31 @@
       "API-Gateway-Execution-Logs",
       "apigateway",
       "APIGateway"
+    ],
+    "SubCategories": [
+      {"Name": "Analytics", "Patterns": ["Analytics"]},
+      {"Name": "Authorizer", "Patterns": ["Authorizer"]},
+      {"Name": "CCH", "Patterns": ["Cch"]},
+      {"Name": "CDK", "Patterns": ["CDK"]},
+      {"Name": "Cityway", "Patterns": ["Cityway"]},
+      {"Name": "Compasion", "Patterns": ["Compasion"]},
+      {"Name": "Contract", "Patterns": ["contract"]},
+      {"Name": "Customer", "Patterns": ["Customer"]},
+      {"Name": "DataIntegration", "Patterns": ["DataIntegration"]},
+      {"Name": "Export GTFS", "Patterns": ["gtfsexport"]},
+      {"Name": "Financial", "Patterns": ["Financial"]},
+      {"Name": "Fraud", "Patterns": ["Fraud"]},
+      {"Name": "KubaCache", "Patterns": ["kubacache"]},
+      {"Name": "Lambda", "Patterns": ["lambda/aws", "lambda/kp", "lambda-insights"]},
+      {"Name": "Nexum", "Patterns": ["Nexum"]},
+      {"Name": "Payments", "Patterns": ["Payments"]},
+      {"Name": "PostDeployment", "Patterns": ["PostDeployement"]},
+      {"Name": "Receipt", "Patterns": ["Receipt"]},
+      {"Name": "Settings", "Patterns": ["Settings"]},
+      {"Name": "UDManager", "Patterns": ["udmanager", "UDManager"]},
+      {"Name": "User", "Patterns": ["User"]},
+      {"Name": "Webhook", "Patterns": ["Webhook"]},
+      {"Name": "Else", "Patterns": ["LogsToElasticsearch", "ExecuteSql", "Health"]}
     ]
   },
   {
