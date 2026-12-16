@@ -27,6 +27,13 @@ public partial class CloudWatchLogsView
     // WPF quirk around an ItemsControl's ItemsSource being reassigned to
     // a different collection type live.
     private readonly ObservableCollection<LogGroupNode> _logGroupDisplayItems = new();
+
+    // Filtering is debounced instead of running on every keystroke --
+    // rebuilding the display list touches every log group in the account
+    // (can be thousands), so doing that on each character typed froze the
+    // UI repeatedly while typing a search term.
+    private readonly DispatcherTimer _logGroupFilterDebounceTimer =
+        new() { Interval = TimeSpan.FromMilliseconds(200) };
     private List<string> _allLogGroups = new();
     private List<LogGroupCategory> _logGroupCategories = new();
     private CancellationTokenSource? _searchCancellation;
@@ -68,6 +75,13 @@ public partial class CloudWatchLogsView
 
         QueryEditorTextBox.TextChanged +=
             (_, _) => ResizeQueryEditorToFitContent();
+
+        _logGroupFilterDebounceTimer.Tick +=
+            (_, _) =>
+            {
+                _logGroupFilterDebounceTimer.Stop();
+                RefreshLogGroupDisplay();
+            };
     }
 
     private void
@@ -303,8 +317,6 @@ public partial class CloudWatchLogsView
                     .GetLogGroups(
                         profile);
             BuildLogGroupTree(_allLogGroups);
-
-            LogGroupsTreeView.ItemsSource = _logGroupDisplayItems;
 
             RefreshLogGroupDisplay();
         }
@@ -1539,39 +1551,48 @@ BuildLogGroupTree(
         object sender,
         TextChangedEventArgs e)
     {
-        RefreshLogGroupDisplay();
+        // Debounced -- see _logGroupFilterDebounceTimer.
+        _logGroupFilterDebounceTimer.Stop();
+        _logGroupFilterDebounceTimer.Start();
     }
 
     // Clears and repopulates _logGroupDisplayItems (the TreeView's one and
     // only ItemsSource, never swapped for a different collection) -- the
     // full tree when the filter box is empty, or a flat list of just the
-    // matching leaf log groups otherwise.
+    // matching leaf log groups otherwise. Detaches ItemsSource for the
+    // actual Clear()/Add() calls so the TreeView rebuilds once when it's
+    // reattached, instead of once per item -- with thousands of log
+    // groups, letting it stay bound through the whole rebuild was the
+    // main source of the UI freezing up while filtering.
     private void
     RefreshLogGroupDisplay()
     {
         var filterText =
             LogGroupFilterTextBox.Text.Trim();
 
-        _logGroupDisplayItems.Clear();
+        List<LogGroupNode> items;
 
         if (string.IsNullOrEmpty(filterText))
         {
-            foreach (var node in _logGroupTree)
-            {
-                _logGroupDisplayItems.Add(node);
-            }
+            items = _logGroupTree.ToList();
+        }
+        else
+        {
+            items = new List<LogGroupNode>();
 
-            return;
+            CollectMatchingLeaves(_logGroupTree, filterText, items);
         }
 
-        var matches = new List<LogGroupNode>();
+        LogGroupsTreeView.ItemsSource = null;
 
-        CollectMatchingLeaves(_logGroupTree, filterText, matches);
+        _logGroupDisplayItems.Clear();
 
-        foreach (var node in matches)
+        foreach (var node in items)
         {
             _logGroupDisplayItems.Add(node);
         }
+
+        LogGroupsTreeView.ItemsSource = _logGroupDisplayItems;
     }
 
     // Flattens the tree down to just the leaf log groups whose full name
