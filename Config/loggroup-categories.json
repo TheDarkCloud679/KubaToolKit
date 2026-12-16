@@ -13,6 +13,14 @@
       "lambda",
       "lambda-insights",
       "Lambda"
+    ],
+    "SubCategories": [
+      {
+        "Name": "Contract",
+        "Patterns": [
+          "contract"
+        ]
+      }
     ]
   },
   {

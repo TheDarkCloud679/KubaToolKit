@@ -1280,6 +1280,10 @@ BuildLogGroupTree(
                 targetCategory =
                     null;
 
+            LogGroupCategory?
+                matchedCategoryConfig =
+                    null;
+
             foreach (var category
                      in _logGroupCategories)
             {
@@ -1296,6 +1300,9 @@ BuildLogGroupTree(
                     continue;
                 }
 
+                matchedCategoryConfig =
+                    category;
+
                 targetCategory =
                     categoryNodes[
                         category.Name];
@@ -1307,8 +1314,25 @@ BuildLogGroupTree(
                 ??=
                     uncategorized;
 
+            // A category's own patterns (e.g. "Contract" under "Lambda",
+            // configured in loggroup-categories.json) take priority over
+            // the hardcoded keyword subcategories below -- a log group
+            // that matches neither just stays directly under the category.
+            var configSubCategory =
+                matchedCategoryConfig
+                    ?.SubCategories
+                    .FirstOrDefault(sub =>
+                        sub.Patterns
+                            .Any(pattern =>
+                                logGroup.Contains(
+                                    pattern,
+                                    StringComparison
+                                        .OrdinalIgnoreCase)))
+                    ?.Name;
+
             var subCategory =
-                GetSubCategory(
+                configSubCategory
+                ?? GetSubCategory(
                     logGroup);
 
             LogGroupNode
