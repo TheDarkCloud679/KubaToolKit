@@ -82,6 +82,10 @@
     "Name": "Glue",
     "Patterns": [
       "glue"
+    ],
+    "SubCategories": [
+      {"Name": "Jobs", "Patterns": ["/aws-glue/jobs"]},
+      {"Name": "Test Connection", "Patterns": ["/aws-glue/testconnection"]}
     ]
   },
   {
