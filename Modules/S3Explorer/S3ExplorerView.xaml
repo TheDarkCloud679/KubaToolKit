@@ -204,7 +204,7 @@
             Visibility="Collapsed">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" MinWidth="160"/>
+                    <ColumnDefinition Width="180"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
@@ -217,7 +217,8 @@
                     FontSize="11.5"
                     FontWeight="SemiBold"
                     Foreground="{StaticResource TextSecondaryBrush}"
-                    TextTrimming="CharacterEllipsis"/>
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="NoWrap"/>
 
                 <ProgressBar
                     x:Name="SearchProgressBar"

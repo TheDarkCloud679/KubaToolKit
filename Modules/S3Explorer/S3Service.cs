@@ -1050,7 +1050,7 @@ DeleteFile(
     DownloadAsZip(
         string profile,
         string bucket,
-        List<(string Key, string RelativePath)> files,
+        List<(string Key, string RelativePath, long Size)> files,
         string zipPath,
         IProgress<ZipDownloadProgress>? progress = null,
         CancellationToken cancellationToken = default)
@@ -1068,12 +1068,14 @@ DeleteFile(
             new ZipArchive(zipFileStream, ZipArchiveMode.Create);
 
         var buffer = new byte[81920];
+        var totalBytes = files.Sum(f => f.Size);
+        long bytesDownloadedBeforeCurrentFile = 0;
 
         for (int i = 0; i < files.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var (key, relativePath) = files[i];
+            var (key, relativePath, size) = files[i];
 
             using var response =
                 await client.GetObjectAsync(bucket, key);
@@ -1084,7 +1086,6 @@ DeleteFile(
             using var entryStream =
                 entry.Open();
 
-            var totalBytes = response.ContentLength;
             long totalRead = 0;
             int bytesRead;
 
@@ -1096,9 +1097,9 @@ DeleteFile(
 
                 totalRead += bytesRead;
 
-                int filePercent =
+                int overallPercent =
                     totalBytes > 0
-                        ? (int)(totalRead * 100 / totalBytes)
+                        ? (int)((bytesDownloadedBeforeCurrentFile + totalRead) * 100 / totalBytes)
                         : 100;
 
                 progress?.Report(
@@ -1107,9 +1108,11 @@ DeleteFile(
                         FileIndex = i + 1,
                         FileCount = files.Count,
                         FileName = relativePath,
-                        FilePercent = filePercent
+                        OverallPercent = overallPercent
                     });
             }
+
+            bytesDownloadedBeforeCurrentFile += size;
         }
     }
 

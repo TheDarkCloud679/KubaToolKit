@@ -1142,7 +1142,7 @@ S3FilesGrid_DoubleClick(
         await DownloadFilesAsZip(
             bucket,
             files
-                .Select(f => (f.Key, f.Name))
+                .Select(f => (f.Key, f.Name, f.Size))
                 .ToList(),
             $"{folderName} files ({files.Count}).zip");
     }
@@ -1358,7 +1358,8 @@ S3FilesGrid_DoubleClick(
                         o.Key,
                         RelativePath: o.Key.StartsWith(prefix)
                             ? o.Key[prefix.Length..]
-                            : o.Key))
+                            : o.Key,
+                        o.Size))
                     .ToList();
 
             await DownloadFilesAsZip(
@@ -1389,7 +1390,7 @@ S3FilesGrid_DoubleClick(
     private async Task
     DownloadFilesAsZip(
         string bucket,
-        List<(string Key, string RelativePath)> files,
+        List<(string Key, string RelativePath, long Size)> files,
         string suggestedZipName)
     {
         var downloadFolder =
@@ -1484,11 +1485,11 @@ S3FilesGrid_DoubleClick(
         Dispatcher.Invoke(() =>
         {
             S3ProgressCard.Visibility = Visibility.Visible;
-            SearchProgressBar.Value = progress.FilePercent;
+            SearchProgressBar.Value = progress.OverallPercent;
             S3QueueText.Text =
                 $"{progress.FileIndex}/{progress.FileCount}  •  {progress.FileName}";
             S3LoadingText.Visibility = Visibility.Visible;
-            S3LoadingText.Text = $"{progress.FilePercent}%";
+            S3LoadingText.Text = $"{progress.OverallPercent}%";
         });
     }
 
