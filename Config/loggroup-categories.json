@@ -16,6 +16,7 @@
       {"Name": "Contract", "Patterns": ["contract"]},
       {"Name": "Customer", "Patterns": ["Customer"]},
       {"Name": "DataIntegration", "Patterns": ["DataIntegration"]},
+      {"Name": "Execution Logs", "Patterns": ["Execution-Logs"]},
       {"Name": "Export GTFS", "Patterns": ["gtfsexport"]},
       {"Name": "Financial", "Patterns": ["Financial"]},
       {"Name": "Fraud", "Patterns": ["Fraud"]},
