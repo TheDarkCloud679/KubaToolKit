@@ -1455,6 +1455,45 @@ BuildLogGroupTree(
                             true
                     });
         }
+
+        SortLogGroupNodes(
+            _logGroupTree);
+    }
+
+    // Nodes get added to the tree in whatever order their first matching
+    // log group was encountered (logGroups is sorted by full log group
+    // name, not by category/subcategory name), so without this an "Else"
+    // bucket can easily end up above everything else instead of at the
+    // bottom where it belongs as a catch-all. Sorted alphabetically at
+    // every level, with any node named "Else" always pushed last.
+    private static void
+    SortLogGroupNodes(
+        IList<LogGroupNode> nodes)
+    {
+        var sorted =
+            nodes
+                .OrderBy(
+                    n =>
+                        n.Name.Equals("Else", StringComparison.OrdinalIgnoreCase)
+                            ? 1
+                            : 0)
+                .ThenBy(
+                    n => n.Name,
+                    StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+        nodes.Clear();
+
+        foreach (var node in sorted)
+        {
+            nodes.Add(node);
+
+            if (node.Children.Count > 0)
+            {
+                SortLogGroupNodes(
+                    node.Children);
+            }
+        }
     }
 
     private string
