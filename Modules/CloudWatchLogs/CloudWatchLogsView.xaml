@@ -131,16 +131,12 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <Grid
+                <StackPanel
                     Grid.Row="0"
+                    Orientation="Horizontal"
                     Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
                     <CheckBox
                         x:Name="SearchAllLogsCheckBox"
-                        Grid.Column="0"
                         VerticalAlignment="Center"
                         Content="Search in all log groups"
                         FontWeight="SemiBold"
@@ -148,12 +144,12 @@
                         Unchecked="SearchAllLogsCheckBox_Changed"/>
                     <TextBox
                         x:Name="LogGroupFilterTextBox"
-                        Grid.Column="1"
                         Width="140"
+                        Margin="12,0,0,0"
                         VerticalContentAlignment="Center"
                         ToolTip="Filter log groups by name -- narrows the list as you type, no new AWS call"
                         TextChanged="LogGroupFilterTextBox_TextChanged"/>
-                </Grid>
+                </StackPanel>
                 <TreeView
                     x:Name="LogGroupsTreeView"
                     Grid.Row="1"

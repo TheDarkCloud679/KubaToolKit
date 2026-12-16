@@ -20,6 +20,13 @@ public partial class CloudWatchLogsView
 {
     private readonly CloudWatchService _cloudWatchService = new();
     private ObservableCollection<LogGroupNode> _logGroupTree = new();
+
+    // What LogGroupsTreeView is actually bound to -- always this same
+    // instance, never swapped for a different collection/reference.
+    // Filtering clears and repopulates it instead, which sidesteps any
+    // WPF quirk around an ItemsControl's ItemsSource being reassigned to
+    // a different collection type live.
+    private readonly ObservableCollection<LogGroupNode> _logGroupDisplayItems = new();
     private List<string> _allLogGroups = new();
     private List<LogGroupCategory> _logGroupCategories = new();
     private CancellationTokenSource? _searchCancellation;
@@ -296,7 +303,10 @@ public partial class CloudWatchLogsView
                     .GetLogGroups(
                         profile);
             BuildLogGroupTree(_allLogGroups);
-            LogGroupsTreeView.ItemsSource = _logGroupTree;
+
+            LogGroupsTreeView.ItemsSource = _logGroupDisplayItems;
+
+            RefreshLogGroupDisplay();
         }
         catch (Exception ex)
         {
@@ -1529,12 +1539,28 @@ BuildLogGroupTree(
         object sender,
         TextChangedEventArgs e)
     {
+        RefreshLogGroupDisplay();
+    }
+
+    // Clears and repopulates _logGroupDisplayItems (the TreeView's one and
+    // only ItemsSource, never swapped for a different collection) -- the
+    // full tree when the filter box is empty, or a flat list of just the
+    // matching leaf log groups otherwise.
+    private void
+    RefreshLogGroupDisplay()
+    {
         var filterText =
             LogGroupFilterTextBox.Text.Trim();
 
+        _logGroupDisplayItems.Clear();
+
         if (string.IsNullOrEmpty(filterText))
         {
-            LogGroupsTreeView.ItemsSource = _logGroupTree;
+            foreach (var node in _logGroupTree)
+            {
+                _logGroupDisplayItems.Add(node);
+            }
+
             return;
         }
 
@@ -1542,7 +1568,10 @@ BuildLogGroupTree(
 
         CollectMatchingLeaves(_logGroupTree, filterText, matches);
 
-        LogGroupsTreeView.ItemsSource = matches;
+        foreach (var node in matches)
+        {
+            _logGroupDisplayItems.Add(node);
+        }
     }
 
     // Flattens the tree down to just the leaf log groups whose full name
