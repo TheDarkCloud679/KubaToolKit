@@ -55,24 +55,16 @@
       {"Name": "Financial", "Patterns": ["Financial"]},
       {"Name": "Fraud", "Patterns": ["Fraud"]},
       {"Name": "KubaCache", "Patterns": ["kubacache"]},
-      {"Name": "Lambda", "Patterns": ["lambda/aws"]},
-      {"Name": "Lambda", "Patterns": ["lambda/kp"]},
-      {"Name": "Lambda", "Patterns": ["lambda-insights"]},
+      {"Name": "Lambda", "Patterns": ["lambda/aws", "lambda/kp", "lambda-insights"]},
       {"Name": "Nexum", "Patterns": ["Nexum"]},
-      {"Name": "Payments", "Patterns": ["Payments"]},
       {"Name": "Payments", "Patterns": ["Payments"]},
       {"Name": "PostDeployment", "Patterns": ["PostDeployement"]},
       {"Name": "Receipt", "Patterns": ["Receipt"]},
       {"Name": "Settings", "Patterns": ["Settings"]},
-      {"Name": "UDManager", "Patterns": ["udmanager"]},
-      {"Name": "UDManager", "Patterns": ["UDManager"]},
+      {"Name": "UDManager", "Patterns": ["udmanager", "UDManager"]},
       {"Name": "User", "Patterns": ["User"]},
       {"Name": "Webhook", "Patterns": ["Webhook"]},
-      {"Name": "Webhook", "Patterns": ["Webhook"]},
-      {"Name": "Webhook", "Patterns": ["Webhook"]},
-      {"Name": "Else", "Patterns": ["LogsToElasticsearch"]},
-      {"Name": "Else", "Patterns": ["ExecuteSql"]},
-      {"Name": "Else", "Patterns": ["Health"]}
+      {"Name": "Else", "Patterns": ["LogsToElasticsearch", "ExecuteSql", "Health"]}
     ]
   },
   {
