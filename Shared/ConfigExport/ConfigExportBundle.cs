@@ -7,7 +7,7 @@ namespace KubaToolKit.Shared.ConfigExport;
 // Everything ConfigExportService bundles into one importable file. Kept as
 // plain data (no behavior) so it round-trips through System.Text.Json
 // without surprises -- ConfigExportService owns what goes in/out of each
-// field and which values get blanked before they land here.
+// field.
 public class ConfigExportBundle
 {
     public int FormatVersion { get; set; } = 1;
@@ -16,9 +16,9 @@ public class ConfigExportBundle
 
     public List<ExportedJsonFile> Collections { get; set; } = new();
 
-    // Secret-bearing fields (variable values, token-request body/auth/
-    // header values) are already blanked by the time they're added here --
-    // see ConfigExportService.BlankEnvironmentSecrets.
+    // Includes the environments' real variable values (API keys, tokens,
+    // passwords) -- the exported file is a genuine secret and should be
+    // handled as carefully as the credentials it carries.
     public List<ExportedJsonFile> Environments { get; set; } = new();
 
     // Deliberately excludes AtlassianSettings.Email/ApiToken -- those are

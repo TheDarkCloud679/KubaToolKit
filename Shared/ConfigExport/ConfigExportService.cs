@@ -10,15 +10,17 @@ using System.Text.Json.Nodes;
 
 namespace KubaToolKit.Shared.ConfigExport;
 
-// Bundles the API Client (collections + environments, secrets blanked) and
-// the Atlassian-adjacent modules (Wiki, Incident Library, non-personal
-// Atlassian settings) into one JSON file a colleague can import in one
-// shot. Distinct from Team Sharing's live synced folder, which already
-// covers Collections/Wiki/Incidents on an ongoing basis but deliberately
-// never Environments or the personal Atlassian email/API token -- this is
-// a one-off snapshot for someone not on that folder (or a backup), and it
-// keeps the same "never share a credential" rule Team Sharing already
-// follows.
+// Bundles the API Client (collections + environments, including variable
+// values) and the Atlassian-adjacent modules (Wiki, Incident Library,
+// non-personal Atlassian settings) into one JSON file a colleague can
+// import in one shot. Distinct from Team Sharing's live synced folder,
+// which already covers Collections/Wiki/Incidents on an ongoing basis but
+// deliberately never Environments or the personal Atlassian email/API
+// token -- this is a one-off snapshot for someone not on that folder (or a
+// backup). The exported file contains real secrets (environment variable
+// values can hold API keys, tokens, passwords) -- it's on the person doing
+// the export/import to handle that file as carefully as the credentials
+// it carries.
 public class ConfigExportService
 {
     private static readonly JsonSerializerOptions SerializerOptions =
@@ -130,8 +132,6 @@ public class ConfigExportService
                     continue;
                 }
 
-                BlankEnvironmentSecrets(env);
-
                 bundle.Environments.Add(
                     new ExportedJsonFile
                     {
@@ -143,28 +143,6 @@ public class ConfigExportService
             {
                 Logger.Error($"ConfigExportService: failed to read environment '{file}'.", ex);
             }
-        }
-    }
-
-    // Blanks the environment's own variable values -- the only place a
-    // real credential should live, since a properly-built Get Token
-    // request references {{variables}} rather than hardcoding them. The
-    // token request itself (URL, headers, body, auth type) is left as-is:
-    // it's the same auth METHOD for every environment of that shape, not
-    // a secret, and blanking it used to break the method for anything
-    // using a raw JSON body (field names lost along with the values).
-    private static void
-    BlankEnvironmentSecrets(
-        PostmanEnvironment env)
-    {
-        if (env.Values == null)
-        {
-            return;
-        }
-
-        foreach (var value in env.Values)
-        {
-            value.Value = "";
         }
     }
 
@@ -334,10 +312,9 @@ public class ConfigExportService
                 file.Content["name"]?.GetValue<string>()
                 ?? Path.GetFileNameWithoutExtension(file.FileName);
 
-            // Never overwritten, even blank-valued -- a colleague may
-            // already have this environment set up with their own real
-            // values, and there's no way to tell that apart here from one
-            // they haven't touched yet.
+            // Never overwritten -- a colleague may already have this
+            // environment set up with their own real values, which this
+            // shouldn't silently replace.
             if (existingNames.Contains(name))
             {
                 summary.EnvironmentsSkippedExisting++;
