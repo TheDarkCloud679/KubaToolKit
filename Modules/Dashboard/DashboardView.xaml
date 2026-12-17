@@ -22,13 +22,23 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <TextBlock
-                Grid.Column="0"
-                Text="Dashboard"
-                FontWeight="Bold"
-                FontSize="14"
-                Foreground="{StaticResource TextPrimaryBrush}"
-                VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="0" Orientation="Horizontal">
+                <TextBlock
+                    Text="Dashboard"
+                    FontWeight="Bold"
+                    FontSize="14"
+                    Foreground="{StaticResource TextPrimaryBrush}"
+                    VerticalAlignment="Center"/>
+                <Button
+                    x:Name="ModuleHelpButton"
+                    Style="{StaticResource IconChevronButtonStyle}"
+                    Margin="6,0,0,0"
+                    VerticalAlignment="Center"
+                    ToolTip="What this module does, and what the terms mean"
+                    Click="ModuleHelpButton_Click">
+                    <TextBlock Text="?" FontWeight="Bold" FontSize="12.5"/>
+                </Button>
+            </StackPanel>
 
             <ProgressBar
                 x:Name="LoadingProgressBar"

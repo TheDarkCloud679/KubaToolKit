@@ -117,16 +117,26 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock
-                        Grid.Column="0"
-                        Text="Collections"
-                        FontWeight="Bold"
-                        FontSize="13"
-                        Foreground="{StaticResource TextPrimaryBrush}"
-                        VerticalAlignment="Center"
-                        Cursor="Hand"
-                        ToolTip="Double-click: sort by name"
-                        MouseLeftButtonDown="CollectionsHeader_MouseLeftButtonDown"/>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal">
+                        <TextBlock
+                            Text="Collections"
+                            FontWeight="Bold"
+                            FontSize="13"
+                            Foreground="{StaticResource TextPrimaryBrush}"
+                            VerticalAlignment="Center"
+                            Cursor="Hand"
+                            ToolTip="Double-click: sort by name"
+                            MouseLeftButtonDown="CollectionsHeader_MouseLeftButtonDown"/>
+                        <Button
+                            x:Name="ModuleHelpButton"
+                            Style="{StaticResource IconChevronButtonStyle}"
+                            Margin="6,0,0,0"
+                            VerticalAlignment="Center"
+                            ToolTip="What this module does, and what the terms mean"
+                            Click="ModuleHelpButton_Click">
+                            <TextBlock Text="?" FontWeight="Bold" FontSize="12.5"/>
+                        </Button>
+                    </StackPanel>
 
                     <!-- New collection / Open Collections Folder / Reload from
                          disk moved into the toolbar's Settings popup, next to

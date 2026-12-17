@@ -16,13 +16,25 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <TextBlock
-                x:Name="TitleTextBlock"
+            <StackPanel
                 Grid.Column="0"
-                FontWeight="Bold"
-                FontSize="16"
-                VerticalAlignment="Center"
-                Foreground="{StaticResource TextPrimaryBrush}"/>
+                Orientation="Horizontal">
+                <TextBlock
+                    x:Name="TitleTextBlock"
+                    FontWeight="Bold"
+                    FontSize="16"
+                    VerticalAlignment="Center"
+                    Foreground="{StaticResource TextPrimaryBrush}"/>
+                <Button
+                    x:Name="ModuleHelpButton"
+                    Style="{StaticResource IconChevronButtonStyle}"
+                    Margin="6,0,0,0"
+                    VerticalAlignment="Center"
+                    ToolTip="What this module does, and what the terms mean"
+                    Click="ModuleHelpButton_Click">
+                    <TextBlock Text="?" FontWeight="Bold" FontSize="12.5"/>
+                </Button>
+            </StackPanel>
 
             <Button
                 Grid.Column="1"

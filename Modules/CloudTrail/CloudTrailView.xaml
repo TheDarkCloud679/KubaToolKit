@@ -11,12 +11,34 @@
     <Grid x:Name="ResultsPanel">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
+        <StackPanel
+            Grid.Row="0"
+            Orientation="Horizontal"
+            Margin="0,0,0,8">
+            <TextBlock
+                Text="Results"
+                FontWeight="SemiBold"
+                FontSize="13"
+                VerticalAlignment="Center"
+                Foreground="{StaticResource TextSecondaryBrush}"/>
+            <Button
+                x:Name="ModuleHelpButton"
+                Style="{StaticResource IconChevronButtonStyle}"
+                Margin="6,0,0,0"
+                VerticalAlignment="Center"
+                ToolTip="What this module does, and what the terms mean"
+                Click="ModuleHelpButton_Click">
+                <TextBlock Text="?" FontWeight="Bold" FontSize="12.5"/>
+            </Button>
+        </StackPanel>
+
         <!-- Progress -->
         <Grid
-            Grid.Row="0"
+            Grid.Row="1"
             Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -41,7 +63,7 @@
 
         <!-- Results, grouped by AWS service (EventSource) -->
         <Border
-            Grid.Row="1"
+            Grid.Row="2"
             BorderBrush="{StaticResource BorderBrush}"
             BorderThickness="1"
             CornerRadius="{StaticResource RadiusMedium}"

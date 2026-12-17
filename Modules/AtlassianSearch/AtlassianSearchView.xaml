@@ -52,11 +52,22 @@
                     </Border>
 
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock
-                            Text="Atlassian"
-                            FontWeight="Bold"
-                            FontSize="15"
-                            Foreground="{StaticResource TextPrimaryBrush}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Text="Atlassian"
+                                FontWeight="Bold"
+                                FontSize="15"
+                                Foreground="{StaticResource TextPrimaryBrush}"/>
+                            <Button
+                                x:Name="ModuleHelpButton"
+                                Style="{StaticResource IconChevronButtonStyle}"
+                                Margin="6,0,0,0"
+                                VerticalAlignment="Center"
+                                ToolTip="What this module does, and what the terms mean"
+                                Click="ModuleHelpButton_Click">
+                                <TextBlock Text="?" FontWeight="Bold" FontSize="12.5"/>
+                            </Button>
+                        </StackPanel>
                         <TextBlock
                             Text="Knowledge base for Jira &amp; Confluence"
                             FontSize="11"

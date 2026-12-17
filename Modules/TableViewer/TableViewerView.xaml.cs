@@ -232,6 +232,49 @@ public partial class TableViewerView : UserControl
         window.ShowDialog();
     }
 
+    private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "Table Viewer",
+                Summary = "Decode binary table files (.D###) using their XML field definitions.",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "FILES",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Add", Description = "Add a file, or every .D### file in a folder." },
+                            new() { Term = "Decode", Description = "Reads the checked files and lists their fields below." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "SETTINGS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Settings", Description = "Points to the XML file(s) defining each table's fields." },
+                            new() { Term = "Value Labels", Description = "Human-readable text for coded values, shown in Cards view." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "RESULTS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Cards / Grid", Description = "Two views of a decoded file's fields." },
+                            new() { Term = "Offset (byte/bit)", Description = "Where that field sits inside the binary file." }
+                        }
+                    }
+                }
+            });
+    }
+
     private async void
     Decode_Click(
         object sender,

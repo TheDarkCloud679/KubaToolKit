@@ -1078,6 +1078,51 @@ public partial class AtlassianSearchView
     }
 
     private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "Atlassian",
+                Summary = "A library of incidents, plus Wiki and Project Info in the other tabs.",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "INCIDENTS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Description", Description = "Short summary, shown under the name." },
+                            new() { Term = "Solution", Description = "What actually fixed it." },
+                            new() { Term = "{ }", Description = "Wraps the selection in Jira's code block macro." },
+                            new() { Term = "Link an item", Description = "Attaches a Jira ticket or Confluence page by searching Atlassian." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "LINKS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Search box", Description = "Filters the linked tickets/pages by keyword." },
+                            new() { Term = "Project / Space / Status", Description = "Filter linked items further; dates filter by last update." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "OTHER TABS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Wiki", Description = "Team notes, organized into folders." },
+                            new() { Term = "Project Info", Description = "Contacts, network info and files per project." }
+                        }
+                    }
+                }
+            });
+    }
+
+    private void
     SettingsButton_Click(
         object sender,
         RoutedEventArgs e)

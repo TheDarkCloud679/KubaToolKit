@@ -137,6 +137,40 @@ public partial class ProjectInfoView
     }
 
     private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "Project Info",
+                Summary = "Keep a project's contacts, network info, and files in one place.",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "PROJECT",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Project key", Description = "Prod/Preprod/Test profiles of the same project share one key, and one folder." },
+                            new() { Term = "Files folder", Description = "Opens the project's local folder -- its data file plus anything you drop in." },
+                            new() { Term = "Section", Description = "A table (Contacts, Network equipment, VPN...) -- pick a preset or start blank with \"Custom\"." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "SHARING",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Local only", Description = "This data stays on this machine -- use \"Export / Import...\" in the header to share it." }
+                        }
+                    }
+                }
+            });
+    }
+
+    private void
     OpenProjectFolderButton_Click(
         object sender,
         RoutedEventArgs e)

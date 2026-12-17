@@ -177,4 +177,38 @@ public partial class CloudTrailView
         ProgressTextBlock.Text =
             $"Done ({results.Count} results)";
     }
+
+    private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "CloudTrail",
+                Summary = "Search CloudTrail events for the selected profile.",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "SEARCH",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Attribute", Description = "Which field the search text matches (event name, user, resource...)." },
+                            new() { Term = "All events", Description = "Attribute left blank -- no filter beyond the date range." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "RESULTS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Event source", Description = "Groups results by the AWS service that logged the event." },
+                            new() { Term = "Double-click a row", Description = "Opens the event's full raw JSON." }
+                        }
+                    }
+                }
+            });
+    }
 }

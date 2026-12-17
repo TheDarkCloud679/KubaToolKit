@@ -98,6 +98,7 @@
                     <ColumnDefinition Width="*" MinWidth="0"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <Border
@@ -185,6 +186,17 @@
                     Content="Search content..."
                     Click="SearchFileContentButton_Click"
                     ToolTip="Open a window to search inside .json/.xml files' content -- scoped to the current name search's results if there are any, otherwise everything under &quot;search from here&quot;."/>
+
+                <Button
+                    x:Name="ModuleHelpButton"
+                    Grid.Column="6"
+                    Style="{StaticResource IconChevronButtonStyle}"
+                    Margin="10,0,0,0"
+                    VerticalAlignment="Center"
+                    ToolTip="What this module does, and what the terms mean"
+                    Click="ModuleHelpButton_Click">
+                    <TextBlock Text="?" FontWeight="Bold" FontSize="12.5"/>
+                </Button>
             </Grid>
         </Border>
 

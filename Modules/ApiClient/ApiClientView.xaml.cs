@@ -3422,4 +3422,49 @@ public partial class ApiClientView
 
         return merged.Values.ToList();
     }
+
+    private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "API Client",
+                Summary = "Build and send HTTP requests, organized into collections (Postman-compatible).",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "COLLECTIONS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Collection", Description = "A folder tree of saved requests." },
+                            new() { Term = "Inherit auth from parent", Description = "Uses the closest parent folder's auth instead of its own." },
+                            new() { Term = "Settings (gear icon)", Description = "New/reload collections and environments, Value Labels." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "ENVIRONMENTS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Environment", Description = "A set of {{key}} variables substituted into the URL, headers, and body." },
+                            new() { Term = "Get Token", Description = "Runs that environment's configured auth request and stores the result." },
+                            new() { Term = "Value Labels", Description = "Friendly names shown instead of a variable's raw value." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "REQUEST",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Path Variables", Description = ":placeholders detected in the URL, filled in below it." },
+                            new() { Term = "Extraction", Description = "Pulls a field from the response into a variable, for chaining requests." }
+                        }
+                    }
+                }
+            });
+    }
 }

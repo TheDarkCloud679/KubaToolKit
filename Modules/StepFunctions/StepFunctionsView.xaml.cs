@@ -163,4 +163,47 @@ public partial class StepFunctionsView
                 window.Show();
             }));
     }
+
+    private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "Step Functions",
+                Summary = "Browse state machines, their executions, and each execution's step history.",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "STATE MACHINES",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Type", Description = "STANDARD or EXPRESS." },
+                            new() { Term = "Double-click", Description = "Opens that state machine's executions." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "EXECUTIONS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Status", Description = "Succeeded, failed, running..." },
+                            new() { Term = "EXPRESS history", Description = "From CloudWatch Logs, last 7 days, needs logging enabled." },
+                            new() { Term = "Double-click", Description = "Opens that execution's step events." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "EVENTS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Double-click", Description = "Opens that step's raw JSON (input/output/error)." }
+                        }
+                    }
+                }
+            });
+    }
 }

@@ -1599,4 +1599,39 @@ public partial class WikiView
 
         SearchResultsText.Text = $"{index + 1} / {_searchMatches.Count}";
     }
+
+    private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "Wiki",
+                Summary = "A single shared library of notes, organized into folders.",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "PAGES",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Folder", Description = "Groups related pages together in the list." },
+                            new() { Term = "Image only", Description = "Hides the notes, shows just the first image, larger." },
+                            new() { Term = "Add image / PDF", Description = "Attaches a file to the page; drag the panel below to resize." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "EDITING",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Ctrl+Click a link", Description = "Opens it in your browser (a plain click just edits text)." },
+                            new() { Term = "Search", Description = "Ctrl+F to focus, Enter for the next match." }
+                        }
+                    }
+                }
+            });
+    }
 }

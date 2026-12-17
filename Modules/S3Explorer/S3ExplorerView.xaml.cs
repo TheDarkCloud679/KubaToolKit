@@ -1728,4 +1728,48 @@ S3FilesGrid_DragLeave(
         S3DropOverlay.Visibility =
             Visibility.Collapsed;
     }
+
+    private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "S3 Explorer",
+                Summary = "Browse, search, and download files in an S3 bucket.",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "NAVIGATION",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Folder", Description = "S3 has no real folders -- just key prefixes shown as one." },
+                            new() { Term = "Filter Loaded Files", Description = "Filters the files already loaded in this folder, by name." },
+                            new() { Term = "Search from here", Description = "Right-click a folder to scope later searches to it." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "CONTENT SEARCH",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Search content...", Description = "Opens a window that loads .json/.xml files into memory, then searches live, like Ctrl+F." },
+                            new() { Term = "2000-file cap", Description = "Too many candidate files to load -- narrow the scope first." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "DOWNLOADS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Zip download", Description = "A whole folder or several selected files, bundled into one zip." },
+                            new() { Term = "Last file warning", Description = "Deleting a folder's only real file makes that folder vanish from S3." }
+                        }
+                    }
+                }
+            });
+    }
 }

@@ -597,4 +597,39 @@ public partial class DashboardView
             }));
     }
 
+    private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "Dashboard",
+                Summary = "Live RDS and EC2 metrics for the selected profile.",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "HOVER + DOUBLE-CLICK",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Selection frame", Description = "Shows which cell you're over." },
+                            new() { Term = "Double-click", Description = "Opens a chart for that metric (CPU/Activity on RDS, State on EC2)." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "COLUMNS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Activity", Description = "RDS connection count." },
+                            new() { Term = "Disk", Description = "Worst mount point on that EC2 instance." },
+                            new() { Term = "Auto-Start / Auto-Stop", Description = "Schedule read from the instance's own AWS tags." }
+                        }
+                    }
+                }
+            });
+    }
+
 }

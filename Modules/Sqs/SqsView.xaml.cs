@@ -179,4 +179,38 @@ public partial class SqsView
 
         window.Show();
     }
+
+    private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "SQS Queues",
+                Summary = "Read-only view of your queues' message counts, with message search.",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "QUEUE LIST",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Available", Description = "Messages waiting to be picked up." },
+                            new() { Term = "In Flight", Description = "Messages received but not yet deleted/timed out." },
+                            new() { Term = "Auto-refresh", Description = "Reloads the counts on a timer." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "SEARCH MESSAGE",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Search Message", Description = "Opens a window to search that queue's messages by content." }
+                        }
+                    }
+                }
+            });
+    }
 }
