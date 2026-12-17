@@ -15,34 +15,18 @@ public class IncidentLibraryStorageService
     private static readonly JsonSerializerOptions SerializerOptions =
         new() { WriteIndented = true };
 
-    private static string DefaultRootFolder =>
+    public string RootFolder =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "KubaToolKit",
             "Atlassian",
             "Incidents");
 
-    // Lets TeamSharingSettingsWindow read/write a SPECIFIC folder during
-    // migration (the old one, the new one) regardless of whatever's
-    // currently saved in Team Sharing settings -- unset (the normal case
-    // everywhere else) falls through to the usual resolution below.
-    public string? OverrideRootFolder { get; set; }
-
-    // TeamSharingFolders.SharedIncidentsFolder() is non-null once a
-    // shared folder is set (Team Sharing settings) -- every colleague
-    // pointed at the same synced folder then shares the Library live
-    // instead of each having their own local %AppData% copy.
-    public string RootFolder =>
-        OverrideRootFolder ?? TeamSharingFolders.SharedIncidentsFolder() ?? DefaultRootFolder;
-
     // Returns false (rather than throwing) when the folder can't be
-    // created or reached -- e.g. RootFolder resolving to a Team Sharing
-    // path on a drive that isn't mounted right now (a real crash seen in
-    // the wild: a synced-drive letter not yet available at startup).
-    // AtlassianSearchView calls LoadIncidents() from its own constructor,
-    // and every module view is constructed eagerly at app startup, so an
-    // uncaught exception here took down the entire app before its window
-    // ever showed, not just this module.
+    // created or reached. AtlassianSearchView calls LoadIncidents() from
+    // its own constructor, and every module view is constructed eagerly
+    // at app startup, so an uncaught exception here took down the entire
+    // app before its window ever showed, not just this module.
     public bool
     EnsureFolderExists()
     {

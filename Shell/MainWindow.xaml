@@ -97,15 +97,9 @@
                     VerticalAlignment="Top">
                     <Button
                         x:Name="ConfigExportButton"
-                        Margin="0,0,8,0"
                         Content="Export / Import..."
-                        ToolTip="Export everything to one file, or import one -- for a colleague not on Team Sharing, or as a backup."
+                        ToolTip="Export everything to one file, or import one -- for a colleague, or as a backup."
                         Click="ConfigExportButton_Click"/>
-                    <Button
-                        x:Name="TeamSharingButton"
-                        Content="Team Sharing..."
-                        ToolTip="Team Sharing - Sync via Google Drive, OneDrive, etc."
-                        Click="TeamSharingButton_Click"/>
                 </StackPanel>
 
                 <!-- Module switcher: pill-highlighted radio labels

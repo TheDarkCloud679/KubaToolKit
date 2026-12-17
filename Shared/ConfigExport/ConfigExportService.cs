@@ -13,14 +13,10 @@ namespace KubaToolKit.Shared.ConfigExport;
 // Bundles the API Client (collections + environments, including variable
 // values) and the Atlassian-adjacent modules (Wiki, Incident Library,
 // non-personal Atlassian settings) into one JSON file a colleague can
-// import in one shot. Distinct from Team Sharing's live synced folder,
-// which already covers Collections/Wiki/Incidents on an ongoing basis but
-// deliberately never Environments or the personal Atlassian email/API
-// token -- this is a one-off snapshot for someone not on that folder (or a
-// backup). The exported file contains real secrets (environment variable
-// values can hold API keys, tokens, passwords) -- it's on the person doing
-// the export/import to handle that file as carefully as the credentials
-// it carries.
+// import in one shot, or as a backup. The exported file contains real
+// secrets (environment variable values can hold API keys, tokens,
+// passwords) -- it's on the person doing the export/import to handle
+// that file as carefully as the credentials it carries.
 public class ConfigExportService
 {
     private static readonly JsonSerializerOptions SerializerOptions =
