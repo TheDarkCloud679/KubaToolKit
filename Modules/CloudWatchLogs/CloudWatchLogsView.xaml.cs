@@ -1630,7 +1630,7 @@ BuildLogGroupTree(
             new ModuleHelpContent
             {
                 ModuleName = "CloudWatch Logs",
-                Summary = "Search logs across one or more log groups, within the date range picked above.",
+                Summary = "Search logs across one or more log groups.",
                 Sections = new List<ModuleHelpSection>
                 {
                     new()
@@ -1638,12 +1638,12 @@ BuildLogGroupTree(
                         Heading = "LOG GROUPS TREE",
                         Terms = new List<ModuleHelpTerm>
                         {
-                            new() { Term = "Service", Description = "Top level of the tree -- grouped by AWS service (Lambda, API Gateway, Database...)." },
-                            new() { Term = "Domain", Description = "Where a service has enough log groups, it's split further by domain (Contract, Customer, Webhook...)." },
-                            new() { Term = "Else", Description = "Catches anything that didn't match a specific domain." },
-                            new() { Term = "core / -a / -b", Description = "The deployment slot suffix found in the log group's name, or \"core\" when there isn't one." },
-                            new() { Term = "Search in all log groups", Description = "Ticks every checkbox at once, so the search covers everything." },
-                            new() { Term = "Filter box", Description = "Narrows what's SHOWN in the tree by name -- it doesn't change what's ticked." }
+                            new() { Term = "Service", Description = "Grouped by AWS service (Lambda, API Gateway...)." },
+                            new() { Term = "Domain", Description = "Split further by domain when needed (Contract, Customer...)." },
+                            new() { Term = "Else", Description = "Catch-all for anything unmatched." },
+                            new() { Term = "core / -a / -b", Description = "Deployment slot suffix in the name, or \"core\" if none." },
+                            new() { Term = "Search in all log groups", Description = "Selects every group at once." },
+                            new() { Term = "Filter box", Description = "Filters what's shown, not what's selected." }
                         }
                     },
                     new()
@@ -1651,8 +1651,8 @@ BuildLogGroupTree(
                         Heading = "DEBUG MODE",
                         Terms = new List<ModuleHelpTerm>
                         {
-                            new() { Term = "Debug mode", Description = "Shows the raw CloudWatch Logs Insights query before it runs." },
-                            new() { Term = "Use Custom Query", Description = "Edit that query directly instead of using the checkboxes/date range above." }
+                            new() { Term = "Debug mode", Description = "Shows the raw Insights query before running." },
+                            new() { Term = "Use Custom Query", Description = "Edit the query directly." }
                         }
                     },
                     new()
@@ -1660,8 +1660,8 @@ BuildLogGroupTree(
                         Heading = "RESULTS",
                         Terms = new List<ModuleHelpTerm>
                         {
-                            new() { Term = "Single file", Description = "Bundles everything into one file, for the whole search or just one group." },
-                            new() { Term = "One file per entry", Description = "Writes one file per log line instead." }
+                            new() { Term = "Single file", Description = "One file for everything." },
+                            new() { Term = "One file per entry", Description = "One file per log line." }
                         }
                     }
                 }

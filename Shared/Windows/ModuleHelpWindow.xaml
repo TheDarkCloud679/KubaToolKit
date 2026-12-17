@@ -81,17 +81,11 @@
                                 <ItemsControl ItemsSource="{Binding Terms}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="0,0,0,8">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                </Grid.ColumnDefinitions>
-
+                                            <StackPanel Margin="0,0,0,8">
                                                 <Border
-                                                    Grid.Column="0"
                                                     Padding="6,1"
-                                                    Margin="0,0,10,0"
-                                                    VerticalAlignment="Top"
+                                                    Margin="0,0,0,4"
+                                                    HorizontalAlignment="Left"
                                                     CornerRadius="3"
                                                     Background="{StaticResource AccentSoftBrush}">
                                                     <TextBlock
@@ -102,12 +96,11 @@
                                                 </Border>
 
                                                 <TextBlock
-                                                    Grid.Column="1"
                                                     Text="{Binding Description}"
                                                     FontSize="12.5"
                                                     TextWrapping="Wrap"
                                                     Foreground="{StaticResource TextPrimaryBrush}"/>
-                                            </Grid>
+                                            </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
