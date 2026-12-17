@@ -1669,25 +1669,36 @@ BuildLogGroupTree(
             });
     }
 
+    // Collapses the actual TreeViewItem containers directly, rather than
+    // the LogGroupNode.IsExpanded property -- that property was never
+    // bound to the containers (no ItemContainerStyle), and adding one
+    // turned out to make the tree render blank, so this works off
+    // whatever's already been realized instead.
     private void
     CollapseAllLogGroupsButton_Click(
         object sender,
         RoutedEventArgs e)
     {
-        CollapseAll(_logGroupTree);
+        for (var i = 0; i < LogGroupsTreeView.Items.Count; i++)
+        {
+            if (LogGroupsTreeView.ItemContainerGenerator.ContainerFromIndex(i) is TreeViewItem item)
+            {
+                CollapseRecursively(item);
+            }
+        }
     }
 
     private static void
-    CollapseAll(
-        IEnumerable<LogGroupNode> nodes)
+    CollapseRecursively(
+        TreeViewItem item)
     {
-        foreach (var node in nodes)
-        {
-            node.IsExpanded = false;
+        item.IsExpanded = false;
 
-            if (node.Children.Count > 0)
+        for (var i = 0; i < item.Items.Count; i++)
+        {
+            if (item.ItemContainerGenerator.ContainerFromIndex(i) is TreeViewItem childItem)
             {
-                CollapseAll(node.Children);
+                CollapseRecursively(childItem);
             }
         }
     }

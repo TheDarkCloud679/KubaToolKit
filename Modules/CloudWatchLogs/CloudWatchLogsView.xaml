@@ -184,12 +184,6 @@
                     Grid.Row="1"
                     PreviewMouseWheel="LogGroupsTreeView_PreviewMouseWheel">
 
-                    <TreeView.ItemContainerStyle>
-                        <Style TargetType="TreeViewItem">
-                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
-                        </Style>
-                    </TreeView.ItemContainerStyle>
-
                     <TreeView.ItemTemplate>
                         <HierarchicalDataTemplate
         ItemsSource="{Binding Children}">
