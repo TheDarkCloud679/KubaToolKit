@@ -1,0 +1,134 @@
+<Window
+    x:Class="KubaToolKit.Shared.Windows.ModuleHelpWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="560"
+    SizeToContent="Height"
+    MaxHeight="680"
+    WindowStartupLocation="CenterOwner"
+    ResizeMode="NoResize"
+    ShowInTaskbar="False"
+    Background="{StaticResource SurfaceBrush}">
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===================================================== -->
+        <!-- HEADER -->
+        <!-- ===================================================== -->
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,18">
+            <Border
+                DockPanel.Dock="Left"
+                Width="42" Height="42"
+                Margin="0,0,14,0"
+                CornerRadius="{StaticResource RadiusMedium}"
+                Background="{StaticResource AccentGradientBrush}">
+                <TextBlock
+                    Text="?"
+                    FontSize="20"
+                    FontWeight="Bold"
+                    Foreground="{StaticResource TextOnAccentBrush}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"/>
+            </Border>
+
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock
+                    x:Name="ModuleNameText"
+                    FontSize="17"
+                    FontWeight="Bold"
+                    Foreground="{StaticResource TextPrimaryBrush}"/>
+                <TextBlock
+                    x:Name="SummaryText"
+                    FontSize="12.5"
+                    Margin="0,3,0,0"
+                    TextWrapping="Wrap"
+                    Foreground="{StaticResource TextSecondaryBrush}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- ===================================================== -->
+        <!-- SECTIONS -->
+        <!-- ===================================================== -->
+
+        <ScrollViewer
+            Grid.Row="1"
+            VerticalScrollBarVisibility="Auto"
+            HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="SectionsItemsControl">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border
+                            Margin="0,0,0,10"
+                            Padding="{StaticResource CardPadding}"
+                            Background="{StaticResource SurfaceAltBrush}"
+                            BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource RadiusMedium}">
+                            <StackPanel>
+                                <TextBlock
+                                    Text="{Binding Heading}"
+                                    FontSize="11"
+                                    FontWeight="Bold"
+                                    Foreground="{StaticResource AccentBrush}"
+                                    Margin="0,0,0,10"/>
+
+                                <ItemsControl ItemsSource="{Binding Terms}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <Border
+                                                    Grid.Column="0"
+                                                    Padding="8,3"
+                                                    Margin="0,0,10,0"
+                                                    VerticalAlignment="Top"
+                                                    CornerRadius="{StaticResource RadiusPill}"
+                                                    Background="{StaticResource AccentSoftBrush}">
+                                                    <TextBlock
+                                                        Text="{Binding Term}"
+                                                        FontSize="11"
+                                                        FontWeight="SemiBold"
+                                                        Foreground="{StaticResource AccentPressedBrush}"/>
+                                                </Border>
+
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    Text="{Binding Description}"
+                                                    FontSize="12.5"
+                                                    TextWrapping="Wrap"
+                                                    Foreground="{StaticResource TextPrimaryBrush}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- ===================================================== -->
+        <!-- FOOTER -->
+        <!-- ===================================================== -->
+
+        <Button
+            Grid.Row="2"
+            Content="Got it"
+            Width="110"
+            HorizontalAlignment="Right"
+            Margin="0,18,0,0"
+            Style="{StaticResource AccentButtonStyle}"
+            Click="GotItButton_Click"/>
+    </Grid>
+</Window>
