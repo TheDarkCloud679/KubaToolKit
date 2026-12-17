@@ -1620,4 +1620,29 @@ BuildLogGroupTree(
             CollectMatchingLeaves(node.Children, filterText, matches);
         }
     }
+
+    private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        AppMessageBox.Show(
+            """
+            Search CloudWatch logs across one or more log groups, within the date range picked above.
+
+            LOG GROUPS TREE
+            - Grouped by AWS service (Lambda, API Gateway, Database...), then split further into domains (Contract, Customer, Webhook...) where that service has one configured.
+            - "Else" catches anything that didn't match a specific domain.
+            - "core" / "-a" / "-b": the deployment slot suffix found in the log group's name (or "core" when there isn't one).
+            - Tick the groups to search, or check "Search in all log groups" to select every one.
+            - The small text box next to it filters what's SHOWN in the tree by name -- it doesn't change what's ticked.
+
+            DEBUG MODE
+            Shows the raw CloudWatch Logs Insights query before it runs, with buttons to preview it, copy it, or edit it directly ("Use Custom Query").
+
+            RESULTS
+            Grouped by log group, each expandable. "Single file" bundles everything into one file; "One file per entry" writes one file per log line -- for the whole search, or just one group.
+            """,
+            "Log Groups - help");
+    }
 }

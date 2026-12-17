@@ -120,11 +120,23 @@
             Expanded="LogGroupsExpander_ExpandedCollapsed"
             Collapsed="LogGroupsExpander_ExpandedCollapsed">
             <Expander.Header>
-                <TextBlock
-                    Text="Log Groups"
-                    FontWeight="SemiBold"
-                    FontSize="13"
-                    Foreground="{StaticResource TextSecondaryBrush}"/>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock
+                        Text="Log Groups"
+                        FontWeight="SemiBold"
+                        FontSize="13"
+                        VerticalAlignment="Center"
+                        Foreground="{StaticResource TextSecondaryBrush}"/>
+                    <Button
+                        x:Name="ModuleHelpButton"
+                        Style="{StaticResource IconChevronButtonStyle}"
+                        Margin="6,0,0,0"
+                        VerticalAlignment="Center"
+                        ToolTip="What this module does, and what the terms mean"
+                        Click="ModuleHelpButton_Click">
+                        <TextBlock Text="?" FontWeight="Bold" FontSize="12.5"/>
+                    </Button>
+                </StackPanel>
             </Expander.Header>
             <Grid>
                 <Grid.RowDefinitions>
