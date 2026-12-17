@@ -1643,7 +1643,8 @@ BuildLogGroupTree(
                             new() { Term = "Else", Description = "Catch-all for anything unmatched." },
                             new() { Term = "core / -a / -b", Description = "Deployment slot suffix in the name, or \"core\" if none." },
                             new() { Term = "Search in all log groups", Description = "Selects every group at once." },
-                            new() { Term = "Filter box", Description = "Filters what's shown, not what's selected." }
+                            new() { Term = "Filter box", Description = "Filters what's shown, not what's selected." },
+                            new() { Term = "Collapse all", Description = "Folds every expanded branch back down." }
                         }
                     },
                     new()
@@ -1666,5 +1667,28 @@ BuildLogGroupTree(
                     }
                 }
             });
+    }
+
+    private void
+    CollapseAllLogGroupsButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        CollapseAll(_logGroupTree);
+    }
+
+    private static void
+    CollapseAll(
+        IEnumerable<LogGroupNode> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            node.IsExpanded = false;
+
+            if (node.Children.Count > 0)
+            {
+                CollapseAll(node.Children);
+            }
+        }
     }
 }

@@ -143,29 +143,52 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <StackPanel
+                <Grid
                     Grid.Row="0"
-                    Orientation="Horizontal"
                     Margin="0,0,0,10">
-                    <CheckBox
-                        x:Name="SearchAllLogsCheckBox"
-                        VerticalAlignment="Center"
-                        Content="Search in all log groups"
-                        FontWeight="SemiBold"
-                        Checked="SearchAllLogsCheckBox_Changed"
-                        Unchecked="SearchAllLogsCheckBox_Changed"/>
-                    <TextBox
-                        x:Name="LogGroupFilterTextBox"
-                        Width="140"
-                        Margin="12,0,0,0"
-                        VerticalContentAlignment="Center"
-                        ToolTip="Filter log groups by name -- narrows the list as you type, no new AWS call"
-                        TextChanged="LogGroupFilterTextBox_TextChanged"/>
-                </StackPanel>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel
+                        Grid.Column="0"
+                        Orientation="Horizontal">
+                        <CheckBox
+                            x:Name="SearchAllLogsCheckBox"
+                            VerticalAlignment="Center"
+                            Content="Search in all log groups"
+                            FontWeight="SemiBold"
+                            Checked="SearchAllLogsCheckBox_Changed"
+                            Unchecked="SearchAllLogsCheckBox_Changed"/>
+                        <TextBox
+                            x:Name="LogGroupFilterTextBox"
+                            Width="140"
+                            Margin="12,0,0,0"
+                            VerticalContentAlignment="Center"
+                            ToolTip="Filter log groups by name -- narrows the list as you type, no new AWS call"
+                            TextChanged="LogGroupFilterTextBox_TextChanged"/>
+                    </StackPanel>
+                    <Button
+                        x:Name="CollapseAllLogGroupsButton"
+                        Grid.Column="1"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Height="26"
+                        Padding="10,0"
+                        FontSize="11.5"
+                        ToolTip="Collapse every expanded branch in the tree"
+                        Click="CollapseAllLogGroupsButton_Click"
+                        Content="Collapse all"/>
+                </Grid>
                 <TreeView
                     x:Name="LogGroupsTreeView"
                     Grid.Row="1"
                     PreviewMouseWheel="LogGroupsTreeView_PreviewMouseWheel">
+
+                    <TreeView.ItemContainerStyle>
+                        <Style TargetType="TreeViewItem">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                        </Style>
+                    </TreeView.ItemContainerStyle>
 
                     <TreeView.ItemTemplate>
                         <HierarchicalDataTemplate
