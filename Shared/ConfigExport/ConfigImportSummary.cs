@@ -24,6 +24,8 @@ public class ConfigImportSummary
     public int WikiSectionsSkippedDuplicate { get; set; }
     public int WikiImagesCopied { get; set; }
     public int IncidentsImported { get; set; }
+    public int ProjectFilesImported { get; set; }
+    public int ProjectFilesSkippedExisting { get; set; }
 
     public string
     ToDisplayText()
@@ -55,7 +57,12 @@ public class ConfigImportSummary
                 ? $"Wiki: {WikiSectionsImported} page(s) added ({WikiImagesCopied} image(s)), {WikiSectionsSkippedDuplicate} skipped (already present)."
                 : $"Wiki: {WikiSectionsImported} page(s) added ({WikiImagesCopied} image(s)).");
 
-        lines.Append($"Incidents: {IncidentsImported} added.");
+        lines.AppendLine($"Incidents: {IncidentsImported} added.");
+
+        lines.Append(
+            ProjectFilesSkippedExisting > 0
+                ? $"Project files: {ProjectFilesImported} added, {ProjectFilesSkippedExisting} skipped (already present)."
+                : $"Project files: {ProjectFilesImported} added.");
 
         return lines.ToString();
     }

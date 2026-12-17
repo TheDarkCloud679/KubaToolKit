@@ -1,6 +1,7 @@
 using KubaToolKit.Modules.ApiClient;
 using KubaToolKit.Modules.ApiClient.Models;
 using KubaToolKit.Modules.AtlassianSearch;
+using KubaToolKit.Modules.ProjectInfo;
 using KubaToolKit.Modules.Wiki;
 using KubaToolKit.Shared.Services;
 using System.IO;
@@ -11,12 +12,15 @@ using System.Text.Json.Nodes;
 namespace KubaToolKit.Shared.ConfigExport;
 
 // Bundles the API Client (collections + environments, including variable
-// values) and the Atlassian-adjacent modules (Wiki, Incident Library,
-// non-personal Atlassian settings) into one JSON file a colleague can
-// import in one shot, or as a backup. The exported file contains real
-// secrets (environment variable values can hold API keys, tokens,
-// passwords) -- it's on the person doing the export/import to handle
-// that file as carefully as the credentials it carries.
+// values), the Atlassian-adjacent modules (Wiki, Incident Library,
+// non-personal Atlassian settings), and every project's files folder
+// (Config/ProjectFiles/{key}, including anything dropped in by hand) into
+// one JSON file a colleague can import in one shot, or as a backup. The
+// exported file contains real secrets (environment variable values can
+// hold API keys, tokens, passwords; a project's files folder can hold
+// whatever sensitive content someone put there, e.g. a FileZilla key
+// file) -- it's on the person doing the export/import to handle that
+// file as carefully as the credentials it carries.
 public class ConfigExportService
 {
     private static readonly JsonSerializerOptions SerializerOptions =
@@ -38,6 +42,7 @@ public class ConfigExportService
         CollectAtlassianSettings(bundle);
         CollectWiki(bundle);
         CollectIncidents(bundle);
+        CollectProjectFolders(bundle);
 
         return bundle;
     }
@@ -71,6 +76,7 @@ public class ConfigExportService
         ImportAtlassianSettings(bundle, summary);
         ImportWiki(bundle, summary);
         ImportIncidents(bundle, summary);
+        ImportProjectFolders(bundle, summary);
 
         return summary;
     }
@@ -187,6 +193,42 @@ public class ConfigExportService
     CollectIncidents(
         ConfigExportBundle bundle) =>
         bundle.Incidents = new IncidentLibraryStorageService().LoadIncidents();
+
+    private static void
+    CollectProjectFolders(
+        ConfigExportBundle bundle)
+    {
+        var root = ProjectInfoService.GetProjectFilesRootPath();
+
+        if (!Directory.Exists(root))
+        {
+            return;
+        }
+
+        foreach (var projectDir in Directory.GetDirectories(root))
+        {
+            var folder = new ExportedProjectFolder { FolderName = Path.GetFileName(projectDir) };
+
+            foreach (var file in Directory.GetFiles(projectDir, "*", SearchOption.AllDirectories))
+            {
+                var relativePath = Path.GetRelativePath(projectDir, file).Replace('\\', '/');
+
+                try
+                {
+                    folder.FilesBase64[relativePath] = Convert.ToBase64String(File.ReadAllBytes(file));
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error($"ConfigExportService: failed to read project file '{file}'.", ex);
+                }
+            }
+
+            if (folder.FilesBase64.Count > 0)
+            {
+                bundle.ProjectFolders.Add(folder);
+            }
+        }
+    }
 
     // --- Import ----------------------------------------------------------
     //
@@ -546,6 +588,83 @@ public class ConfigExportService
             catch
             {
                 // Best effort -- a leftover temp file isn't worth failing the import over.
+            }
+        }
+    }
+
+    // Never overwrites an existing file -- a project folder is arbitrary,
+    // hand-dropped content, so there's no sensible way to tell "safe to
+    // replace" apart from "this is the config someone's actively using".
+    private static void
+    ImportProjectFolders(
+        ConfigExportBundle bundle,
+        ConfigImportSummary summary)
+    {
+        if (bundle.ProjectFolders.Count == 0)
+        {
+            return;
+        }
+
+        var root = ProjectInfoService.GetProjectFilesRootPath();
+
+        Directory.CreateDirectory(root);
+
+        foreach (var folder in bundle.ProjectFolders)
+        {
+            // Path.GetFileName strips any directory component a crafted
+            // import file might smuggle in here (e.g. "../../Windows"),
+            // so this only ever creates a direct child of root.
+            var folderName = Path.GetFileName(folder.FolderName.Trim());
+
+            if (string.IsNullOrWhiteSpace(folderName))
+            {
+                continue;
+            }
+
+            var projectDir = Path.Combine(root, folderName);
+            var projectDirFull = Path.GetFullPath(projectDir) + Path.DirectorySeparatorChar;
+
+            Directory.CreateDirectory(projectDir);
+
+            foreach (var (relativePath, base64) in folder.FilesBase64)
+            {
+                try
+                {
+                    var destPath = Path.GetFullPath(Path.Combine(projectDir, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+
+                    // Rejects a relative path that escapes the project
+                    // folder (e.g. "../../some-other-file") -- this is
+                    // untrusted content from an import file someone else
+                    // may have built.
+                    if (!destPath.StartsWith(projectDirFull, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Logger.Error($"ConfigExportService: skipped project file outside its folder: '{relativePath}'.");
+
+                        continue;
+                    }
+
+                    if (File.Exists(destPath))
+                    {
+                        summary.ProjectFilesSkippedExisting++;
+
+                        continue;
+                    }
+
+                    var destDir = Path.GetDirectoryName(destPath);
+
+                    if (!string.IsNullOrEmpty(destDir))
+                    {
+                        Directory.CreateDirectory(destDir);
+                    }
+
+                    File.WriteAllBytes(destPath, Convert.FromBase64String(base64));
+
+                    summary.ProjectFilesImported++;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error($"ConfigExportService: failed to import project file '{relativePath}' (folder '{folderName}').", ex);
+                }
             }
         }
     }

@@ -36,6 +36,22 @@ public class ConfigExportBundle
     public Dictionary<string, string> WikiImagesBase64 { get; set; } = new();
 
     public List<IncidentEntry> Incidents { get; set; } = new();
+
+    // Each project's whole Config/ProjectFiles/{key} folder -- its
+    // project-info.json, plus anything dropped in by hand (schemas,
+    // configs, a FileZilla key file...). This can carry whatever sensitive
+    // content someone put in that folder, same as Team Sharing's live sync
+    // used to expose.
+    public List<ExportedProjectFolder> ProjectFolders { get; set; } = new();
+}
+
+// One project's files folder, carried as relative-path -> base64 content
+// pairs so the whole tree (arbitrary subfolders, binary files included)
+// round-trips without needing a type per possible file kind.
+public class ExportedProjectFolder
+{
+    public string FolderName { get; set; } = "";
+    public Dictionary<string, string> FilesBase64 { get; set; } = new();
 }
 
 // One collection or environment file, carried through verbatim (as a

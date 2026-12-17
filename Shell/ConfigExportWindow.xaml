@@ -14,7 +14,7 @@
             TextWrapping="Wrap"
             Margin="0,0,0,16"
             Foreground="{StaticResource TextMutedBrush}"
-            Text="Bundles Collections, Environments (including variable values), Wiki, Incidents, and Atlassian settings into one file. Importing never overwrites anything. The exported file contains real secrets (API keys, tokens, passwords) -- keep it as safe as you would those credentials, and don't send it over an insecure channel."/>
+            Text="Bundles Collections, Environments (including variable values), Wiki, Incidents, Atlassian settings, and every project's files folder (schemas, configs, FileZilla key files, etc.) into one file. Importing never overwrites anything. The exported file contains real secrets (API keys, tokens, passwords, possibly a private key file) -- keep it as safe as you would those credentials, and don't send it over an insecure channel."/>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button
