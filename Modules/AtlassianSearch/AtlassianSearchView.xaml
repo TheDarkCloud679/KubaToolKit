@@ -641,13 +641,30 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
 
-                            <TextBlock
-                                Grid.Row="0"
-                                Text="Solution"
-                                FontWeight="Bold"
-                                FontSize="12.5"
-                                Margin="0,0,0,6"
-                                Foreground="{StaticResource TextPrimaryBrush}"/>
+                            <Grid Grid.Row="0" Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock
+                                    Grid.Column="0"
+                                    Text="Solution"
+                                    FontWeight="Bold"
+                                    FontSize="12.5"
+                                    VerticalAlignment="Center"
+                                    Foreground="{StaticResource TextPrimaryBrush}"/>
+
+                                <Button
+                                    x:Name="SolutionFormatCodeButton"
+                                    Grid.Column="1"
+                                    Padding="8,2"
+                                    FontSize="11"
+                                    FontFamily="Cascadia Code, Consolas"
+                                    Content="{}{ }"
+                                    ToolTip="Wrap the selection (or everything, if nothing is selected) in Jira's {code} block -- keeps a formatted JSON payload readable once pasted into a Jira comment or description"
+                                    Click="SolutionFormatCode_Click"/>
+                            </Grid>
 
                             <TextBox
                                 x:Name="IncidentSolutionTextBox"

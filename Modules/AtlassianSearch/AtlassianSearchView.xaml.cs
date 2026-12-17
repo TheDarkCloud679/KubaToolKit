@@ -684,6 +684,42 @@ public partial class AtlassianSearchView
         SaveSelectedIncident();
     }
 
+    // Wraps the selection (or the whole box, if nothing is selected) in
+    // Jira's {code} macro, each tag on its own line -- the only way Jira
+    // wiki markup actually renders a multi-line block, e.g. a formatted
+    // JSON payload, as monospaced/preformatted instead of collapsing it
+    // into one run-on paragraph when pasted into a comment or description.
+    private void
+    SolutionFormatCode_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var textBox = IncidentSolutionTextBox;
+
+        var hasSelection = textBox.SelectionLength > 0;
+        var start = hasSelection ? textBox.SelectionStart : 0;
+        var length = hasSelection ? textBox.SelectionLength : textBox.Text.Length;
+
+        var selected = textBox.Text.Substring(start, length);
+
+        const string tag = "{code}";
+
+        textBox.Text =
+            textBox.Text[..start]
+            + tag + "\n" + selected + "\n" + tag
+            + textBox.Text[(start + length)..];
+
+        var innerStart = start + tag.Length + 1;
+
+        textBox.Focus();
+        textBox.Select(innerStart, selected.Length);
+
+        // LostFocus already fired (clicking this button took focus away
+        // from the TextBox) and would have saved the pre-wrap text, so
+        // the wrapped result needs its own explicit save here.
+        IncidentSolutionTextBox_LostFocus(textBox, new RoutedEventArgs());
+    }
+
     private void
     SaveSelectedIncident()
     {
