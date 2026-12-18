@@ -1,3 +1,5 @@
+using KubaToolKit.Modules.Interpreter.Stats;
+using KubaToolKit.Modules.Interpreter.Stats.Decoding;
 using KubaToolKit.Modules.Interpreter.Tables;
 using KubaToolKit.Modules.Interpreter.Tables.Decoding;
 using KubaToolKit.Shared.Services;
@@ -29,6 +31,15 @@ public partial class InterpreterView : UserControl
 
     private CancellationTokenSource? _decodeCts;
 
+    private readonly StatSettingsService _statSettingsService = new();
+
+    private readonly List<StatFileItem> _statFiles = new();
+
+    private string? _cachedStatDefinitionsPath;
+    private StatDefinitions? _cachedStatDefinitions;
+
+    private CancellationTokenSource? _statDecodeCts;
+
     public InterpreterView()
     {
         InitializeComponent();
@@ -39,6 +50,24 @@ public partial class InterpreterView : UserControl
         // the whole app on startup (ResultsGrid/NotesPanel were still
         // null at that point).
         ResultsViewGridRadio.IsChecked = true;
+        StatResultsViewGridRadio.IsChecked = true;
+        InterpreterPageTablesRadio.IsChecked = true;
+    }
+
+    private void
+    InterpreterPage_Changed(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (TablesPage == null || StatsPage == null)
+        {
+            return;
+        }
+
+        var showStats = InterpreterPageStatsRadio?.IsChecked == true;
+
+        TablesPage.Visibility = showStats ? Visibility.Collapsed : Visibility.Visible;
+        StatsPage.Visibility = showStats ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private TableFileItem?
@@ -241,7 +270,7 @@ public partial class InterpreterView : UserControl
         ModuleHelpWindow.ShowHelp(
             new ModuleHelpContent
             {
-                ModuleName = "Interpreter",
+                ModuleName = "Tables",
                 Summary = "Decode binary table files (.D###) using their XML field definitions.",
                 Sections = new List<ModuleHelpSection>
                 {
@@ -492,5 +521,438 @@ public partial class InterpreterView : UserControl
                 FileName = TableValueLabelsService.ValueLabelsFile,
                 UseShellExecute = true
             });
+    }
+
+    // ------------------------------------------------------------------
+    // Stats
+    // ------------------------------------------------------------------
+
+    private StatFileItem?
+    SelectedStatFile =>
+        StatFilesListBox.SelectedItem as StatFileItem;
+
+    private void
+    RefreshStatFilesList()
+    {
+        var previouslySelected = SelectedStatFile?.Path;
+
+        StatFilesListBox.ItemsSource = null;
+        StatFilesListBox.ItemsSource = _statFiles;
+
+        StatFilesListBox.SelectedItem =
+            _statFiles.FirstOrDefault(f => f.Path == previouslySelected) ?? _statFiles.FirstOrDefault();
+    }
+
+    private void
+    AddStatFileButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var menu = AddStatFileButton.ContextMenu;
+
+        menu.PlacementTarget = AddStatFileButton;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void
+    AddStatFile_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var dialog =
+            new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Choose stat file(s)",
+                Filter = "All files (*.*)|*.*",
+                Multiselect = true
+            };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        AddStatFiles(dialog.FileNames);
+    }
+
+    private void
+    AddStatFolder_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder of stat files" };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var filesInFolder = Directory.GetFiles(dialog.FolderName);
+
+        if (filesInFolder.Length == 0)
+        {
+            AppMessageBox.Show("That folder has no files in it.", "Interpreter");
+
+            return;
+        }
+
+        AddStatFiles(filesInFolder);
+    }
+
+    private void
+    AddStatFiles(
+        IEnumerable<string> files)
+    {
+        var existing = _statFiles.Select(f => f.Path).ToHashSet();
+
+        foreach (var file in files)
+        {
+            if (existing.Add(file))
+            {
+                _statFiles.Add(new StatFileItem { Path = file });
+            }
+        }
+
+        RefreshStatFilesList();
+    }
+
+    private void
+    StatsPage_DragOver(
+        object sender,
+        DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            e.Effects = DragDropEffects.Copy;
+            StatFilesDropOverlay.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            e.Effects = DragDropEffects.None;
+            StatFilesDropOverlay.Visibility = Visibility.Collapsed;
+        }
+
+        e.Handled = true;
+    }
+
+    private void
+    StatsPage_DragLeave(
+        object sender,
+        DragEventArgs e) =>
+        StatFilesDropOverlay.Visibility = Visibility.Collapsed;
+
+    private void
+    StatsPage_Drop(
+        object sender,
+        DragEventArgs e)
+    {
+        StatFilesDropOverlay.Visibility = Visibility.Collapsed;
+
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            return;
+        }
+
+        var dropped = (string[])e.Data.GetData(DataFormats.FileDrop);
+        var toAdd = new List<string>();
+
+        foreach (var path in dropped)
+        {
+            if (Directory.Exists(path))
+            {
+                toAdd.AddRange(Directory.GetFiles(path));
+            }
+            else if (File.Exists(path))
+            {
+                toAdd.Add(path);
+            }
+        }
+
+        if (toAdd.Count == 0)
+        {
+            AppMessageBox.Show("No files found in what was dropped.", "Interpreter");
+
+            return;
+        }
+
+        AddStatFiles(toAdd);
+    }
+
+    private void
+    RemoveStatFile_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (SelectedStatFile == null)
+        {
+            return;
+        }
+
+        _statFiles.Remove(SelectedStatFile);
+
+        RefreshStatFilesList();
+    }
+
+    private void
+    StatsSettingsButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var window = new StatSettingsWindow { Owner = Window.GetWindow(this) };
+
+        window.ShowDialog();
+
+        _cachedStatDefinitions = null;
+        _cachedStatDefinitionsPath = null;
+    }
+
+    private void
+    StatsHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "Stats",
+                Summary = "Decode VisuStat stat files using VisuStat's own config -- its own back-to-back records (alarms, sales, validations...), each with its own fields.",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "FILES",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Add", Description = "Add a file, or every file in a folder." },
+                            new() { Term = "Decode", Description = "Reads the checked files' records and lists them below." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "SETTINGS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Settings", Description = "Points to VisuStat's own root config file." },
+                            new() { Term = "Device", Description = "Which equipment's value-label lists to use." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "RESULTS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Record", Description = "One entry in the file -- an alarm, a sale, a validation..." },
+                            new() { Term = "Cards / Grid", Description = "Two views of a record's fields." }
+                        }
+                    }
+                }
+            });
+    }
+
+    private async void
+    StatDecode_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var checkedFiles = _statFiles.Where(f => f.IsChecked).ToList();
+
+        if (checkedFiles.Count == 0)
+        {
+            AppMessageBox.Show("Check at least one file to decode.", "Interpreter");
+
+            return;
+        }
+
+        var settings = _statSettingsService.Load();
+
+        if (string.IsNullOrWhiteSpace(settings.DefinitionsRootPath))
+        {
+            AppMessageBox.Show("Set VisuStat's root config file in Settings first.", "Interpreter");
+
+            return;
+        }
+
+        StatDefinitions definitions;
+
+        try
+        {
+            if (_cachedStatDefinitions == null || _cachedStatDefinitionsPath != settings.DefinitionsRootPath)
+            {
+                _cachedStatDefinitions = StatXmlLoader.Load(settings.DefinitionsRootPath);
+                _cachedStatDefinitionsPath = settings.DefinitionsRootPath;
+            }
+
+            definitions = _cachedStatDefinitions;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("InterpreterView: failed to load VisuStat config.", ex);
+
+            AppMessageBox.Show($"Couldn't load VisuStat's config: {ex.Message}", "Interpreter");
+
+            return;
+        }
+
+        _statDecodeCts = new CancellationTokenSource();
+
+        StatDecodeButton.Visibility = Visibility.Collapsed;
+        StatCancelDecodeButton.Visibility = Visibility.Visible;
+        StatDecodeProgressBar.Visibility = Visibility.Visible;
+        StatDecodeProgressBar.Maximum = checkedFiles.Count;
+        StatDecodeProgressBar.Value = 0;
+        StatStatusText.Text = $"Decoding 0 / {checkedFiles.Count}...";
+        StatResultsSummaryListBox.ItemsSource = null;
+        StatResultsGrid.ItemsSource = null;
+        StatNotesPanel.Visibility = Visibility.Collapsed;
+
+        var progress =
+            new Progress<(int Done, string FileName)>(
+                p =>
+                {
+                    StatDecodeProgressBar.Value = p.Done;
+                    StatStatusText.Text = $"Decoding {p.Done} / {checkedFiles.Count} -- {p.FileName}...";
+                });
+
+        List<StatRecordResultItem> results;
+        bool cancelled;
+
+        try
+        {
+            results =
+                await Task.Run(
+                    () => StatDecodeAll(checkedFiles, definitions, settings.Config, progress, _statDecodeCts.Token));
+
+            cancelled = _statDecodeCts.IsCancellationRequested;
+        }
+        finally
+        {
+            StatDecodeButton.Visibility = Visibility.Visible;
+            StatCancelDecodeButton.Visibility = Visibility.Collapsed;
+            StatDecodeProgressBar.Visibility = Visibility.Collapsed;
+            _statDecodeCts?.Dispose();
+            _statDecodeCts = null;
+        }
+
+        StatResultsSummaryListBox.ItemsSource = results;
+
+        StatStatusText.Text =
+            cancelled
+                ? $"Cancelled -- decoded {results.Count} record(s) before stopping."
+                : $"Decoded {results.Count} record(s) across {checkedFiles.Count} file(s).";
+
+        StatResultsSummaryListBox.SelectedItem = results.FirstOrDefault();
+    }
+
+    private void
+    StatCancelDecodeButton_Click(
+        object sender,
+        RoutedEventArgs e) =>
+        _statDecodeCts?.Cancel();
+
+    private static List<StatRecordResultItem>
+    StatDecodeAll(
+        List<StatFileItem> files,
+        StatDefinitions definitions,
+        string config,
+        IProgress<(int Done, string FileName)> progress,
+        CancellationToken cancellationToken)
+    {
+        var results = new List<StatRecordResultItem>();
+        var done = 0;
+
+        foreach (var file in files)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+
+            progress.Report((done, file.FileName));
+
+            try
+            {
+                var bytes = File.ReadAllBytes(file.Path);
+                var fileResult = StatInterpreter.Decode(bytes, definitions, config);
+
+                results.AddRange(
+                    fileResult.Records.Select(
+                        record => new StatRecordResultItem { FileName = file.FileName, Record = record }));
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"InterpreterView: stat decode failed for '{file.Path}'.", ex);
+            }
+
+            done++;
+            progress.Report((done, file.FileName));
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+        }
+
+        return results;
+    }
+
+    private void
+    StatResultsSummaryListBox_SelectionChanged(
+        object sender,
+        SelectionChangedEventArgs e) =>
+        RefreshStatResultsView();
+
+    private void
+    StatResultsViewMode_Changed(
+        object sender,
+        RoutedEventArgs e) =>
+        RefreshStatResultsView();
+
+    private void
+    RefreshStatResultsView()
+    {
+        if (StatResultsSummaryListBox == null
+            || StatResultsGrid == null
+            || StatResultsCardsContent == null
+            || StatResultsCardsScroll == null
+            || StatNotesPanel == null)
+        {
+            return;
+        }
+
+        var selected = StatResultsSummaryListBox.SelectedItem as StatRecordResultItem;
+
+        if (selected == null)
+        {
+            StatResultsGrid.ItemsSource = null;
+            StatResultsCardsContent.Content = null;
+            StatNotesPanel.Visibility = Visibility.Collapsed;
+
+            return;
+        }
+
+        StatNotesPanel.Visibility = Visibility.Collapsed;
+
+        if (StatResultsViewGridRadio?.IsChecked == true)
+        {
+            StatResultsGrid.Visibility = Visibility.Visible;
+            StatResultsCardsScroll.Visibility = Visibility.Collapsed;
+            StatResultsGrid.ItemsSource = selected.Record.Fields;
+
+            return;
+        }
+
+        StatResultsGrid.Visibility = Visibility.Collapsed;
+        StatResultsCardsScroll.Visibility = Visibility.Visible;
+
+        StatResultsCardsContent.Content =
+            TableCardViewBuilder.Build(selected.Record.Fields, new Dictionary<string, Dictionary<string, string>>())
+            ?? new TextBlock
+            {
+                Text = "No fields decoded.",
+                FontStyle = FontStyles.Italic,
+                Foreground = (Brush)FindResource("TextMutedBrush"),
+                Margin = new Thickness(8)
+            };
     }
 }
