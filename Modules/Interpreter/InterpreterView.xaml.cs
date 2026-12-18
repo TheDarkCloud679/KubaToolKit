@@ -1193,14 +1193,28 @@ public partial class InterpreterView : UserControl
 
         var extension = Path.GetExtension(node.FullPath);
 
-        if (string.Equals(extension, ".xml", StringComparison.OrdinalIgnoreCase)
-            && ConfigMergeFileLoader.TryLoad(node.FullPath, out var parameters))
+        if (string.Equals(extension, ".xml", StringComparison.OrdinalIgnoreCase))
         {
-            _configParams = parameters;
-            ConfigResultsViewTogglePanel.Visibility = Visibility.Visible;
-            RefreshConfigParamsView();
+            if (ConfigMergeFileLoader.TryLoad(node.FullPath, out var parameters))
+            {
+                _configParams = parameters;
+                ConfigResultsViewTogglePanel.Visibility = Visibility.Visible;
+                RefreshConfigParamsView();
 
-            return;
+                return;
+            }
+
+            // Not that narrow param/value/level shape -- still interpreted
+            // and shown through the same Cards system, just built from
+            // the file's own general element/attribute structure instead.
+            var genericFields = ConfigXmlCardBuilder.TryBuild(node.FullPath);
+
+            if (genericFields != null)
+            {
+                ShowConfigGenericXmlCards(genericFields);
+
+                return;
+            }
         }
 
         if (ConfigImageExtensions.Contains(extension))
@@ -1271,6 +1285,27 @@ public partial class InterpreterView : UserControl
             ?? new TextBlock
             {
                 Text = "No parameters in this file.",
+                FontStyle = FontStyles.Italic,
+                Foreground = (Brush)FindResource("TextMutedBrush"),
+                Margin = new Thickness(8)
+            };
+    }
+
+    // Any other xml file -- interpreted via its own general element/
+    // attribute structure (ConfigXmlCardBuilder) rather than the
+    // merge-specific param/value/level shape, so it's Cards-only (no
+    // Level column to offer a Grid view of).
+    private void
+    ShowConfigGenericXmlCards(
+        List<DecodedField> fields)
+    {
+        ConfigParamsCardsScroll.Visibility = Visibility.Visible;
+
+        ConfigParamsCardsContent.Content =
+            TableCardViewBuilder.Build(fields, new Dictionary<string, Dictionary<string, string>>())
+            ?? new TextBlock
+            {
+                Text = "Nothing to show in this file.",
                 FontStyle = FontStyles.Italic,
                 Foreground = (Brush)FindResource("TextMutedBrush"),
                 Margin = new Thickness(8)
