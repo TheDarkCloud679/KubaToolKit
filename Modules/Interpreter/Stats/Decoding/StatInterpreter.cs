@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using KubaToolKit.Modules.Interpreter.Tables.Decoding;
 
@@ -60,6 +61,7 @@ public static class StatInterpreter
                 try
                 {
                     DecodeNodes(body.Elements(), reader, definitions, config, memo, fields, 0);
+                    RelabelTopLevelBitmap(fields, description);
                 }
                 catch (Exception ex)
                 {
@@ -157,7 +159,7 @@ public static class StatInterpreter
         List<DecodedField> output,
         int depth)
     {
-        var name = (string?)node.Attribute("name") ?? "-";
+        var name = CleanName((string?)node.Attribute("name"));
         var typeName = (string?)node.Attribute("type") ?? "u8";
         var type = ResolveType(definitions, typeName);
         var offset = reader.Position;
@@ -227,7 +229,7 @@ public static class StatInterpreter
                 output.Add(
                     new DecodedField
                     {
-                        Name = (string?)bitfield.Attribute("name") ?? "-",
+                        Name = CleanName((string?)bitfield.Attribute("name")),
                         Value = FormatValue(value, type, GetList(bitfield, definitions, config)),
                         Type = $"{bitLength} bit(s)",
                         SizeBits = bitLength,
@@ -273,7 +275,7 @@ public static class StatInterpreter
         output.Add(
             new DecodedField
             {
-                Name = (string?)node.Attribute("name") ?? "Bitmap",
+                Name = CleanName((string?)node.Attribute("name"), "Bitmap"),
                 Value = $"0x{bitmapValue:X}",
                 Type = typeName,
                 SizeBits = type.LengthBytes * 8,
@@ -322,7 +324,7 @@ public static class StatInterpreter
         output.Add(
             new DecodedField
             {
-                Name = (string?)node.Attribute("name") ?? "-",
+                Name = CleanName((string?)node.Attribute("name")),
                 Value = value,
                 Type = typeName,
                 SizeBits = raw.Length * 8,
@@ -346,7 +348,7 @@ public static class StatInterpreter
     {
         var totalLength = ResolveLength(node, memo);
         var startPosition = reader.Position;
-        var name = (string?)node.Attribute("name") ?? "repeat";
+        var name = CleanName((string?)node.Attribute("name"), "repeat");
         var iteration = 0;
 
         while (totalLength > 0 && (reader.Position - startPosition) < totalLength && reader.Remaining > 0)
@@ -399,7 +401,7 @@ public static class StatInterpreter
         output.Add(
             new DecodedField
             {
-                Name = (string?)node.Attribute("name") ?? "-",
+                Name = CleanName((string?)node.Attribute("name")),
                 Value = FormatValue(value, type, GetList(node, definitions, config)),
                 Type = typeName,
                 SizeBits = type.LengthBytes * 8,
@@ -412,6 +414,56 @@ public static class StatInterpreter
         {
             DecodeNodes(body.Elements(), reader, definitions, config, memo, output, depth + 1);
         }
+    }
+
+    // The top-level <bitmap> (every record's own optional-fields block)
+    // is always just named "Bitmap" in VisuStat's own config -- its raw
+    // hex value means nothing to a reader, and the record's own type
+    // (already known at this point) is a far more useful label for the
+    // card it becomes in Cards view.
+    private static void
+    RelabelTopLevelBitmap(
+        List<DecodedField> fields,
+        string description)
+    {
+        var index = fields.FindIndex(f => f.Depth == 0 && f.Name == "Bitmap");
+
+        if (index < 0)
+        {
+            return;
+        }
+
+        var original = fields[index];
+
+        fields[index] =
+            new DecodedField
+            {
+                Name = description,
+                Value = "",
+                Type = original.Type,
+                SizeBits = original.SizeBits,
+                OffsetBytes = original.OffsetBytes,
+                OffsetBits = original.OffsetBits,
+                Depth = original.Depth
+            };
+    }
+
+    // VisuStat's own field names sometimes carry a "->"/"-->" prefix as
+    // a hand-written hint that the field belongs to whatever precedes
+    // it (e.g. "-> Taille attribut" following "Attribut", or "--> Taille"
+    // following "Champ modifié") -- meaningful in a flat printout, just
+    // visual noise once the same nesting is already shown by Cards'
+    // own indentation/sections.
+    private static readonly Regex ArrowPrefixPattern = new(@"^-+>\s*", RegexOptions.Compiled);
+
+    private static string
+    CleanName(
+        string? rawName,
+        string fallback = "-")
+    {
+        var name = ArrowPrefixPattern.Replace((rawName ?? fallback).TrimStart(), "");
+
+        return name.Length > 0 ? name : fallback;
     }
 
     private static bool
