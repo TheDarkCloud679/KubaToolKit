@@ -943,40 +943,59 @@
             Effect="{StaticResource CardShadowEffect}"
             Padding="{StaticResource CardPadding}">
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Orientation="Horizontal">
-                    <TextBlock
-                        Text="Config"
-                        FontWeight="SemiBold"
-                        FontSize="14"
-                        VerticalAlignment="Center"/>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal">
+                        <TextBlock
+                            Text="Config"
+                            FontWeight="SemiBold"
+                            FontSize="14"
+                            VerticalAlignment="Center"/>
+                        <Button
+                            x:Name="ConfigHelpButton"
+                            Style="{StaticResource IconChevronButtonStyle}"
+                            Margin="6,0,0,0"
+                            VerticalAlignment="Center"
+                            ToolTip="What this does, and what the terms mean"
+                            Click="ConfigHelpButton_Click">
+                            <TextBlock Text="?" FontWeight="Bold" FontSize="12.5"/>
+                        </Button>
+                        <TextBlock
+                            x:Name="ConfigRootPathText"
+                            FontSize="11"
+                            Margin="14,0,0,0"
+                            VerticalAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            Foreground="{StaticResource TextMutedBrush}"
+                            Text="No folder opened yet."/>
+                    </StackPanel>
                     <Button
-                        x:Name="ConfigHelpButton"
-                        Style="{StaticResource IconChevronButtonStyle}"
-                        Margin="6,0,0,0"
-                        VerticalAlignment="Center"
-                        ToolTip="What this does, and what the terms mean"
-                        Click="ConfigHelpButton_Click">
-                        <TextBlock Text="?" FontWeight="Bold" FontSize="12.5"/>
-                    </Button>
-                    <TextBlock
-                        x:Name="ConfigRootPathText"
-                        FontSize="11"
-                        Margin="14,0,0,0"
-                        VerticalAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        Foreground="{StaticResource TextMutedBrush}"
-                        Text="No folder opened yet."/>
-                </StackPanel>
-                <Button
-                    Grid.Column="1"
-                    Content="Open folder..."
-                    Width="130"
-                    Style="{StaticResource SecondaryButtonStyle}"
-                    Click="OpenConfigFolder_Click"/>
+                        Grid.Column="1"
+                        Content="Open folder..."
+                        Width="130"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Click="OpenConfigFolder_Click"/>
+                </Grid>
+
+                <!-- One pill per profile folder found at the root
+                     (PDC/TPVS/PDVV are the known device names for
+                     inspection/saleretailer/salevalidation; anything
+                     else keeps its own folder name); picking one
+                     narrows the tree below to just that profile. -->
+                <WrapPanel
+                    x:Name="ConfigProfilePanel"
+                    Grid.Row="1"
+                    Orientation="Horizontal"
+                    Margin="0,10,0,0"
+                    Visibility="Collapsed"/>
             </Grid>
         </Border>
 

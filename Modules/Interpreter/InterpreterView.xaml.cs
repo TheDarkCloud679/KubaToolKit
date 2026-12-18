@@ -5,6 +5,7 @@ using KubaToolKit.Modules.Interpreter.Tables;
 using KubaToolKit.Modules.Interpreter.Tables.Decoding;
 using KubaToolKit.Shared.Services;
 using KubaToolKit.Shared.Windows;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -1030,6 +1031,14 @@ public partial class InterpreterView : UserControl
     private static readonly HashSet<string> ConfigImageExtensions = new(StringComparer.OrdinalIgnoreCase) { ".png", ".bmp", ".jpg", ".jpeg", ".gif", ".ico" };
     private const long ConfigTextPreviewMaxBytes = 2 * 1024 * 1024;
 
+    private static readonly Dictionary<string, string> ConfigProfileLabels =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["inspection"] = "PDC",
+            ["saleretailer"] = "TPVS",
+            ["salevalidation"] = "PDVV"
+        };
+
     private void
     OpenConfigFolder_Click(
         object sender,
@@ -1051,9 +1060,66 @@ public partial class InterpreterView : UserControl
     LoadConfigFolder(
         string folderPath)
     {
-        ConfigTreeView.ItemsSource = ConfigTreeBuilder.Build(folderPath);
+        var rootNodes = ConfigTreeBuilder.Build(folderPath);
+
         ConfigRootPathText.Text = folderPath;
 
+        BuildConfigProfilePanel(rootNodes);
+        ShowConfigNodeContent(null);
+    }
+
+    private void
+    BuildConfigProfilePanel(
+        ObservableCollection<ConfigTreeNode> rootNodes)
+    {
+        ConfigProfilePanel.Children.Clear();
+
+        var profiles = rootNodes.Where(n => n.IsDirectory).ToList();
+
+        // Only one (or no) top-level folder: nothing to narrow down to,
+        // so just show the whole tree as-is, same as before this.
+        if (profiles.Count <= 1)
+        {
+            ConfigProfilePanel.Visibility = Visibility.Collapsed;
+            ConfigTreeView.ItemsSource = rootNodes;
+
+            return;
+        }
+
+        ConfigProfilePanel.Visibility = Visibility.Visible;
+
+        foreach (var profile in profiles)
+        {
+            var radio =
+                new RadioButton
+                {
+                    Content = ConfigProfileLabels.GetValueOrDefault(profile.Name, profile.Name),
+                    GroupName = "ConfigProfile",
+                    Style = (Style)FindResource("NavPillRadioButtonStyle"),
+                    Padding = new Thickness(12, 5, 12, 5),
+                    Margin = new Thickness(0, 0, 6, 0),
+                    Tag = profile
+                };
+
+            radio.Checked += ConfigProfileRadio_Checked;
+
+            ConfigProfilePanel.Children.Add(radio);
+        }
+
+        ((RadioButton)ConfigProfilePanel.Children[0]).IsChecked = true;
+    }
+
+    private void
+    ConfigProfileRadio_Checked(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if ((sender as RadioButton)?.Tag is not ConfigTreeNode profile)
+        {
+            return;
+        }
+
+        ConfigTreeView.ItemsSource = profile.Children;
         ShowConfigNodeContent(null);
     }
 
