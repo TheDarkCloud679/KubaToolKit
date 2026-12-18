@@ -1211,7 +1211,19 @@ public partial class InterpreterView : UserControl
 
             if (genericFields != null)
             {
-                ShowConfigGenericXmlCards(genericFields);
+                ShowConfigGenericCards(genericFields);
+
+                return;
+            }
+        }
+
+        if (string.Equals(extension, ".json", StringComparison.OrdinalIgnoreCase))
+        {
+            var jsonFields = ConfigJsonCardBuilder.TryBuild(node.FullPath);
+
+            if (jsonFields != null)
+            {
+                ShowConfigGenericCards(jsonFields);
 
                 return;
             }
@@ -1291,12 +1303,13 @@ public partial class InterpreterView : UserControl
             };
     }
 
-    // Any other xml file -- interpreted via its own general element/
-    // attribute structure (ConfigXmlCardBuilder) rather than the
-    // merge-specific param/value/level shape, so it's Cards-only (no
-    // Level column to offer a Grid view of).
+    // Any other xml or json file -- interpreted via its own general
+    // element/attribute (or property) structure (ConfigXmlCardBuilder/
+    // ConfigJsonCardBuilder) rather than the merge-specific param/
+    // value/level shape, so it's Cards-only (no Level column to offer
+    // a Grid view of).
     private void
-    ShowConfigGenericXmlCards(
+    ShowConfigGenericCards(
         List<DecodedField> fields)
     {
         ConfigParamsCardsScroll.Visibility = Visibility.Visible;
