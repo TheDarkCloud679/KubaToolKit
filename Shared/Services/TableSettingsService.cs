@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace KubaToolKit.Shared.Services;
 
-public class TableViewerSettingsService
+public class TableSettingsService
 {
     private static readonly JsonSerializerOptions SerializerOptions =
         new() { WriteIndented = true };
@@ -12,14 +12,14 @@ public class TableViewerSettingsService
     GetFilePath() =>
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Config", "table-viewer.json");
 
-    public TableViewerSettings
+    public TableSettings
     Load()
     {
         var filePath = GetFilePath();
 
         if (!File.Exists(filePath))
         {
-            return new TableViewerSettings();
+            return new TableSettings();
         }
 
         try
@@ -27,20 +27,20 @@ public class TableViewerSettingsService
             var json = File.ReadAllText(filePath);
 
             return
-                JsonSerializer.Deserialize<TableViewerSettings>(json, SerializerOptions)
-                ?? new TableViewerSettings();
+                JsonSerializer.Deserialize<TableSettings>(json, SerializerOptions)
+                ?? new TableSettings();
         }
         catch (Exception ex)
         {
-            Logger.Error($"TableViewerSettingsService: failed to read {filePath}.", ex);
+            Logger.Error($"TableSettingsService: failed to read {filePath}.", ex);
 
-            return new TableViewerSettings();
+            return new TableSettings();
         }
     }
 
     public void
     Save(
-        TableViewerSettings settings)
+        TableSettings settings)
     {
         var filePath = GetFilePath();
 
@@ -59,7 +59,7 @@ public class TableViewerSettingsService
         }
         catch (Exception ex)
         {
-            Logger.Error($"TableViewerSettingsService: failed to write {filePath}.", ex);
+            Logger.Error($"TableSettingsService: failed to write {filePath}.", ex);
 
             throw;
         }

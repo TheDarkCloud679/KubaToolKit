@@ -2,7 +2,7 @@ using System.IO;
 using System.Text;
 using System.Xml.Linq;
 
-namespace KubaToolKit.Modules.TableViewer.Decoding;
+namespace KubaToolKit.Modules.Interpreter.Tables.Decoding;
 
 public static class TableXmlLoader
 {

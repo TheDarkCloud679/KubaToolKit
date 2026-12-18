@@ -131,7 +131,7 @@
                         </RadioButton>
 
                         <RadioButton
-                            x:Name="TableViewerModeRadio"
+                            x:Name="InterpreterModeRadio"
                             Style="{StaticResource NavPillRadioButtonStyle}"
                             GroupName="Mode"
                             Checked="ModeRadio_Checked"
@@ -143,7 +143,7 @@
                                     StrokeThickness="1.3" StrokeLineJoin="Round"
                                     Width="14" Height="14" Stretch="Uniform"
                                     VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                <TextBlock Text="Table Viewer" VerticalAlignment="Center"/>
+                                <TextBlock Text="Interpreter" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
 

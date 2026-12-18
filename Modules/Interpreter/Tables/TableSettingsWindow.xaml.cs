@@ -3,14 +3,14 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 
-namespace KubaToolKit.Modules.TableViewer;
+namespace KubaToolKit.Modules.Interpreter.Tables;
 
-public partial class TableViewerSettingsWindow
+public partial class TableSettingsWindow
     : Window
 {
-    private readonly TableViewerSettingsService _settingsService = new();
+    private readonly TableSettingsService _settingsService = new();
 
-    public TableViewerSettingsWindow()
+    public TableSettingsWindow()
     {
         InitializeComponent();
 
@@ -72,7 +72,7 @@ public partial class TableViewerSettingsWindow
         RoutedEventArgs e)
     {
         _settingsService.Save(
-            new TableViewerSettings
+            new TableSettings
             {
                 TablesDefinitionsXmlPath = TablesXmlTextBox.Text.Trim(),
                 StatsDefinitionsXmlPath = StatsXmlTextBox.Text.Trim(),

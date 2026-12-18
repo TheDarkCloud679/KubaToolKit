@@ -8,7 +8,7 @@ using KubaToolKit.Modules.AtlassianSearch;
 using KubaToolKit.Modules.S3Explorer;
 using KubaToolKit.Modules.Sqs;
 using KubaToolKit.Modules.StepFunctions;
-using KubaToolKit.Modules.TableViewer;
+using KubaToolKit.Modules.Interpreter;
 using KubaToolKit.Shared.Behaviors;
 using KubaToolKit.Shared.Services;
 using System.ComponentModel;
@@ -33,7 +33,7 @@ public partial class MainWindow
     private readonly StepFunctionsView _stepFunctionsView;
     private readonly ApiClientView _apiClientView;
     private readonly AtlassianSearchView _atlassianSearchView;
-    private readonly TableViewerView _tableViewerView;
+    private readonly InterpreterView _interpreterView;
 
     private readonly ProfileColorSettingsService _profileColorSettingsService = new();
     private ProfileColorSettings _profileColorSettings = new();
@@ -63,7 +63,7 @@ public partial class MainWindow
         _stepFunctionsView = _modules.OfType<StepFunctionsModule>().Single().TypedView;
         _apiClientView = _modules.OfType<ApiClientModule>().Single().TypedView;
         _atlassianSearchView = _modules.OfType<AtlassianSearchModule>().Single().TypedView;
-        _tableViewerView = _modules.OfType<TableViewerModule>().Single().TypedView;
+        _interpreterView = _modules.OfType<InterpreterModule>().Single().TypedView;
 
         Logger.Debug($"MainWindow: {_modules.Count} module(s) instantiated.");
 
@@ -282,7 +282,7 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
         else if (ApiClientModeRadio?.IsChecked == true)
         {
         }
-        else if (TableViewerModeRadio?.IsChecked == true)
+        else if (InterpreterModeRadio?.IsChecked == true)
         {
         }
         else if (CloudWatchModeRadio?.IsChecked == true)
@@ -618,14 +618,14 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
                 ?.IsChecked
             == true;
 
-        bool isTableViewer =
-            TableViewerModeRadio
+        bool isInterpreter =
+            InterpreterModeRadio
                 ?.IsChecked
             == true;
 
         bool isCloudWatch =
             !isS3 && !isSqs && !isDashboard && !isStepFunctions && !isApiClient && !isAtlassianSearch && !isCloudTrail
-            && !isTableViewer;
+            && !isInterpreter;
 
         _dashboardView.Visibility =
             isDashboard ? Visibility.Visible : Visibility.Collapsed;
@@ -651,8 +651,8 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
         _atlassianSearchView.Visibility =
             isAtlassianSearch ? Visibility.Visible : Visibility.Collapsed;
 
-        _tableViewerView.Visibility =
-            isTableViewer ? Visibility.Visible : Visibility.Collapsed;
+        _interpreterView.Visibility =
+            isInterpreter ? Visibility.Visible : Visibility.Collapsed;
 
         UpdateProfileRowVisibility();
 
@@ -719,10 +719,10 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
     UpdateProfileRowVisibility()
     {
         var isApiClient = ApiClientModeRadio?.IsChecked == true;
-        var isTableViewer = TableViewerModeRadio?.IsChecked == true;
+        var isInterpreter = InterpreterModeRadio?.IsChecked == true;
 
         ProfilePatternSearchRow.Visibility =
-            isApiClient || isTableViewer ? Visibility.Collapsed : Visibility.Visible;
+            isApiClient || isInterpreter ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void

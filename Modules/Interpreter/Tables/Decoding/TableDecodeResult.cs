@@ -1,4 +1,4 @@
-namespace KubaToolKit.Modules.TableViewer.Decoding;
+namespace KubaToolKit.Modules.Interpreter.Tables.Decoding;
 
 public class TableDecodeResult
 {

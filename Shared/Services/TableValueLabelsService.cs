@@ -5,9 +5,9 @@ using System.Text.Json.Nodes;
 namespace KubaToolKit.Shared.Services;
 
 // Same file format and role as API Client's ValueLabels.json: maps a
-// decoded field's exact name to a label per raw value, shown in Table
-// Viewer's Cards view as "Label (value)" instead of the bare value.
-public class TableViewerValueLabelsService
+// decoded field's exact name to a label per raw value, shown in the
+// Tables section's Cards view as "Label (value)" instead of the bare value.
+public class TableValueLabelsService
 {
     public static string ValueLabelsFile =>
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Config", "table-viewer-value-labels.json");
@@ -87,7 +87,7 @@ public class TableViewerValueLabelsService
         {
             LastError = ex.Message;
 
-            Logger.Error("TableViewerValueLabelsService: failed to load table-viewer-value-labels.json.", ex);
+            Logger.Error("TableValueLabelsService: failed to load table-viewer-value-labels.json.", ex);
         }
 
         return result;

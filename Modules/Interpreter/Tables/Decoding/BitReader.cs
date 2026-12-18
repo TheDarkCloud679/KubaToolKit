@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace KubaToolKit.Modules.TableViewer.Decoding;
+namespace KubaToolKit.Modules.Interpreter.Tables.Decoding;
 
 // Big-endian (network byte/bit order) reader over a proprietary table
 // file -- confirmed against a real QTable decode: multi-byte integers and

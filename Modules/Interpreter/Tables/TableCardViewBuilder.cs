@@ -1,4 +1,4 @@
-using KubaToolKit.Modules.TableViewer.Decoding;
+using KubaToolKit.Modules.Interpreter.Tables.Decoding;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -6,7 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace KubaToolKit.Modules.TableViewer;
+namespace KubaToolKit.Modules.Interpreter.Tables;
 
 // Same look and feel as API Client's JsonCardViewBuilder (the "Cards"
 // view for a JSON response): nested, collapsible cards instead of a flat

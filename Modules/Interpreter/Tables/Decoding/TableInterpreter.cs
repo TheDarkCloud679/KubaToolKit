@@ -3,7 +3,7 @@ using System.Text;
 using System.Threading;
 using System.Xml.Linq;
 
-namespace KubaToolKit.Modules.TableViewer.Decoding;
+namespace KubaToolKit.Modules.Interpreter.Tables.Decoding;
 
 // Walks a <table> definition against a binary file, the same way QTable
 // itself does: field-by-field, left to right, keeping a flat table of

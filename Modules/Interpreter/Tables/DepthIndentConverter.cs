@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 
-namespace KubaToolKit.Modules.TableViewer;
+namespace KubaToolKit.Modules.Interpreter.Tables;
 
 // Turns a decoded field's nesting depth into a left margin, so struct and
 // array contents read as an indented tree inside the results grid.

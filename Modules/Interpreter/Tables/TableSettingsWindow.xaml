@@ -1,8 +1,8 @@
 <Window
-    x:Class="KubaToolKit.Modules.TableViewer.TableViewerSettingsWindow"
+    x:Class="KubaToolKit.Modules.Interpreter.Tables.TableSettingsWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Table Viewer Settings"
+    Title="Table Settings"
     Width="520"
     SizeToContent="Height"
     ResizeMode="NoResize"

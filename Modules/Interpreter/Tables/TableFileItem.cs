@@ -1,4 +1,4 @@
-namespace KubaToolKit.Modules.TableViewer;
+namespace KubaToolKit.Modules.Interpreter.Tables;
 
 // One row in the table-files list: a full path plus whether it's
 // currently included when Decode runs. Checked by default so loading a

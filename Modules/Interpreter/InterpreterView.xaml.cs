@@ -1,4 +1,5 @@
-using KubaToolKit.Modules.TableViewer.Decoding;
+using KubaToolKit.Modules.Interpreter.Tables;
+using KubaToolKit.Modules.Interpreter.Tables.Decoding;
 using KubaToolKit.Shared.Services;
 using KubaToolKit.Shared.Windows;
 using System.Diagnostics;
@@ -10,25 +11,25 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace KubaToolKit.Modules.TableViewer;
+namespace KubaToolKit.Modules.Interpreter;
 
 // Decodes proprietary binary table files natively, the same way QTable
 // itself does -- reading each file's own XML definition (field by field,
 // honoring <if>/<switch>/<array> exactly as QTable's engine would) --
 // rather than shelling out to QTable.exe.
-public partial class TableViewerView : UserControl
+public partial class InterpreterView : UserControl
 {
     private static readonly Regex TableFileExtensionPattern =
         new(@"^\.D\d{3}$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private readonly TableViewerSettingsService _settingsService = new();
-    private readonly TableViewerValueLabelsService _valueLabelsService = new();
+    private readonly TableSettingsService _settingsService = new();
+    private readonly TableValueLabelsService _valueLabelsService = new();
 
     private readonly List<TableFileItem> _tableFiles = new();
 
     private CancellationTokenSource? _decodeCts;
 
-    public TableViewerView()
+    public InterpreterView()
     {
         InitializeComponent();
 
@@ -117,7 +118,7 @@ public partial class TableViewerView : UserControl
 
         if (filesInFolder.Length == 0)
         {
-            AppMessageBox.Show("That folder has no .D### table files in it.", "Table Viewer");
+            AppMessageBox.Show("That folder has no .D### table files in it.", "Interpreter");
 
             return;
         }
@@ -143,7 +144,7 @@ public partial class TableViewerView : UserControl
     }
 
     private void
-    TableViewerView_DragOver(
+    InterpreterView_DragOver(
         object sender,
         DragEventArgs e)
     {
@@ -162,13 +163,13 @@ public partial class TableViewerView : UserControl
     }
 
     private void
-    TableViewerView_DragLeave(
+    InterpreterView_DragLeave(
         object sender,
         DragEventArgs e) =>
         TableFilesDropOverlay.Visibility = Visibility.Collapsed;
 
     private void
-    TableViewerView_Drop(
+    InterpreterView_Drop(
         object sender,
         DragEventArgs e)
     {
@@ -199,7 +200,7 @@ public partial class TableViewerView : UserControl
 
         if (toAdd.Count == 0)
         {
-            AppMessageBox.Show("No .D### table files found in what was dropped.", "Table Viewer");
+            AppMessageBox.Show("No .D### table files found in what was dropped.", "Interpreter");
 
             return;
         }
@@ -227,7 +228,7 @@ public partial class TableViewerView : UserControl
         object sender,
         RoutedEventArgs e)
     {
-        var window = new TableViewerSettingsWindow { Owner = Window.GetWindow(this) };
+        var window = new TableSettingsWindow { Owner = Window.GetWindow(this) };
 
         window.ShowDialog();
     }
@@ -240,7 +241,7 @@ public partial class TableViewerView : UserControl
         ModuleHelpWindow.ShowHelp(
             new ModuleHelpContent
             {
-                ModuleName = "Table Viewer",
+                ModuleName = "Interpreter",
                 Summary = "Decode binary table files (.D###) using their XML field definitions.",
                 Sections = new List<ModuleHelpSection>
                 {
@@ -284,7 +285,7 @@ public partial class TableViewerView : UserControl
 
         if (checkedFiles.Count == 0)
         {
-            AppMessageBox.Show("Check at least one file to decode.", "Table Viewer");
+            AppMessageBox.Show("Check at least one file to decode.", "Interpreter");
 
             return;
         }
@@ -359,7 +360,7 @@ public partial class TableViewerView : UserControl
     private static List<FileDecodeResultItem>
     DecodeAll(
         List<TableFileItem> files,
-        TableViewerSettings settings,
+        TableSettings settings,
         IProgress<(int Done, string FileName)> progress,
         CancellationToken cancellationToken)
     {
@@ -386,7 +387,7 @@ public partial class TableViewerView : UserControl
             }
             catch (Exception ex)
             {
-                Logger.Error($"TableViewerView: decode failed for '{file.Path}'.", ex);
+                Logger.Error($"InterpreterView: decode failed for '{file.Path}'.", ex);
 
                 result = TableDecodeResult.Failure($"Decode failed: {ex.Message}");
             }
@@ -464,7 +465,7 @@ public partial class TableViewerView : UserControl
 
         ValueLabelsWarningIcon.ToolTip =
             _valueLabelsService.LastError != null
-                ? $"Invalid table-viewer-value-labels.json, no labels applied: {_valueLabelsService.LastError}"
+                ? $"Invalid value labels file, no labels applied: {_valueLabelsService.LastError}"
                 : null;
 
         ResultsCardsContent.Content =
@@ -488,7 +489,7 @@ public partial class TableViewerView : UserControl
         Process.Start(
             new ProcessStartInfo
             {
-                FileName = TableViewerValueLabelsService.ValueLabelsFile,
+                FileName = TableValueLabelsService.ValueLabelsFile,
                 UseShellExecute = true
             });
     }

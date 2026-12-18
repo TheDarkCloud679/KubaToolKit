@@ -2,7 +2,7 @@ using KubaToolKit.Shared.Services;
 using System.IO;
 using System.Threading;
 
-namespace KubaToolKit.Modules.TableViewer.Decoding;
+namespace KubaToolKit.Modules.Interpreter.Tables.Decoding;
 
 // Resolves a binary table file to its definition and decodes it -- the
 // same two-step lookup QTable itself does: the file's own name's first 3
@@ -14,7 +14,7 @@ public static class TableFileDecoder
     public static TableDecodeResult
     Decode(
         string filePath,
-        TableViewerSettings settings,
+        TableSettings settings,
         CancellationToken cancellationToken = default)
     {
         var trigram = GetTrigram(filePath);

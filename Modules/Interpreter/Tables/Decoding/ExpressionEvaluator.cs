@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace KubaToolKit.Modules.TableViewer.Decoding;
+namespace KubaToolKit.Modules.Interpreter.Tables.Decoding;
 
 // A small recursive-descent evaluator for the expressions used in the
 // table definition XML's "cond", "size" and "oper action" attributes --

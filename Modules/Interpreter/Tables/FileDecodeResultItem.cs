@@ -1,6 +1,6 @@
-using KubaToolKit.Modules.TableViewer.Decoding;
+using KubaToolKit.Modules.Interpreter.Tables.Decoding;
 
-namespace KubaToolKit.Modules.TableViewer;
+namespace KubaToolKit.Modules.Interpreter.Tables;
 
 // One row in the results index -- one per decoded file, so its fields
 // can be shown on demand instead of merging every file into one grid.

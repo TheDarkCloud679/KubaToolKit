@@ -1,4 +1,4 @@
-namespace KubaToolKit.Modules.TableViewer.Decoding;
+namespace KubaToolKit.Modules.Interpreter.Tables.Decoding;
 
 // Mirrors the columns QTable itself shows (Nom/Valeur/Type/Taille/Offset
 // BYTE/Offset bit) so the output reads the same way to someone who
