@@ -15,6 +15,9 @@ public class StatRecordResultItem
     public string Description =>
         Record.Description;
 
+    public int Index =>
+        Record.Index;
+
     public string MetaText =>
         $"#{Record.Index} -- offset {Record.OffsetBytes} -- {Record.Fields.Count} value(s)";
 }

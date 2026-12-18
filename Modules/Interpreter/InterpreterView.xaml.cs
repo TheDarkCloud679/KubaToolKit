@@ -9,8 +9,10 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 
 namespace KubaToolKit.Modules.Interpreter;
@@ -35,6 +37,8 @@ public partial class InterpreterView : UserControl
 
     private readonly List<StatFileItem> _statFiles = new();
 
+    private List<StatRecordResultItem> _statResults = new();
+
     private string? _cachedStatDefinitionsPath;
     private StatDefinitions? _cachedStatDefinitions;
 
@@ -57,6 +61,7 @@ public partial class InterpreterView : UserControl
         // wall of mostly-blank rows in a flat grid but collapses
         // cleanly into Cards' own nested sections.
         StatResultsViewCardsRadio.IsChecked = true;
+        StatOrderChronologicalRadio.IsChecked = true;
 
         InterpreterPageTablesRadio.IsChecked = true;
     }
@@ -841,7 +846,8 @@ public partial class InterpreterView : UserControl
             _statDecodeCts = null;
         }
 
-        StatResultsSummaryListBox.ItemsSource = results;
+        _statResults = results;
+        ApplyStatResultsOrder();
 
         StatStatusText.Text =
             cancelled
@@ -849,6 +855,43 @@ public partial class InterpreterView : UserControl
                 : $"Decoded {results.Count} record(s) across {checkedFiles.Count} file(s).";
 
         StatResultsSummaryListBox.SelectedItem = results.FirstOrDefault();
+    }
+
+    private void
+    StatRecordsOrder_Changed(
+        object sender,
+        RoutedEventArgs e) =>
+        ApplyStatResultsOrder();
+
+    private void
+    ApplyStatResultsOrder()
+    {
+        if (StatResultsSummaryListBox == null)
+        {
+            return;
+        }
+
+        var previouslySelected = StatResultsSummaryListBox.SelectedItem as StatRecordResultItem;
+
+        if (StatOrderByTypeRadio?.IsChecked != true)
+        {
+            StatResultsSummaryListBox.ItemsSource = _statResults;
+        }
+        else
+        {
+            var view = new ListCollectionView(_statResults);
+
+            view.SortDescriptions.Add(new SortDescription(nameof(StatRecordResultItem.Description), ListSortDirection.Ascending));
+            view.SortDescriptions.Add(new SortDescription(nameof(StatRecordResultItem.Index), ListSortDirection.Ascending));
+            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(StatRecordResultItem.Description)));
+
+            StatResultsSummaryListBox.ItemsSource = view;
+        }
+
+        if (previouslySelected != null)
+        {
+            StatResultsSummaryListBox.SelectedItem = previouslySelected;
+        }
     }
 
     private void
