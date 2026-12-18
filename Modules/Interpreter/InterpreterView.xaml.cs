@@ -61,7 +61,7 @@ public partial class InterpreterView : UserControl
         // wall of mostly-blank rows in a flat grid but collapses
         // cleanly into Cards' own nested sections.
         StatResultsViewCardsRadio.IsChecked = true;
-        StatOrderChronologicalRadio.IsChecked = true;
+        StatOrderByTypeRadio.IsChecked = true;
 
         InterpreterPageTablesRadio.IsChecked = true;
     }
