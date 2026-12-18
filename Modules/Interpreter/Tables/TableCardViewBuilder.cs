@@ -109,7 +109,7 @@ public static class TableCardViewBuilder
             // collapsed by default like every other card here. Nested
             // ungrouped scalars (already inside some real card) don't
             // need this -- they're already contained.
-            if (depth == 0 && scalarsElement is Grid)
+            if (depth == 0 && scalarsElement is WrapPanel)
             {
                 var generalCard = BeginGroupCard("Général", depth);
 
@@ -272,40 +272,42 @@ public static class TableCardViewBuilder
         return null;
     }
 
-    private static Grid
+    // A flow of fixed-width "label above value" cells rather than one
+    // shared 2-column table: a table's own label column has to fit the
+    // single longest name across every row, which starves the value
+    // column on a long name, and (both Auto-sized) the whole thing
+    // never used more than its own content's width even on an otherwise
+    // near-empty, wide window. Wrapping cells use whatever width is
+    // actually available -- one column on a narrow window, several
+    // side by side on a wide one -- and each value gets its own full
+    // cell width to breathe in instead of a cramped shared column.
+    private const double FieldCellWidth = 260;
+
+    private static WrapPanel
     BuildFieldsGrid(
         IEnumerable<FieldNode> scalars,
         IReadOnlyDictionary<string, Dictionary<string, string>> valueLabels)
     {
-        var grid = new Grid();
-
-        // Both size to their own content rather than a fixed/stretched
-        // width -- a wide window otherwise left the value column
-        // stretched across a lot of empty space while a merely long
-        // label name still wrapped to two lines in its fixed column.
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var row = 0;
+        var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
 
         foreach (var node in scalars)
         {
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var cell =
+                new StackPanel
+                {
+                    Width = FieldCellWidth,
+                    Margin = new Thickness(0, 0, 16, 12)
+                };
 
-            var keyBlock =
+            cell.Children.Add(
                 new TextBlock
                 {
                     Text = node.Field.Name,
                     Foreground = TextSecondaryBrush,
-                    FontSize = 11,
+                    FontSize = 11.5,
                     TextWrapping = TextWrapping.Wrap,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    Margin = new Thickness(0, 1, 10, 1)
-                };
-
-            Grid.SetRow(keyBlock, row);
-            Grid.SetColumn(keyBlock, 0);
-            grid.Children.Add(keyBlock);
+                    Margin = new Thickness(0, 0, 0, 2)
+                });
 
             var label = TryGetValueLabel(valueLabels, node.Field.Name, node.Field.Value);
 
@@ -314,28 +316,27 @@ public static class TableCardViewBuilder
                 {
                     Background = Brushes.Transparent,
                     CornerRadius = new CornerRadius(3),
-                    Margin = new Thickness(0, 1, 0, 1),
+                    Margin = new Thickness(-4, -2, -4, -2),
+                    Padding = new Thickness(4, 2, 4, 2),
                     HorizontalAlignment = HorizontalAlignment.Left,
                     Child =
                         new TextBlock
                         {
                             Text = label != null ? $"{label} ({node.Field.Value})" : node.Field.Value,
                             Foreground = TextPrimaryBrush,
-                            FontSize = 11,
+                            FontSize = 13.5,
                             TextWrapping = TextWrapping.Wrap
                         }
                 };
 
             MakeCopyable(valueWrapper, node.Field.Value);
 
-            Grid.SetRow(valueWrapper, row);
-            Grid.SetColumn(valueWrapper, 1);
-            grid.Children.Add(valueWrapper);
+            cell.Children.Add(valueWrapper);
 
-            row++;
+            wrap.Children.Add(cell);
         }
 
-        return grid;
+        return wrap;
     }
 
     private static string?

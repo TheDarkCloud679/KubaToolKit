@@ -369,7 +369,7 @@
                     <ScrollViewer
                         x:Name="ResultsCardsScroll"
                         Grid.Row="1"
-                        HorizontalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Auto"
                         Padding="4"
                         Visibility="Collapsed">
@@ -751,7 +751,7 @@
                     <ScrollViewer
                         x:Name="StatResultsCardsScroll"
                         Grid.Row="1"
-                        HorizontalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Auto"
                         Padding="4"
                         Visibility="Collapsed">
