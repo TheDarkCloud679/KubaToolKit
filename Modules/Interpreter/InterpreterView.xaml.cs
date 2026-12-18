@@ -48,6 +48,8 @@ public partial class InterpreterView : UserControl
 
     private readonly ConfigPaxSettingsService _configPaxSettingsService = new();
 
+    private List<ConfigParam>? _configParams;
+
     public InterpreterView()
     {
         InitializeComponent();
@@ -66,6 +68,7 @@ public partial class InterpreterView : UserControl
         // cleanly into Cards' own nested sections.
         StatResultsViewCardsRadio.IsChecked = true;
         StatOrderByTypeRadio.IsChecked = true;
+        ConfigResultsViewCardsRadio.IsChecked = true;
 
         InterpreterPageTablesRadio.IsChecked = true;
 
@@ -1099,9 +1102,12 @@ public partial class InterpreterView : UserControl
         ConfigTreeNode? node)
     {
         ConfigParamsGrid.Visibility = Visibility.Collapsed;
-        ConfigTextScroll.Visibility = Visibility.Collapsed;
+        ConfigParamsCardsScroll.Visibility = Visibility.Collapsed;
+        ConfigTextBox.Visibility = Visibility.Collapsed;
         ConfigImagePreviewBorder.Visibility = Visibility.Collapsed;
         ConfigPlaceholderText.Visibility = Visibility.Collapsed;
+        ConfigResultsViewTogglePanel.Visibility = Visibility.Collapsed;
+        _configParams = null;
 
         if (node == null)
         {
@@ -1124,8 +1130,9 @@ public partial class InterpreterView : UserControl
         if (string.Equals(extension, ".xml", StringComparison.OrdinalIgnoreCase)
             && ConfigMergeFileLoader.TryLoad(node.FullPath, out var parameters))
         {
-            ConfigParamsGrid.ItemsSource = parameters;
-            ConfigParamsGrid.Visibility = Visibility.Visible;
+            _configParams = parameters;
+            ConfigResultsViewTogglePanel.Visibility = Visibility.Visible;
+            RefreshConfigParamsView();
 
             return;
         }
@@ -1152,6 +1159,59 @@ public partial class InterpreterView : UserControl
     }
 
     private void
+    ConfigResultsViewMode_Changed(
+        object sender,
+        RoutedEventArgs e) =>
+        RefreshConfigParamsView();
+
+    private void
+    RefreshConfigParamsView()
+    {
+        if (_configParams == null)
+        {
+            return;
+        }
+
+        if (ConfigResultsViewGridRadio?.IsChecked == true)
+        {
+            ConfigParamsCardsScroll.Visibility = Visibility.Collapsed;
+            ConfigParamsGrid.ItemsSource = _configParams;
+            ConfigParamsGrid.Visibility = Visibility.Visible;
+
+            return;
+        }
+
+        ConfigParamsGrid.Visibility = Visibility.Collapsed;
+        ConfigParamsCardsScroll.Visibility = Visibility.Visible;
+
+        var fields =
+            _configParams
+                .Select(
+                    p =>
+                        new DecodedField
+                        {
+                            Name = p.Name,
+                            Value = p.Level.HasValue ? $"{p.Value} ({p.LevelLabel})" : p.Value,
+                            Type = "",
+                            SizeBits = 0,
+                            OffsetBytes = 0,
+                            OffsetBits = 0,
+                            Depth = 0
+                        })
+                .ToList();
+
+        ConfigParamsCardsContent.Content =
+            TableCardViewBuilder.Build(fields, new Dictionary<string, Dictionary<string, string>>())
+            ?? new TextBlock
+            {
+                Text = "No parameters in this file.",
+                FontStyle = FontStyles.Italic,
+                Foreground = (Brush)FindResource("TextMutedBrush"),
+                Margin = new Thickness(8)
+            };
+    }
+
+    private void
     ShowConfigTextPreview(
         string filePath)
     {
@@ -1174,7 +1234,7 @@ public partial class InterpreterView : UserControl
         try
         {
             ConfigTextBox.Text = File.ReadAllText(filePath);
-            ConfigTextScroll.Visibility = Visibility.Visible;
+            ConfigTextBox.Visibility = Visibility.Visible;
         }
         catch (Exception ex)
         {

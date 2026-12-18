@@ -1011,26 +1011,76 @@
                 Effect="{StaticResource CardShadowEffect}"
                 Padding="{StaticResource CardPadding}">
                 <Grid>
-                    <DataGrid
-                        x:Name="ConfigParamsGrid"
-                        AutoGenerateColumns="False"
-                        IsReadOnly="True"
-                        HeadersVisibility="Column"
-                        GridLinesVisibility="Horizontal"
-                        RowHeight="26"
-                        Visibility="Collapsed">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*"/>
-                            <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="3*"/>
-                            <DataGridTextColumn Header="Level" Binding="{Binding LevelLabel}" Width="*"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
 
-                    <ScrollViewer
-                        x:Name="ConfigTextScroll"
-                        HorizontalScrollBarVisibility="Auto"
-                        VerticalScrollBarVisibility="Auto"
+                    <StackPanel
+                        x:Name="ConfigResultsViewTogglePanel"
+                        Grid.Row="0"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Margin="0,0,0,8"
                         Visibility="Collapsed">
+                        <Border
+                            Background="{StaticResource SurfaceAltBrush}"
+                            BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource RadiusMedium}"
+                            Padding="2">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton
+                                    x:Name="ConfigResultsViewCardsRadio"
+                                    Content="Cards"
+                                    GroupName="ConfigResultsView"
+                                    Checked="ConfigResultsViewMode_Changed"
+                                    Style="{StaticResource NavPillRadioButtonStyle}"
+                                    FontSize="11"
+                                    Padding="12,4"/>
+                                <RadioButton
+                                    x:Name="ConfigResultsViewGridRadio"
+                                    Content="Grid"
+                                    GroupName="ConfigResultsView"
+                                    Checked="ConfigResultsViewMode_Changed"
+                                    Style="{StaticResource NavPillRadioButtonStyle}"
+                                    FontSize="11"
+                                    Padding="12,4"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1">
+                        <DataGrid
+                            x:Name="ConfigParamsGrid"
+                            AutoGenerateColumns="False"
+                            IsReadOnly="True"
+                            HeadersVisibility="Column"
+                            GridLinesVisibility="Horizontal"
+                            RowHeight="26"
+                            Visibility="Collapsed">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*"/>
+                                <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="3*"/>
+                                <DataGridTextColumn Header="Level" Binding="{Binding LevelLabel}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <ScrollViewer
+                            x:Name="ConfigParamsCardsScroll"
+                            HorizontalScrollBarVisibility="Disabled"
+                            VerticalScrollBarVisibility="Auto"
+                            Padding="10,4,4,4"
+                            Visibility="Collapsed">
+                            <ContentControl x:Name="ConfigParamsCardsContent"/>
+                        </ScrollViewer>
+
+                        <!-- Its own scrollbars, not an outer ScrollViewer: a
+                             ScrollViewer with HorizontalScrollBarVisibility
+                             "Auto" measures its content at infinite width,
+                             so the TextBox inside it never stretches to the
+                             pane's actual width; it rendered as a tiny box
+                             sized to the one line it had room to guess at. -->
                         <TextBox
                             x:Name="ConfigTextBox"
                             IsReadOnly="True"
@@ -1039,27 +1089,31 @@
                             FontFamily="Consolas"
                             FontSize="12"
                             TextWrapping="NoWrap"
-                            IsReadOnlyCaretVisible="True"/>
-                    </ScrollViewer>
+                            AcceptsReturn="True"
+                            HorizontalScrollBarVisibility="Auto"
+                            VerticalScrollBarVisibility="Auto"
+                            IsReadOnlyCaretVisible="True"
+                            Visibility="Collapsed"/>
 
-                    <Border
-                        x:Name="ConfigImagePreviewBorder"
-                        Visibility="Collapsed">
-                        <Image
-                            x:Name="ConfigImagePreview"
-                            Stretch="Uniform"
-                            MaxHeight="420"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Top"/>
-                    </Border>
+                        <Border
+                            x:Name="ConfigImagePreviewBorder"
+                            Visibility="Collapsed">
+                            <Image
+                                x:Name="ConfigImagePreview"
+                                Stretch="Uniform"
+                                MaxHeight="420"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"/>
+                        </Border>
 
-                    <TextBlock
-                        x:Name="ConfigPlaceholderText"
-                        FontSize="12"
-                        FontStyle="Italic"
-                        TextWrapping="Wrap"
-                        Foreground="{StaticResource TextMutedBrush}"
-                        Text="Open a folder, then select a file on the left."/>
+                        <TextBlock
+                            x:Name="ConfigPlaceholderText"
+                            FontSize="12"
+                            FontStyle="Italic"
+                            TextWrapping="Wrap"
+                            Foreground="{StaticResource TextMutedBrush}"
+                            Text="Open a folder, then select a file on the left."/>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
