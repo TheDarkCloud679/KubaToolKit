@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -41,6 +42,10 @@ public class ConfigFieldDescriptionsService
             {
             }
         }
+        else
+        {
+            MergeNewSeedEntries(filePath);
+        }
 
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -78,6 +83,61 @@ public class ConfigFieldDescriptionsService
         return result;
     }
 
+    // Fills in any seed entry the file doesn't already have a key for
+    // (e.g. one added to a later version of this app), without ever
+    // touching an existing key -- a field the user has already
+    // described their own way, or deliberately emptied out, stays as
+    // they left it.
+    private static void
+    MergeNewSeedEntries(
+        string filePath)
+    {
+        try
+        {
+            var documentOptions =
+                new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+            if (JsonNode.Parse(File.ReadAllText(filePath), documentOptions: documentOptions) is not JsonObject existingRoot)
+            {
+                return;
+            }
+
+            if (JsonNode.Parse(SeedContent) is not JsonObject seedRoot)
+            {
+                return;
+            }
+
+            var changed = false;
+
+            foreach (var (name, value) in seedRoot)
+            {
+                if (name == "_comment" || existingRoot.ContainsKey(name))
+                {
+                    continue;
+                }
+
+                existingRoot[name] = value?.DeepClone();
+                changed = true;
+            }
+
+            if (changed)
+            {
+                File.WriteAllText(
+                    filePath,
+                    existingRoot.ToJsonString(
+                        new JsonSerializerOptions
+                        {
+                            WriteIndented = true,
+                            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+                        }));
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("ConfigFieldDescriptionsService: failed to merge new seed entries.", ex);
+        }
+    }
+
     private const string SeedContent =
         """
         {
@@ -94,7 +154,21 @@ public class ConfigFieldDescriptionsService
           "DisplayVehicleCompany": "0 = hidden, 1 = visible",
           "RestrictedVehicleCompanyList": "Company IDs separated by ;",
           "RestrictedTopologyCompanyList": "Company IDs separated by ;",
-          "LineSortMode": "0 = label, 1 = id"
+          "LineSortMode": "0 = label, 1 = id",
+          "ProtocolSearch": "List of authorised CSC types (enum SC_ProtocolSearch_e)",
+          "PaymentModes": "List of authorised payment methods, in rank order (PAI tables); empty = all shown",
+          "PrintReceipt": "Sale receipt mode: 0 = never, 1 = always, 2 = default yes, 3 = default no, 4 = if several products in cart",
+          "print_ticket_mode": "(Obsolete, unused) Ticket print mode: 0 = normal, 1 = OPOT",
+          "sale_quick_sale_mode": "Directly sell a contract without going through a cart",
+          "sale_wait_for_card_removal": "0 = don't wait for card removal to end sale (automatic validation), 1 = wait for card removal",
+          "vpcAllowed": "Allow VPC (remote sale) when reading the card during a sale (>= KP2306)",
+          "ovd_use_via": "Allow OVD (>= 2403)",
+          "sale_cancel_time_inMins": "Minutes available to cancel the last sale (>= 2409)",
+          "cashCollectionActivation": "Cash collection (>= 2300)",
+          "treat_Cb2dSupport_As_Paper": "Lets TPVS show and sell the CB2D_SUPPORT product as a paper product (>= 2603)",
+          "retailer_paperCatalog_by_profileCard": "Retailer mode with CardInfo and paper sales via profile-card buttons; no longer allows CSC sales (>= 2603, WIP, see KUBA-28102)",
+          "DisplayPaperTicketWhenKubapayConnectionIsUp": "Shows the paper ticket (offline/intertic product) in the product list when the device is online (>= 2607)",
+          "offlineTypeCb2d": "Chooses the CB2D offline type: \"normed\" or \"intertic\" (>= 2612)"
         }
         """;
 }
