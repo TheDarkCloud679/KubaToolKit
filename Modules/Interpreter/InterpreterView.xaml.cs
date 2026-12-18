@@ -48,8 +48,11 @@ public partial class InterpreterView : UserControl
     private CancellationTokenSource? _statDecodeCts;
 
     private readonly ConfigPaxSettingsService _configPaxSettingsService = new();
+    private readonly ConfigFieldDescriptionsService _configFieldDescriptionsService = new();
 
     private List<ConfigParam>? _configParams;
+    private List<DecodedField>? _configGenericFields;
+    private string? _configRawFilePath;
 
     public InterpreterView()
     {
@@ -1124,6 +1127,21 @@ public partial class InterpreterView : UserControl
     }
 
     private void
+    OpenConfigFieldDescriptions_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        _configFieldDescriptionsService.Load();
+
+        Process.Start(
+            new ProcessStartInfo
+            {
+                FileName = ConfigFieldDescriptionsService.DescriptionsFile,
+                UseShellExecute = true
+            });
+    }
+
+    private void
     ConfigHelpButton_Click(
         object sender,
         RoutedEventArgs e)
@@ -1150,6 +1168,7 @@ public partial class InterpreterView : UserControl
                         Terms = new List<ModuleHelpTerm>
                         {
                             new() { Term = "Level", Description = "Which layer a value came from: default, product, project, user, forced." },
+                            new() { Term = "Field descriptions", Description = "Hover a field's name for a short explanation, when one is known." },
                             new() { Term = "Other files", Description = "Shown as text, an image preview, or just file info for anything else." }
                         }
                     }
@@ -1174,6 +1193,8 @@ public partial class InterpreterView : UserControl
         ConfigPlaceholderText.Visibility = Visibility.Collapsed;
         ConfigResultsViewTogglePanel.Visibility = Visibility.Collapsed;
         _configParams = null;
+        _configGenericFields = null;
+        _configRawFilePath = null;
 
         if (node == null)
         {
@@ -1198,8 +1219,7 @@ public partial class InterpreterView : UserControl
             if (ConfigMergeFileLoader.TryLoad(node.FullPath, out var parameters))
             {
                 _configParams = parameters;
-                ConfigResultsViewTogglePanel.Visibility = Visibility.Visible;
-                RefreshConfigParamsView();
+                ShowConfigToggleFor(showGrid: true);
 
                 return;
             }
@@ -1211,7 +1231,9 @@ public partial class InterpreterView : UserControl
 
             if (genericFields != null)
             {
-                ShowConfigGenericCards(genericFields);
+                _configGenericFields = genericFields;
+                _configRawFilePath = node.FullPath;
+                ShowConfigToggleFor(showGrid: false);
 
                 return;
             }
@@ -1223,7 +1245,9 @@ public partial class InterpreterView : UserControl
 
             if (jsonFields != null)
             {
-                ShowConfigGenericCards(jsonFields);
+                _configGenericFields = jsonFields;
+                _configRawFilePath = node.FullPath;
+                ShowConfigToggleFor(showGrid: false);
 
                 return;
             }
@@ -1250,11 +1274,45 @@ public partial class InterpreterView : UserControl
         ConfigPlaceholderText.Visibility = Visibility.Visible;
     }
 
+    // Cards/Grid for a merge file (its Level column is unique to that
+    // shape); Cards/Raw for anything else interpreted generically --
+    // the toggle itself is the same pair of pill buttons either way,
+    // just showing whichever second option applies, always landing
+    // back on Cards for the newly selected file.
+    private void
+    ShowConfigToggleFor(
+        bool showGrid)
+    {
+        ConfigResultsViewTogglePanel.Visibility = Visibility.Visible;
+        ConfigResultsViewGridRadio.Visibility = showGrid ? Visibility.Visible : Visibility.Collapsed;
+        ConfigResultsViewRawRadio.Visibility = showGrid ? Visibility.Collapsed : Visibility.Visible;
+
+        ConfigResultsViewCardsRadio.IsChecked = true;
+
+        RefreshConfigContentView();
+    }
+
     private void
     ConfigResultsViewMode_Changed(
         object sender,
         RoutedEventArgs e) =>
-        RefreshConfigParamsView();
+        RefreshConfigContentView();
+
+    private void
+    RefreshConfigContentView()
+    {
+        if (_configParams != null)
+        {
+            RefreshConfigParamsView();
+
+            return;
+        }
+
+        if (_configGenericFields != null)
+        {
+            RefreshConfigGenericView();
+        }
+    }
 
     private void
     RefreshConfigParamsView()
@@ -1293,7 +1351,7 @@ public partial class InterpreterView : UserControl
                 .ToList();
 
         ConfigParamsCardsContent.Content =
-            TableCardViewBuilder.Build(fields, new Dictionary<string, Dictionary<string, string>>())
+            TableCardViewBuilder.Build(fields, new Dictionary<string, Dictionary<string, string>>(), _configFieldDescriptionsService.Load())
             ?? new TextBlock
             {
                 Text = "No parameters in this file.",
@@ -1306,16 +1364,33 @@ public partial class InterpreterView : UserControl
     // Any other xml or json file -- interpreted via its own general
     // element/attribute (or property) structure (ConfigXmlCardBuilder/
     // ConfigJsonCardBuilder) rather than the merge-specific param/
-    // value/level shape, so it's Cards-only (no Level column to offer
-    // a Grid view of).
+    // value/level shape; Raw falls back to the same plain-text view
+    // non-interpreted files get, reading straight from disk.
     private void
-    ShowConfigGenericCards(
-        List<DecodedField> fields)
+    RefreshConfigGenericView()
     {
+        if (_configGenericFields == null)
+        {
+            return;
+        }
+
+        if (ConfigResultsViewRawRadio?.IsChecked == true)
+        {
+            ConfigParamsCardsScroll.Visibility = Visibility.Collapsed;
+
+            if (_configRawFilePath != null)
+            {
+                ShowConfigTextPreview(_configRawFilePath);
+            }
+
+            return;
+        }
+
+        ConfigTextBox.Visibility = Visibility.Collapsed;
         ConfigParamsCardsScroll.Visibility = Visibility.Visible;
 
         ConfigParamsCardsContent.Content =
-            TableCardViewBuilder.Build(fields, new Dictionary<string, Dictionary<string, string>>())
+            TableCardViewBuilder.Build(_configGenericFields, new Dictionary<string, Dictionary<string, string>>(), _configFieldDescriptionsService.Load())
             ?? new TextBlock
             {
                 Text = "Nothing to show in this file.",

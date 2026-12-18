@@ -35,7 +35,8 @@ public static class TableCardViewBuilder
     public static UIElement?
     Build(
         IReadOnlyList<DecodedField> fields,
-        IReadOnlyDictionary<string, Dictionary<string, string>> valueLabels)
+        IReadOnlyDictionary<string, Dictionary<string, string>> valueLabels,
+        IReadOnlyDictionary<string, string>? fieldDescriptions = null)
     {
         if (fields.Count == 0)
         {
@@ -44,7 +45,7 @@ public static class TableCardViewBuilder
 
         var panel = new StackPanel();
 
-        RenderChildren(BuildTree(fields), panel, 0, valueLabels);
+        RenderChildren(BuildTree(fields), panel, 0, valueLabels, fieldDescriptions);
 
         return panel;
     }
@@ -85,7 +86,8 @@ public static class TableCardViewBuilder
         List<FieldNode> nodes,
         Panel parent,
         int depth,
-        IReadOnlyDictionary<string, Dictionary<string, string>> valueLabels)
+        IReadOnlyDictionary<string, Dictionary<string, string>> valueLabels,
+        IReadOnlyDictionary<string, string>? fieldDescriptions)
     {
         var scalars = nodes.Where(n => n.Children.Count == 0).ToList();
         var containers = nodes.Where(n => n.Children.Count > 0).ToList();
@@ -99,7 +101,7 @@ public static class TableCardViewBuilder
 
         if (scalars.Count > 0)
         {
-            var scalarsElement = BuildScalarsSection(scalars, depth, valueLabels);
+            var scalarsElement = BuildScalarsSection(scalars, depth, valueLabels, fieldDescriptions);
 
             // At the top level specifically, a run of one-off fields that
             // doesn't repeat (e.g. ADV's own version/structure/network/
@@ -126,11 +128,11 @@ public static class TableCardViewBuilder
 
         foreach (var node in containers)
         {
-            var card = BeginCard(node, depth);
+            var card = BeginCard(node, depth, fieldDescriptions);
 
             var content = new StackPanel();
 
-            RenderChildren(node.Children, content, depth + 1, valueLabels);
+            RenderChildren(node.Children, content, depth + 1, valueLabels, fieldDescriptions);
 
             card.Content = content;
             card.Margin = new Thickness(0, scalars.Count > 0 || parent.Children.Count > 1 ? 8 : 0, 0, 0);
@@ -152,13 +154,14 @@ public static class TableCardViewBuilder
     BuildScalarsSection(
         List<FieldNode> scalars,
         int depth,
-        IReadOnlyDictionary<string, Dictionary<string, string>> valueLabels)
+        IReadOnlyDictionary<string, Dictionary<string, string>> valueLabels,
+        IReadOnlyDictionary<string, string>? fieldDescriptions)
     {
         var period = DetectRepeatPeriod(scalars);
 
         if (period == null)
         {
-            return BuildFieldsGrid(scalars, valueLabels);
+            return BuildFieldsGrid(scalars, valueLabels, fieldDescriptions);
         }
 
         var panel = new StackPanel();
@@ -170,7 +173,7 @@ public static class TableCardViewBuilder
 
             var card = BeginGroupCard(BuildGroupSummaryHeader(g + 1, group, valueLabels), depth);
 
-            card.Content = BuildFieldsGrid(group, valueLabels);
+            card.Content = BuildFieldsGrid(group, valueLabels, fieldDescriptions);
             card.Margin = new Thickness(0, 0, 0, g == groupCount - 1 ? 0 : 4);
 
             panel.Children.Add(card);
@@ -286,7 +289,8 @@ public static class TableCardViewBuilder
     private static WrapPanel
     BuildFieldsGrid(
         IEnumerable<FieldNode> scalars,
-        IReadOnlyDictionary<string, Dictionary<string, string>> valueLabels)
+        IReadOnlyDictionary<string, Dictionary<string, string>> valueLabels,
+        IReadOnlyDictionary<string, string>? fieldDescriptions)
     {
         var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
 
@@ -299,6 +303,8 @@ public static class TableCardViewBuilder
                     Margin = new Thickness(0, 0, 16, 12)
                 };
 
+            var description = TryGetFieldDescription(fieldDescriptions, node.Field.Name);
+
             cell.Children.Add(
                 new TextBlock
                 {
@@ -306,7 +312,9 @@ public static class TableCardViewBuilder
                     Foreground = TextSecondaryBrush,
                     FontSize = 11.5,
                     TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 0, 0, 2)
+                    Margin = new Thickness(0, 0, 0, 2),
+                    ToolTip = description,
+                    Cursor = description != null ? Cursors.Help : null
                 });
 
             var label = TryGetValueLabel(valueLabels, node.Field.Name, node.Field.Value);
@@ -350,11 +358,22 @@ public static class TableCardViewBuilder
             ? label
             : null;
 
+    private static string?
+    TryGetFieldDescription(
+        IReadOnlyDictionary<string, string>? fieldDescriptions,
+        string fieldName) =>
+        fieldDescriptions != null
+        && fieldDescriptions.TryGetValue(fieldName, out var description)
+        && !string.IsNullOrWhiteSpace(description)
+            ? description
+            : null;
+
     private static Expander
     BeginCard(
         FieldNode node,
-        int depth) =>
-        BeginCard(node.Field.Name, node.Field.Value, depth);
+        int depth,
+        IReadOnlyDictionary<string, string>? fieldDescriptions) =>
+        BeginCard(node.Field.Name, node.Field.Value, depth, TryGetFieldDescription(fieldDescriptions, node.Field.Name));
 
     // A numbered entry within a repeating group (e.g. "#1" of 27 "cartes"
     // entries) is still just a card -- same shell, no field behind its
@@ -363,13 +382,14 @@ public static class TableCardViewBuilder
     BeginGroupCard(
         string header,
         int depth) =>
-        BeginCard(header, "", depth);
+        BeginCard(header, "", depth, null);
 
     private static Expander
     BeginCard(
         string header,
         string value,
-        int depth)
+        int depth,
+        string? description)
     {
         var headerPanel = new StackPanel { Orientation = Orientation.Horizontal };
 
@@ -381,7 +401,9 @@ public static class TableCardViewBuilder
                 FontSize = Math.Max(11, 13 - depth),
                 Foreground = TextPrimaryBrush,
                 VerticalAlignment = VerticalAlignment.Center,
-                TextWrapping = TextWrapping.Wrap
+                TextWrapping = TextWrapping.Wrap,
+                ToolTip = description,
+                Cursor = description != null ? Cursors.Help : null
             });
 
         if (!string.IsNullOrWhiteSpace(value))
