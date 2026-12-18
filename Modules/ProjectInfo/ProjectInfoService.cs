@@ -23,6 +23,29 @@ public class ProjectInfoService
     GetProjectFilesRootPath() =>
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Config", "ProjectFiles");
 
+    // Every project folder found on disk, by name -- lets the UI offer a
+    // project regardless of whether any AWS profile currently resolves to
+    // it (e.g. one just brought in via Export/Import, before anyone's
+    // mapped a profile to it).
+    public static List<string>
+    GetAllProjectKeys()
+    {
+        var root = GetProjectFilesRootPath();
+
+        if (!Directory.Exists(root))
+        {
+            return new List<string>();
+        }
+
+        return
+            Directory.GetDirectories(root)
+                .Select(Path.GetFileName)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(name => name!)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+    }
+
     public static string
     GetProjectFolderPath(
         string projectKey) =>

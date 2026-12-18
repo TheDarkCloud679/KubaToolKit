@@ -40,6 +40,7 @@ public partial class ProjectInfoView
 
     private readonly DispatcherTimer _saveDebounceTimer;
     private bool _isSyncing;
+    private bool _suppressProjectPickerEvent;
 
     public ProjectInfoView(
         string profileName)
@@ -111,10 +112,65 @@ public partial class ProjectInfoView
 
         var projectKey = _projectInfoService.ResolveProjectKey(_root, profileName);
 
+        LoadProjectByKey(projectKey);
+    }
+
+    // Shared by profile-based resolution and the picker's own direct
+    // selection -- either way, this is the one place that actually loads
+    // a project's data into the view.
+    private void
+    LoadProjectByKey(
+        string projectKey)
+    {
         _project = _projectInfoService.LoadProject(projectKey);
 
         UpdateTitle();
         RenderSections();
+        RefreshProjectPicker();
+    }
+
+    // Lists every project folder on disk, not just the one the current AWS
+    // profile resolves to -- otherwise a project brought in via Export/
+    // Import stays invisible until some profile happens to map to it.
+    private void
+    RefreshProjectPicker()
+    {
+        _suppressProjectPickerEvent = true;
+
+        try
+        {
+            var keys = ProjectInfoService.GetAllProjectKeys();
+
+            if (!keys.Contains(_project.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                keys.Insert(0, _project.Key);
+            }
+
+            ProjectPickerCombo.ItemsSource = keys;
+
+            ProjectPickerCombo.SelectedItem =
+                keys.FirstOrDefault(k => string.Equals(k, _project.Key, StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            _suppressProjectPickerEvent = false;
+        }
+    }
+
+    private void
+    ProjectPickerCombo_SelectionChanged(
+        object sender,
+        SelectionChangedEventArgs e)
+    {
+        if (_suppressProjectPickerEvent
+            || ProjectPickerCombo.SelectedItem is not string key
+            || string.Equals(key, _project.Key, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        FlushPendingSave();
+        LoadProjectByKey(key);
     }
 
     // UserControl has no Closing event -- the host (AtlassianSearchView)
@@ -133,7 +189,7 @@ public partial class ProjectInfoView
     private void
     UpdateTitle()
     {
-        TitleTextBlock.Text = $"Project Info - {_project.Key} (Profile: {_profileName})";
+        TitleTextBlock.Text = $"Project Info - {_project.Key}";
     }
 
     private void
@@ -154,6 +210,7 @@ public partial class ProjectInfoView
                         Terms = new List<ModuleHelpTerm>
                         {
                             new() { Term = "Project key", Description = "Prod/Preprod/Test profiles of the same project share one key, and one folder." },
+                            new() { Term = "Project picker", Description = "Switch to any project found on disk, regardless of the current AWS profile -- e.g. one just imported." },
                             new() { Term = "Files folder", Description = "Opens the project's local folder -- its data file plus anything you drop in." },
                             new() { Term = "Section", Description = "A table (Contacts, Network equipment, VPN...) -- pick a preset or start blank with \"Custom\"." }
                         }

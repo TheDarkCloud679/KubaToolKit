@@ -14,6 +14,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <StackPanel
@@ -36,8 +37,17 @@
                 </Button>
             </StackPanel>
 
-            <Button
+            <ComboBox
+                x:Name="ProjectPickerCombo"
                 Grid.Column="1"
+                Width="170"
+                Margin="0,0,10,0"
+                VerticalContentAlignment="Center"
+                ToolTip="View any project found on disk -- e.g. one just imported, regardless of the current AWS profile"
+                SelectionChanged="ProjectPickerCombo_SelectionChanged"/>
+
+            <Button
+                Grid.Column="2"
                 Style="{StaticResource SecondaryButtonStyle}"
                 Click="OpenProjectFolderButton_Click"
                 ToolTip="Files Folder - Opens (creates if needed)">
