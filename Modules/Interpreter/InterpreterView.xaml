@@ -266,7 +266,7 @@
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="220"/>
-                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="20"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
@@ -371,7 +371,7 @@
                         Grid.Row="1"
                         HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Auto"
-                        Padding="4"
+                        Padding="10,4,4,4"
                         Visibility="Collapsed">
                         <ContentControl x:Name="ResultsCardsContent"/>
                     </ScrollViewer>
@@ -639,7 +639,7 @@
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="260"/>
-                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="20"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
@@ -753,7 +753,7 @@
                         Grid.Row="1"
                         HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Auto"
-                        Padding="4"
+                        Padding="10,4,4,4"
                         Visibility="Collapsed">
                         <ContentControl x:Name="StatResultsCardsContent"/>
                     </ScrollViewer>
