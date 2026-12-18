@@ -1075,14 +1075,18 @@
                             <ContentControl x:Name="ConfigParamsCardsContent"/>
                         </ScrollViewer>
 
-                        <!-- Its own scrollbars, not an outer ScrollViewer: a
-                             ScrollViewer with HorizontalScrollBarVisibility
-                             "Auto" measures its content at infinite width,
-                             so the TextBox inside it never stretches to the
-                             pane's actual width; it rendered as a tiny box
-                             sized to the one line it had room to guess at. -->
+                        <!-- Its own scrollbars, not an outer ScrollViewer (one
+                             with HorizontalScrollBarVisibility "Auto" measures
+                             its content at infinite width, so a TextBox
+                             inside it never stretches to the pane's actual
+                             width), and MultilineTextBoxStyle specifically:
+                             the app's own default TextBox style fixes
+                             Height="30" for single-line inputs, which this
+                             style resets back to filling its row. Both
+                             combined were still rendering this as a tiny box. -->
                         <TextBox
                             x:Name="ConfigTextBox"
+                            Style="{StaticResource MultilineTextBoxStyle}"
                             IsReadOnly="True"
                             BorderThickness="0"
                             Background="Transparent"
