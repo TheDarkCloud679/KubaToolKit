@@ -1,3 +1,4 @@
+using KubaToolKit.Modules.Interpreter.Config;
 using KubaToolKit.Modules.Interpreter.Stats;
 using KubaToolKit.Modules.Interpreter.Stats.Decoding;
 using KubaToolKit.Modules.Interpreter.Tables;
@@ -14,6 +15,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace KubaToolKit.Modules.Interpreter;
 
@@ -44,6 +46,8 @@ public partial class InterpreterView : UserControl
 
     private CancellationTokenSource? _statDecodeCts;
 
+    private readonly ConfigPaxSettingsService _configPaxSettingsService = new();
+
     public InterpreterView()
     {
         InitializeComponent();
@@ -64,6 +68,13 @@ public partial class InterpreterView : UserControl
         StatOrderByTypeRadio.IsChecked = true;
 
         InterpreterPageTablesRadio.IsChecked = true;
+
+        var lastConfigFolder = _configPaxSettingsService.Load().RootFolderPath;
+
+        if (!string.IsNullOrWhiteSpace(lastConfigFolder) && Directory.Exists(lastConfigFolder))
+        {
+            LoadConfigFolder(lastConfigFolder);
+        }
     }
 
     private void
@@ -71,15 +82,17 @@ public partial class InterpreterView : UserControl
         object sender,
         RoutedEventArgs e)
     {
-        if (TablesPage == null || StatsPage == null)
+        if (TablesPage == null || StatsPage == null || ConfigPage == null)
         {
             return;
         }
 
         var showStats = InterpreterPageStatsRadio?.IsChecked == true;
+        var showConfig = InterpreterPageConfigRadio?.IsChecked == true;
 
-        TablesPage.Visibility = showStats ? Visibility.Collapsed : Visibility.Visible;
+        TablesPage.Visibility = !showStats && !showConfig ? Visibility.Visible : Visibility.Collapsed;
         StatsPage.Visibility = showStats ? Visibility.Visible : Visibility.Collapsed;
+        ConfigPage.Visibility = showConfig ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private TableFileItem?
@@ -1004,5 +1017,215 @@ public partial class InterpreterView : UserControl
                 Foreground = (Brush)FindResource("TextMutedBrush"),
                 Margin = new Thickness(8)
             };
+    }
+
+    // ------------------------------------------------------------------
+    // Config
+    // ------------------------------------------------------------------
+
+    private static readonly HashSet<string> ConfigTextExtensions = new(StringComparer.OrdinalIgnoreCase) { ".xml", ".json", ".txt" };
+    private static readonly HashSet<string> ConfigImageExtensions = new(StringComparer.OrdinalIgnoreCase) { ".png", ".bmp", ".jpg", ".jpeg", ".gif", ".ico" };
+    private const long ConfigTextPreviewMaxBytes = 2 * 1024 * 1024;
+
+    private void
+    OpenConfigFolder_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a PAX config folder" };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        LoadConfigFolder(dialog.FolderName);
+
+        _configPaxSettingsService.Save(new ConfigPaxSettings { RootFolderPath = dialog.FolderName });
+    }
+
+    private void
+    LoadConfigFolder(
+        string folderPath)
+    {
+        ConfigTreeView.ItemsSource = ConfigTreeBuilder.Build(folderPath);
+        ConfigRootPathText.Text = folderPath;
+
+        ShowConfigNodeContent(null);
+    }
+
+    private void
+    ConfigHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "Config",
+                Summary = "Browse a PAX project's own config export -- its merge/*.xml settings (one value per line, with the layer it came from) and the other files alongside them.",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "FOLDER",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Open folder...", Description = "Opens a PRD/project export folder; remembered for next time." },
+                            new() { Term = "Tree", Description = "Mirrors the folder as-is -- profiles, then their own files." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "CONTENT",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Level", Description = "Which layer a value came from: default, product, project, user, forced." },
+                            new() { Term = "Other files", Description = "Shown as text, an image preview, or just file info for anything else." }
+                        }
+                    }
+                }
+            });
+    }
+
+    private void
+    ConfigTreeView_SelectedItemChanged(
+        object sender,
+        RoutedPropertyChangedEventArgs<object> e) =>
+        ShowConfigNodeContent(e.NewValue as ConfigTreeNode);
+
+    private void
+    ShowConfigNodeContent(
+        ConfigTreeNode? node)
+    {
+        ConfigParamsGrid.Visibility = Visibility.Collapsed;
+        ConfigTextScroll.Visibility = Visibility.Collapsed;
+        ConfigImagePreviewBorder.Visibility = Visibility.Collapsed;
+        ConfigPlaceholderText.Visibility = Visibility.Collapsed;
+
+        if (node == null)
+        {
+            ConfigPlaceholderText.Text = "Open a folder, then select a file on the left.";
+            ConfigPlaceholderText.Visibility = Visibility.Visible;
+
+            return;
+        }
+
+        if (node.IsDirectory)
+        {
+            ConfigPlaceholderText.Text = $"{node.Name} -- {node.Children.Count} item(s).";
+            ConfigPlaceholderText.Visibility = Visibility.Visible;
+
+            return;
+        }
+
+        var extension = Path.GetExtension(node.FullPath);
+
+        if (string.Equals(extension, ".xml", StringComparison.OrdinalIgnoreCase)
+            && ConfigMergeFileLoader.TryLoad(node.FullPath, out var parameters))
+        {
+            ConfigParamsGrid.ItemsSource = parameters;
+            ConfigParamsGrid.Visibility = Visibility.Visible;
+
+            return;
+        }
+
+        if (ConfigImageExtensions.Contains(extension))
+        {
+            ShowConfigImagePreview(node.FullPath);
+
+            return;
+        }
+
+        if (ConfigTextExtensions.Contains(extension))
+        {
+            ShowConfigTextPreview(node.FullPath);
+
+            return;
+        }
+
+        ConfigPlaceholderText.Text = TryGetFileSize(node.FullPath, out var size)
+            ? $"{node.Name} -- {size:N0} byte(s). Not a format this view previews."
+            : $"{node.Name} -- couldn't read this file.";
+
+        ConfigPlaceholderText.Visibility = Visibility.Visible;
+    }
+
+    private void
+    ShowConfigTextPreview(
+        string filePath)
+    {
+        if (!TryGetFileSize(filePath, out var size))
+        {
+            ConfigPlaceholderText.Text = $"{Path.GetFileName(filePath)} -- couldn't read this file.";
+            ConfigPlaceholderText.Visibility = Visibility.Visible;
+
+            return;
+        }
+
+        if (size > ConfigTextPreviewMaxBytes)
+        {
+            ConfigPlaceholderText.Text = $"{Path.GetFileName(filePath)} -- {size:N0} byte(s), too large to preview.";
+            ConfigPlaceholderText.Visibility = Visibility.Visible;
+
+            return;
+        }
+
+        try
+        {
+            ConfigTextBox.Text = File.ReadAllText(filePath);
+            ConfigTextScroll.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error($"InterpreterView: failed to read config file '{filePath}'.", ex);
+
+            ConfigPlaceholderText.Text = $"{Path.GetFileName(filePath)} -- couldn't read this file.";
+            ConfigPlaceholderText.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void
+    ShowConfigImagePreview(
+        string filePath)
+    {
+        try
+        {
+            var image = new BitmapImage();
+
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.UriSource = new Uri(filePath);
+            image.EndInit();
+
+            ConfigImagePreview.Source = image;
+            ConfigImagePreviewBorder.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error($"InterpreterView: failed to preview image '{filePath}'.", ex);
+
+            ConfigPlaceholderText.Text = $"{Path.GetFileName(filePath)} -- couldn't preview this image.";
+            ConfigPlaceholderText.Visibility = Visibility.Visible;
+        }
+    }
+
+    private static bool
+    TryGetFileSize(
+        string filePath,
+        out long size)
+    {
+        try
+        {
+            size = new FileInfo(filePath).Length;
+
+            return true;
+        }
+        catch
+        {
+            size = 0;
+
+            return false;
+        }
     }
 }
