@@ -12,9 +12,9 @@ public class StatRecordResultItem
 
     public required StatRecordResult Record { get; init; }
 
-    public string SummaryText =>
-        $"#{Record.Index}  {Record.Description}";
+    public string Description =>
+        Record.Description;
 
-    public string StatusText =>
-        $"@{Record.OffsetBytes} -- 0x{Record.HeaderValue:X2} -- {Record.Fields.Count} value(s)";
+    public string MetaText =>
+        $"#{Record.Index} -- offset {Record.OffsetBytes} -- {Record.Fields.Count} value(s)";
 }

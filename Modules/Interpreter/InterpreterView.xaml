@@ -655,13 +655,22 @@
                         SelectionChanged="StatResultsSummaryListBox_SelectionChanged">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Margin="2">
+                                <StackPanel Margin="4,5">
+                                    <Border
+                                        Padding="6,1"
+                                        Margin="0,0,0,4"
+                                        HorizontalAlignment="Left"
+                                        CornerRadius="3"
+                                        Background="{StaticResource AccentSoftBrush}">
+                                        <TextBlock
+                                            Text="{Binding Description}"
+                                            FontSize="10.5"
+                                            FontWeight="Bold"
+                                            TextTrimming="CharacterEllipsis"
+                                            Foreground="{StaticResource AccentPressedBrush}"/>
+                                    </Border>
                                     <TextBlock
-                                        Text="{Binding SummaryText}"
-                                        FontSize="11"
-                                        TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock
-                                        Text="{Binding StatusText}"
+                                        Text="{Binding MetaText}"
                                         FontSize="10"
                                         TextTrimming="CharacterEllipsis"
                                         Foreground="{StaticResource TextMutedBrush}"/>

@@ -50,7 +50,14 @@ public partial class InterpreterView : UserControl
         // the whole app on startup (ResultsGrid/NotesPanel were still
         // null at that point).
         ResultsViewGridRadio.IsChecked = true;
-        StatResultsViewGridRadio.IsChecked = true;
+
+        // Cards, not Grid, by default here specifically: a stat record
+        // is far more nested than a table's own fields (bitmaps inside
+        // bitmaps, repeats of several fields at once), which reads as a
+        // wall of mostly-blank rows in a flat grid but collapses
+        // cleanly into Cards' own nested sections.
+        StatResultsViewCardsRadio.IsChecked = true;
+
         InterpreterPageTablesRadio.IsChecked = true;
     }
 
