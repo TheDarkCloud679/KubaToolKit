@@ -33,6 +33,7 @@ public partial class ArchitectureView
     private readonly ArchitectureCardLabelsService _cardLabelsService = new();
 
     private string _currentView = ArchitectureData.GeneralViewKey;
+    private string? _currentSelection;
     private bool _guided;
     private string? _journeyKey;
     private int _journeyStepIndex;
@@ -410,6 +411,8 @@ public partial class ArchitectureView
     Select(
         string id)
     {
+        _currentSelection = id;
+
         foreach (var nodeId in _nodeElements.Keys)
         {
             SetActive(nodeId, nodeId == id);
@@ -725,6 +728,25 @@ public partial class ArchitectureView
             _journeyStepIndex++;
 
             RenderGuidedStep();
+        }
+    }
+
+    private void
+    RefreshButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var viewToRestore = _currentView;
+
+        RenderView(viewToRestore);
+
+        if (_guided && _journeyKey != null)
+        {
+            RenderGuidedStep();
+        }
+        else
+        {
+            Select(_currentSelection ?? ArchitectureData.DefaultSelection[viewToRestore]);
         }
     }
 
