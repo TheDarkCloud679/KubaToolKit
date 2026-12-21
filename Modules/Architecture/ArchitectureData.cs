@@ -47,6 +47,11 @@ public sealed class ArchEdge
     public double LabelX { get; init; }
     public double LabelY { get; init; }
     public bool Dashed { get; init; }
+
+    // Hex color (e.g. "#3B48CC") for a business-meaning color-coded edge,
+    // such as which raw SILR1 table feeds which SILR2 one. Null uses the
+    // default muted stroke.
+    public string? Color { get; init; }
 }
 
 public sealed class ArchDiagram
@@ -114,7 +119,8 @@ public static class ArchitectureData
     {
         ["general"] = "udmanager",
         ["udm"] = "udm_ecs",
-        ["nexum"] = "ni_valproc"
+        ["nexum"] = "ni_valproc",
+        ["sil"] = "sil2_session"
     };
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
@@ -137,7 +143,7 @@ public static class ArchitectureData
             new() { Id = "nexum", X = 20, Y = 240, W = 200, H = 90, Cat = ArchCategory.Nexum, Label = "Nexum" },
             new() { Id = "nexumint", X = 340, Y = 230, W = 180, H = 110, Cat = ArchCategory.Integration, Label = "NexumIntegration\n(AWS)", Detail = "nexum" },
             new() { Id = "udmanager", X = 600, Y = 150, W = 190, H = 250, Cat = ArchCategory.Hub, Label = "UD Manager", Detail = "udm" },
-            new() { Id = "pipeline", X = 990, Y = 150, W = 260, H = 80, Cat = ArchCategory.Pipeline, Label = "Prepare+ → Bulk → SIL\n→ LGT" },
+            new() { Id = "pipeline", X = 990, Y = 150, W = 260, H = 80, Cat = ArchCategory.Pipeline, Label = "Prepare+ → Bulk → SIL\n→ LGT", Detail = "sil" },
             new() { Id = "analytic", X = 990, Y = 235, W = 260, H = 80, Cat = ArchCategory.Report, Label = "Analytic → Redshift\n→ QuickSight" },
             new() { Id = "fraud", X = 990, Y = 320, W = 260, H = 80, Cat = ArchCategory.Fraud, Label = "Fraud" },
             new() { Id = "kubapay", X = 330, Y = 460, W = 420, H = 110, Cat = ArchCategory.KubaPay, Label = "KubaPay\nContract · Finance · WebHook · Titan · CCH · Compensation" }
@@ -220,11 +226,159 @@ public static class ArchitectureData
         }
     };
 
+    // The SIL/Bulk reconstruction pipeline's own table-level mapping:
+    // T_SILR1 (raw, one table per UD category) -> T_SILR2 (buffer tables,
+    // several raw categories merged per target) -> T_SILA (validated,
+    // ready for LGT) -> T_(LGT) (final, visible in KubaPay). The colored
+    // SILR1->SILR2 edges are the real business logic (which raw category
+    // feeds which reconstructed table); SILR2->SILA and SILA->LGT are a
+    // plain one-to-one continuation, so left uncolored.
+    private static ArchDiagram BuildSil()
+    {
+        const double col1Right = 220, col2Left = 400, col2Right = 600, col3Left = 780, col3Right = 980, col4Left = 1160;
+        const double lane12 = 310, lane23 = 690, lane34 = 1070;
+
+        const double c1Service = 48, c1Stop = 156, c1Validation = 264, c1Inspection = 372, c1Order = 480, c1OrderItem = 588, c1OrderPayment = 696;
+
+        const double c2Session = 45, c2Mission = 115, c2Arret = 185, c2Transaction = 255, c2Localisation = 325, c2Controle = 395, c2Facture = 465, c2LigneFacture = 535, c2DetailMontant = 605, c2LocalisationVas = 675;
+
+        const double c34Session = 45, c34Mission = 115, c34Arret = 185, c34Transaction = 255, c34TransactionDelo = 325, c34Localisation = 395, c34Controle = 465, c34Facture = 535, c34LigneFacture = 605, c34DetailMontant = 675, c34LocalisationVas = 745;
+
+        ArchEdge Fan12(string from, double fromY, string to, double toY, string? color = null) => new()
+        {
+            From = from, To = to, Color = color,
+            Points = Pts((col1Right, fromY), (lane12, fromY), (lane12, toY), (col2Left, toY))
+        };
+
+        ArchEdge Fan23(string from, double fromY, string to, double toY) => new()
+        {
+            From = from, To = to,
+            Points = Pts((col2Right, fromY), (lane23, fromY), (lane23, toY), (col3Left, toY))
+        };
+
+        ArchEdge Fan34(string from, double fromY, string to, double toY) => new()
+        {
+            From = from, To = to,
+            Points = Pts((col3Right, fromY), (lane34, fromY), (lane34, toY), (col4Left, toY))
+        };
+
+        return new ArchDiagram
+        {
+            Key = "sil",
+            Title = "SIL / Bulk — reconstruction de session",
+            W = 1400,
+            H = 800,
+            Nodes = new List<ArchNode>
+            {
+                new() { Id = "sil_service", X = 20, Y = 20, W = 200, H = 56, Cat = ArchCategory.Pipeline, Label = "T_SILR_SERVICE" },
+                new() { Id = "sil_stop", X = 20, Y = 128, W = 200, H = 56, Cat = ArchCategory.Pipeline, Label = "T_SILR_STOP" },
+                new() { Id = "sil_validation", X = 20, Y = 236, W = 200, H = 56, Cat = ArchCategory.Pipeline, Label = "T_SILR_VALIDATION" },
+                new() { Id = "sil_inspection", X = 20, Y = 344, W = 200, H = 56, Cat = ArchCategory.Pipeline, Label = "T_SILR_INSPECTION" },
+                new() { Id = "sil_order", X = 20, Y = 452, W = 200, H = 56, Cat = ArchCategory.Pipeline, Label = "T_SILR_ORDER" },
+                new() { Id = "sil_order_item", X = 20, Y = 560, W = 200, H = 56, Cat = ArchCategory.Pipeline, Label = "T_SILR_ORDER_ITEM" },
+                new() { Id = "sil_order_payment", X = 20, Y = 668, W = 200, H = 56, Cat = ArchCategory.Pipeline, Label = "T_SILR_ORDER_PAYMENT" },
+
+                new() { Id = "sil2_session", X = 400, Y = 20, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILR_SESSION" },
+                new() { Id = "sil2_mission", X = 400, Y = 90, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILR_MISSION" },
+                new() { Id = "sil2_arret", X = 400, Y = 160, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILR_ARRET" },
+                new() { Id = "sil2_transaction", X = 400, Y = 230, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILR_TRANSACTION" },
+                new() { Id = "sil2_localisation", X = 400, Y = 300, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILR_LOCALISATION" },
+                new() { Id = "sil2_controle", X = 400, Y = 370, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILR_CONTROLE" },
+                new() { Id = "sil2_facture", X = 400, Y = 440, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILR_FACTURE" },
+                new() { Id = "sil2_ligne_facture", X = 400, Y = 510, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILR_LIGNE_FACTURE" },
+                new() { Id = "sil2_detail_montant", X = 400, Y = 580, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILR_DETAIL_MONTANT" },
+                new() { Id = "sil2_localisation_vas", X = 400, Y = 650, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILR_LOCALISATION_VAS" },
+
+                new() { Id = "sila_session", X = 780, Y = 20, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILA_SESSION" },
+                new() { Id = "sila_mission", X = 780, Y = 90, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILA_MISSION" },
+                new() { Id = "sila_arret", X = 780, Y = 160, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILA_ARRET" },
+                new() { Id = "sila_transaction", X = 780, Y = 230, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILA_TRANSACTION" },
+                new() { Id = "sila_transaction_delo", X = 780, Y = 300, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILA_TRANSACTION_DELO" },
+                new() { Id = "sila_localisation", X = 780, Y = 370, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILA_LOCALISATION" },
+                new() { Id = "sila_controle", X = 780, Y = 440, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILA_CONTROLE" },
+                new() { Id = "sila_facture", X = 780, Y = 510, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILA_FACTURE" },
+                new() { Id = "sila_ligne_facture", X = 780, Y = 580, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILA_LIGNE_FACTURE" },
+                new() { Id = "sila_detail_montant", X = 780, Y = 650, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILA_DETAIL_MONTANT" },
+                new() { Id = "sila_localisation_vas", X = 780, Y = 720, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SILA_LOCALISATION_VAS" },
+
+                new() { Id = "lgt_session", X = 1160, Y = 20, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_SESSION" },
+                new() { Id = "lgt_mission", X = 1160, Y = 90, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_MISSION" },
+                new() { Id = "lgt_arret", X = 1160, Y = 160, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_ARRET" },
+                new() { Id = "lgt_transaction", X = 1160, Y = 230, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_TRANSACTION" },
+                new() { Id = "lgt_transaction_delo", X = 1160, Y = 300, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_TRANSACTION_DELO" },
+                new() { Id = "lgt_localisation", X = 1160, Y = 370, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_LOCALISATION" },
+                new() { Id = "lgt_controle", X = 1160, Y = 440, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_CONTROLE" },
+                new() { Id = "lgt_facture", X = 1160, Y = 510, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_FACTURE" },
+                new() { Id = "lgt_ligne_facture", X = 1160, Y = 580, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_LIGNE_FACTURE" },
+                new() { Id = "lgt_detail_montant", X = 1160, Y = 650, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_DETAIL_MONTANT" },
+                new() { Id = "lgt_localisation_vas", X = 1160, Y = 720, W = 200, H = 50, Cat = ArchCategory.Pipeline, Label = "T_LOCALISATION_VAS" }
+            },
+            Edges = new List<ArchEdge>
+            {
+                // T_SILR1 -> T_SILR2 : la vraie logique métier, en couleur.
+                Fan12("sil_service", c1Service, "sil2_session", c2Session),
+
+                Fan12("sil_stop", c1Stop, "sil2_session", c2Session, "#3B48CC"),
+                Fan12("sil_stop", c1Stop, "sil2_arret", c2Arret, "#3B48CC"),
+                Fan12("sil_stop", c1Stop, "sil2_mission", c2Mission, "#3B48CC"),
+
+                Fan12("sil_validation", c1Validation, "sil2_transaction", c2Transaction, "#E81313"),
+                Fan12("sil_validation", c1Validation, "sil2_session", c2Session, "#E81313"),
+                Fan12("sil_validation", c1Validation, "sil2_mission", c2Mission, "#E81313"),
+                Fan12("sil_validation", c1Validation, "sil2_arret", c2Arret, "#E81313"),
+
+                Fan12("sil_inspection", c1Inspection, "sil2_session", c2Session, "#008A0E"),
+                Fan12("sil_inspection", c1Inspection, "sil2_controle", c2Controle, "#008A0E"),
+                Fan12("sil_inspection", c1Inspection, "sil2_localisation", c2Localisation, "#008A0E"),
+
+                Fan12("sil_order", c1Order, "sil2_facture", c2Facture, "#FFE342"),
+                Fan12("sil_order", c1Order, "sil2_localisation_vas", c2LocalisationVas, "#FFE342"),
+                Fan12("sil_order", c1Order, "sil2_session", c2Session, "#FFE342"),
+
+                Fan12("sil_order_item", c1OrderItem, "sil2_ligne_facture", c2LigneFacture, "#CBC2A3"),
+                Fan12("sil_order_item", c1OrderItem, "sil2_facture", c2Facture, "#CBC2A3"),
+                Fan12("sil_order_item", c1OrderItem, "sil2_localisation_vas", c2LocalisationVas, "#CBC2A3"),
+
+                Fan12("sil_order_payment", c1OrderPayment, "sil2_detail_montant", c2DetailMontant, "#5A6C86"),
+                Fan12("sil_order_payment", c1OrderPayment, "sil2_facture", c2Facture, "#5A6C86"),
+                Fan12("sil_order_payment", c1OrderPayment, "sil2_localisation_vas", c2LocalisationVas, "#5A6C86"),
+
+                // T_SILR2 -> T_SILA : continuation un-a-un (une seule source
+                // devient deux cibles pour TRANSACTION / TRANSACTION_DELO).
+                Fan23("sil2_session", c2Session, "sila_session", c34Session),
+                Fan23("sil2_mission", c2Mission, "sila_mission", c34Mission),
+                Fan23("sil2_arret", c2Arret, "sila_arret", c34Arret),
+                Fan23("sil2_transaction", c2Transaction, "sila_transaction", c34Transaction),
+                Fan23("sil2_transaction", c2Transaction, "sila_transaction_delo", c34TransactionDelo),
+                Fan23("sil2_localisation", c2Localisation, "sila_localisation", c34Localisation),
+                Fan23("sil2_controle", c2Controle, "sila_controle", c34Controle),
+                Fan23("sil2_facture", c2Facture, "sila_facture", c34Facture),
+                Fan23("sil2_ligne_facture", c2LigneFacture, "sila_ligne_facture", c34LigneFacture),
+                Fan23("sil2_detail_montant", c2DetailMontant, "sila_detail_montant", c34DetailMontant),
+                Fan23("sil2_localisation_vas", c2LocalisationVas, "sila_localisation_vas", c34LocalisationVas),
+
+                // T_SILA -> T_(LGT) : continuation un-a-un, donnée finale.
+                Fan34("sila_session", c34Session, "lgt_session", c34Session),
+                Fan34("sila_mission", c34Mission, "lgt_mission", c34Mission),
+                Fan34("sila_arret", c34Arret, "lgt_arret", c34Arret),
+                Fan34("sila_transaction", c34Transaction, "lgt_transaction", c34Transaction),
+                Fan34("sila_transaction_delo", c34TransactionDelo, "lgt_transaction_delo", c34TransactionDelo),
+                Fan34("sila_localisation", c34Localisation, "lgt_localisation", c34Localisation),
+                Fan34("sila_controle", c34Controle, "lgt_controle", c34Controle),
+                Fan34("sila_facture", c34Facture, "lgt_facture", c34Facture),
+                Fan34("sila_ligne_facture", c34LigneFacture, "lgt_ligne_facture", c34LigneFacture),
+                Fan34("sila_detail_montant", c34DetailMontant, "lgt_detail_montant", c34DetailMontant),
+                Fan34("sila_localisation_vas", c34LocalisationVas, "lgt_localisation_vas", c34LocalisationVas)
+            }
+        };
+    }
+
     public static readonly IReadOnlyDictionary<string, ArchDiagram> Views = new Dictionary<string, ArchDiagram>
     {
         ["general"] = BuildGeneral(),
         ["udm"] = BuildUdm(),
-        ["nexum"] = BuildNexum()
+        ["nexum"] = BuildNexum(),
+        ["sil"] = BuildSil()
     };
 
     public static readonly IReadOnlyDictionary<string, ArchDescription> Descriptions = new Dictionary<string, ArchDescription>
@@ -234,7 +388,7 @@ public static class ArchitectureData
         ["nexum"] = new() { Cat = ArchCategory.Nexum, Title = "Nexum", Text = "Partenaire d'interopérabilité (CBT). Reçoit de Kuba la gamme tarifaire, la topologie (GTFS), les zones et les dates de débrayage pour reproduire le comportement attendu, et remonte ses propres validations. Expose aussi des API de distribution, gestion client et médias." },
         ["nexumint"] = new() { Cat = ArchCategory.Integration, Title = "NexumIntegration (AWS)", Detail = "nexum", Text = "Brique AWS côté Kuba (pas chez Nexum) qui fait le pont dans les deux sens : récupère les validations Nexum par webhook et les consolide pour UD Manager, et synchronise vers Nexum la gamme tarifaire, la topologie et les zones à partir du kubacache." },
         ["udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Point d'entrée central de toutes les UD (ventes, validations, contrôles), quelle que soit leur source. Dédoublonne, valide et consolide chaque UD avant de la distribuer vers les pipelines en aval." },
-        ["pipeline"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+ → Bulk → SIL → LGT", Text = "Pipeline historique de reconstruction de session : Prepare+ dépose les UD, Bulk les range par type, SIL reconstruit la session complète (T_SILR1 → T_SILR2 → T_SILA), et le résultat atterrit dans les tables LGT, visibles dans KubaPay." },
+        ["pipeline"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+ → Bulk → SIL → LGT", Detail = "sil", Text = "Pipeline historique de reconstruction de session : Prepare+ dépose les UD, Bulk les range par type, SIL reconstruit la session complète (T_SILR1 → T_SILR2 → T_SILA), et le résultat atterrit dans les tables LGT, visibles dans KubaPay." },
         ["analytic"] = new() { Cat = ArchCategory.Report, Title = "Analytic → Redshift → QuickSight", Text = "Extraction en flux continu (Kinesis Firehose) de chaque UD consolidée vers l'entrepôt de données Redshift, exploité ensuite dans les tableaux de bord QuickSight." },
         ["fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude." },
         ["kubapay"] = new() { Cat = ArchCategory.KubaPay, Title = "KubaPay", Text = "Le back-office produit : Contract et Finance génèrent des commandes qui transitent par un WebHook interne vers Titan (ticketing), CCH (intégration comptable) et Compensation. Dialogue aussi avec Nexum pour la distribution, les clients et les médias." },
@@ -257,7 +411,50 @@ public static class ArchitectureData
         ["ni_ko"] = new() { Cat = ArchCategory.Fraud, Title = "S3 KO", Text = "Échec de consolidation (ex. hors période, aucun titre valable) → archivé, pas de suite automatique." },
         ["ni_relay"] = new() { Cat = ArchCategory.Integration, Title = "Relais S3 → SQS (sending)", Text = "Même mécanisme que côté réception, cette fois pour préparer l'envoi vers UD Manager." },
         ["ni_valsend"] = new() { Cat = ArchCategory.Integration, Title = "Lambda Valid.Sending", Text = "Envoie la validation consolidée à UD Manager. Succès → Out/OK, échec → Out/KO." },
-        ["ni_udm"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "La validation Nexum devient une UD comme une autre : dédoublonnée et consolidée avec le reste." }
+        ["ni_udm"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "La validation Nexum devient une UD comme une autre : dédoublonnée et consolidée avec le reste." },
+
+        ["sil_service"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_SERVICE", Text = "Données brutes de fin de service (début/fin, véhicule, agent). Alimente la reconstruction de la session." },
+        ["sil_stop"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_STOP", Text = "Données brutes des passages aux arrêts. Alimente la session, l'arrêt et la mission." },
+        ["sil_validation"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_VALIDATION", Text = "Données brutes des validations. Alimente la transaction, la session, la mission et l'arrêt." },
+        ["sil_inspection"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_INSPECTION", Text = "Données brutes des contrôles. Alimente la session, le contrôle et la localisation." },
+        ["sil_order"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_ORDER", Text = "Données brutes des commandes (ventes), sans le détail des articles ni des paiements. Alimente la facture, la localisation VAS et la session." },
+        ["sil_order_item"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_ORDER_ITEM", Text = "Données brutes des articles d'une commande. Alimente la ligne de facture, la facture et la localisation VAS." },
+        ["sil_order_payment"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_ORDER_PAYMENT", Text = "Données brutes des paiements d'une commande. Alimente le détail du montant, la facture et la localisation VAS." },
+
+        ["sil2_session"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_SESSION", Text = "Table tampon de la session, reconstruite à partir de Service, Stop, Validation, Inspection et Order (5 sources)." },
+        ["sil2_mission"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_MISSION", Text = "Reconstruite à partir de Stop et Validation." },
+        ["sil2_arret"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_ARRET", Text = "Reconstruite à partir de Stop et Validation." },
+        ["sil2_transaction"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_TRANSACTION", Text = "Reconstruite à partir de Validation." },
+        ["sil2_localisation"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_LOCALISATION", Text = "Reconstruite à partir de Inspection." },
+        ["sil2_controle"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_CONTROLE", Text = "Reconstruite à partir de Inspection." },
+        ["sil2_facture"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_FACTURE", Text = "Reconstruite à partir de Order, Order Item et Order Payment." },
+        ["sil2_ligne_facture"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_LIGNE_FACTURE", Text = "Reconstruite à partir de Order Item." },
+        ["sil2_detail_montant"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_DETAIL_MONTANT", Text = "Reconstruite à partir de Order Payment." },
+        ["sil2_localisation_vas"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_LOCALISATION_VAS", Text = "Reconstruite à partir de Order, Order Item et Order Payment." },
+
+        ["sila_session"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILA_SESSION", Text = "Version validée de la session, prête pour la table finale." },
+        ["sila_mission"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILA_MISSION", Text = "Version validée de la mission, prête pour la table finale." },
+        ["sila_arret"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILA_ARRET", Text = "Version validée de l'arrêt, prête pour la table finale." },
+        ["sila_transaction"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILA_TRANSACTION", Text = "Version validée de la transaction, prête pour la table finale." },
+        ["sila_transaction_delo"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILA_TRANSACTION_DELO", Text = "Seconde vue de la transaction (délocalisée), issue de la même source que T_SILA_TRANSACTION." },
+        ["sila_localisation"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILA_LOCALISATION", Text = "Version validée de la localisation, prête pour la table finale." },
+        ["sila_controle"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILA_CONTROLE", Text = "Version validée du contrôle, prête pour la table finale." },
+        ["sila_facture"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILA_FACTURE", Text = "Version validée de la facture, prête pour la table finale." },
+        ["sila_ligne_facture"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILA_LIGNE_FACTURE", Text = "Version validée de la ligne de facture, prête pour la table finale." },
+        ["sila_detail_montant"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILA_DETAIL_MONTANT", Text = "Version validée du détail de montant, prête pour la table finale." },
+        ["sila_localisation_vas"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILA_LOCALISATION_VAS", Text = "Version validée de la localisation VAS, prête pour la table finale." },
+
+        ["lgt_session"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SESSION", Text = "Session complète et unique, visible dans KubaPay." },
+        ["lgt_mission"] = new() { Cat = ArchCategory.Pipeline, Title = "T_MISSION", Text = "Mission complète, visible dans KubaPay." },
+        ["lgt_arret"] = new() { Cat = ArchCategory.Pipeline, Title = "T_ARRET", Text = "Arrêt complet, visible dans KubaPay." },
+        ["lgt_transaction"] = new() { Cat = ArchCategory.Pipeline, Title = "T_TRANSACTION", Text = "Transaction complète, visible dans KubaPay." },
+        ["lgt_transaction_delo"] = new() { Cat = ArchCategory.Pipeline, Title = "T_TRANSACTION_DELO", Text = "Transaction délocalisée, visible dans KubaPay." },
+        ["lgt_localisation"] = new() { Cat = ArchCategory.Pipeline, Title = "T_LOCALISATION", Text = "Localisation complète, visible dans KubaPay." },
+        ["lgt_controle"] = new() { Cat = ArchCategory.Pipeline, Title = "T_CONTROLE", Text = "Contrôle complet, visible dans KubaPay." },
+        ["lgt_facture"] = new() { Cat = ArchCategory.Pipeline, Title = "T_FACTURE", Text = "Facture complète, visible dans KubaPay." },
+        ["lgt_ligne_facture"] = new() { Cat = ArchCategory.Pipeline, Title = "T_LIGNE_FACTURE", Text = "Ligne de facture complète, visible dans KubaPay." },
+        ["lgt_detail_montant"] = new() { Cat = ArchCategory.Pipeline, Title = "T_DETAIL_MONTANT", Text = "Détail de montant complet, visible dans KubaPay." },
+        ["lgt_localisation_vas"] = new() { Cat = ArchCategory.Pipeline, Title = "T_LOCALISATION_VAS", Text = "Localisation VAS complète, visible dans KubaPay." }
     };
 
     public static readonly IReadOnlyDictionary<string, ArchJourney> Journeys = new Dictionary<string, ArchJourney>

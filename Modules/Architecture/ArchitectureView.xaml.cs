@@ -26,6 +26,11 @@ public partial class ArchitectureView
         public required Path Path { get; init; }
         public required Polygon Arrow { get; init; }
         public Border? Label { get; init; }
+
+        // The edge's own resting stroke (muted gray, or a business-meaning
+        // color from the data) -- what SetEdgeActive(false) restores,
+        // rather than always hardcoding back to muted gray.
+        public required Brush NormalStroke { get; init; }
     }
 
     private readonly Dictionary<string, Border> _nodeElements = new();
@@ -257,12 +262,17 @@ public partial class ArchitectureView
     {
         var geometry = BuildPathGeometry(edge.Points);
 
+        var normalStroke =
+            edge.Color != null
+                ? new SolidColorBrush((Color)ColorConverter.ConvertFromString(edge.Color))
+                : _textMutedBrush;
+
         var path =
             new Path
             {
                 Data = geometry,
-                Stroke = _textMutedBrush,
-                StrokeThickness = 1.5
+                Stroke = normalStroke,
+                StrokeThickness = edge.Color != null ? 2 : 1.5
             };
 
         if (edge.Dashed)
@@ -274,7 +284,7 @@ public partial class ArchitectureView
         var prev = edge.Points[^2];
 
         var arrow = BuildArrowhead(new Point(last.X, last.Y), new Point(prev.X, prev.Y));
-        arrow.Fill = _textMutedBrush;
+        arrow.Fill = normalStroke;
 
         Stage.Children.Add(path);
         Stage.Children.Add(arrow);
@@ -298,7 +308,7 @@ public partial class ArchitectureView
             Stage.Children.Add(label);
         }
 
-        _edgeElements.Add(new EdgeVisual { From = edge.From, To = edge.To, Path = path, Arrow = arrow, Label = label });
+        _edgeElements.Add(new EdgeVisual { From = edge.From, To = edge.To, Path = path, Arrow = arrow, Label = label, NormalStroke = normalStroke });
     }
 
     private static PathGeometry
@@ -515,9 +525,9 @@ public partial class ArchitectureView
         EdgeVisual edge,
         bool active)
     {
-        edge.Path.Stroke = active ? _accentBrush : _textMutedBrush;
+        edge.Path.Stroke = active ? _accentBrush : edge.NormalStroke;
         edge.Path.StrokeThickness = active ? 2.5 : 1.5;
-        edge.Arrow.Fill = active ? _accentBrush : _textMutedBrush;
+        edge.Arrow.Fill = active ? _accentBrush : edge.NormalStroke;
     }
 
     private void
