@@ -123,18 +123,25 @@ public partial class ArchitectureView
         CrumbTitleText.Text = view.Title;
         BackButton.Visibility = key == ArchitectureData.GeneralViewKey ? Visibility.Collapsed : Visibility.Visible;
 
+        var labels = _cardLabelsService.Load();
+
         foreach (var edge in view.Edges)
         {
-            AddEdge(edge);
+            AddEdge(edge, labels);
         }
-
-        var labels = _cardLabelsService.Load();
 
         foreach (var node in view.Nodes)
         {
             Stage.Children.Add(BuildNode(node, labels));
         }
     }
+
+    // "from->to" -- stable and readable as a JSON key, and unambiguous
+    // since no two edges here share the same endpoints.
+    private static string
+    EdgeLabelKey(
+        ArchEdge edge) =>
+        $"{edge.From}->{edge.To}";
 
     private Border
     BuildNode(
@@ -230,7 +237,8 @@ public partial class ArchitectureView
 
     private void
     AddEdge(
-        ArchEdge edge)
+        ArchEdge edge,
+        IReadOnlyDictionary<string, string> labels)
     {
         var geometry = BuildPathGeometry(edge.Points);
 
@@ -256,11 +264,16 @@ public partial class ArchitectureView
         Stage.Children.Add(path);
         Stage.Children.Add(arrow);
 
+        var displayLabel =
+            labels.TryGetValue(EdgeLabelKey(edge), out var custom) && !string.IsNullOrWhiteSpace(custom)
+                ? custom
+                : edge.Label;
+
         Border? label = null;
 
-        if (edge.Label != null)
+        if (!string.IsNullOrWhiteSpace(displayLabel))
         {
-            label = BuildLabel(edge);
+            label = BuildLabel(edge, displayLabel!);
             Stage.Children.Add(label);
         }
 
@@ -305,12 +318,13 @@ public partial class ArchitectureView
     // a node drawn on top of it (nodes render after edges) then hides.
     private Border
     BuildLabel(
-        ArchEdge edge)
+        ArchEdge edge,
+        string labelText)
     {
         var text =
             new TextBlock
             {
-                Text = edge.Label,
+                Text = labelText,
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = _textSecondaryBrush,
@@ -785,7 +799,7 @@ public partial class ArchitectureView
                             new() { Term = "Vue libre", Description = "Cliquer sur n'importe quel bloc affiche son rôle dans le panneau de droite." },
                             new() { Term = "Détail AWS", Description = "UD Manager et NexumIntegration ouvrent un second niveau montrant leur architecture AWS (API Gateway, Lambda, S3, SQS...)." },
                             new() { Term = "Parcours guidé", Description = "Choisir un point de départ, puis avancer étape par étape (Suivant / Précédent) dans le cheminement réel d'une donnée." },
-                            new() { Term = "Texte des cartes", Description = "Le bouton crayon ouvre un fichier JSON pour changer le texte affiché sur les cartes, sans recompiler." }
+                            new() { Term = "Texte des cartes et des flèches", Description = "Le bouton crayon ouvre un fichier JSON pour changer le texte affiché sur les cartes et les flèches, sans recompiler. Le bouton refresh recharge la vue pour voir le changement." }
                         }
                     }
                 }

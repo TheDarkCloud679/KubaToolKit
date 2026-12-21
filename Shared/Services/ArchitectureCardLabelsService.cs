@@ -5,13 +5,15 @@ using System.Text.Json.Nodes;
 
 namespace KubaToolKit.Shared.Services;
 
-// Lets the team rewrite what a card in the Architecture module displays
-// ("Terminaux", "WS Vente", "UD Manager"...) without going through code --
-// edit this JSON file and switch views (or restart) to see it. Same
-// auto-create + seed-merge pattern as ConfigFieldDescriptionsService: the
-// seed only fills in a key the user's file doesn't already have, so a
-// hand-edited value is never overwritten, and a future app update's new
-// card still reaches an existing installation on its next load.
+// Lets the team rewrite what a card or an arrow in the Architecture module
+// displays ("Terminaux", "WS Vente", "UD Manager", "Webhook"...) without
+// going through code -- edit this JSON file and hit the refresh button (or
+// switch views) to see it. Same auto-create + seed-merge pattern as
+// ConfigFieldDescriptionsService: the seed only fills in a key the user's
+// file doesn't already have, so a hand-edited value is never overwritten,
+// and a future app update's new card or arrow still reaches an existing
+// installation on its next load. A card is keyed by its own id; an arrow
+// is keyed "from->to" (ArchitectureView.EdgeLabelKey).
 public class ArchitectureCardLabelsService
 {
     public static string LabelsFile =>
@@ -133,7 +135,7 @@ public class ArchitectureCardLabelsService
     private const string SeedContent =
         """
         {
-          "_comment": "Texte affiché sur chaque carte du module Architecture. Clé = identifiant de la carte, valeur = texte (utiliser \n pour un retour à la ligne). Modifier et enregistrer suffit, pas besoin de recompiler. Cette clé _comment est ignorée.",
+          "_comment": "Texte affiché sur chaque carte et chaque flèche du module Architecture. Clé = identifiant de la carte, ou \"origine->destination\" pour une flèche ; valeur = texte (utiliser \n pour un retour à la ligne). Modifier et enregistrer suffit, pas besoin de recompiler (bouton refresh). Cette clé _comment est ignorée.",
           "terminaux": "Terminaux\nPAX, EMB, TPV, EMV",
           "wsvente": "WS Vente",
           "nexum": "Nexum",
@@ -160,7 +162,21 @@ public class ArchitectureCardLabelsService
           "ni_ko": "S3 KO\n(hors période, titre invalide…)",
           "ni_relay": "Relais S3 → SQS\n(sending)",
           "ni_valsend": "Lambda\nValid.Sending",
-          "ni_udm": "UD Manager"
+          "ni_udm": "UD Manager",
+          "terminaux->udmanager": "Ventes / validations / contrôles",
+          "wsvente->udmanager": "Flux legacy (JSON/XML)",
+          "nexum->nexumint": "Webhook",
+          "nexumint->nexum": "Topologie / tarifs / zones / débrayage",
+          "nexumint->udmanager": "Validation",
+          "udmanager->pipeline": "Extraction UD",
+          "udmanager->analytic": "Extraction Analytic",
+          "udmanager->fraud": "SNS",
+          "nexum->kubapay": "Distribution / Customer / Media (API)",
+          "pipeline->kubapay": "→ KubaPay",
+          "udm_ecs->udm_error": "KO",
+          "udm_ecs->udm_archive": "OK",
+          "ni_valproc->ni_ko": "KO",
+          "ni_valproc->ni_relay": "OK"
         }
         """;
 }
