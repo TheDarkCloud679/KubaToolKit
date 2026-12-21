@@ -214,6 +214,7 @@ public partial class ArchitectureView
                 BorderThickness = new Thickness(1),
                 Background = Tint(CategoryColor(node.Cat), 0.10),
                 Cursor = Cursors.Hand,
+                ToolTip = node.Detail != null ? "Double-cliquer pour voir le détail AWS" : null,
                 ClipToBounds = true,
                 Child = grid
             };
@@ -222,9 +223,19 @@ public partial class ArchitectureView
         Canvas.SetTop(border, node.Y);
 
         border.MouseLeftButtonUp +=
-            (_, _) =>
+            (_, e) =>
             {
-                if (!_guided)
+                if (_guided)
+                {
+                    return;
+                }
+
+                if (e.ClickCount >= 2 && node.Detail != null)
+                {
+                    RenderView(node.Detail);
+                    Select(ArchitectureData.DefaultSelection[node.Detail]);
+                }
+                else
                 {
                     Select(node.Id);
                 }
