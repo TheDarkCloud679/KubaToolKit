@@ -222,7 +222,10 @@ public partial class ArchitectureView
         Canvas.SetLeft(border, node.X);
         Canvas.SetTop(border, node.Y);
 
-        border.MouseLeftButtonUp +=
+        // ClickCount on MouseLeftButtonUp isn't reliably 2 for a double
+        // click's second release in WPF -- MouseLeftButtonDown is where
+        // the double-click count is actually tracked.
+        border.MouseLeftButtonDown +=
             (_, e) =>
             {
                 if (_guided)
