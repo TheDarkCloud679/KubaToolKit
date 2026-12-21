@@ -286,12 +286,15 @@ public partial class ArchitectureView
         return new Polygon { Points = new PointCollection { tip, p2, p3 } };
     }
 
+    // The label's box is sized from the text's own real measured width,
+    // not guessed from its character count -- a guess that comes in even
+    // slightly narrow leaves the (unclipped) text rendering wider than
+    // its Border, silently overflowing into whatever's centered on, which
+    // a node drawn on top of it (nodes render after edges) then hides.
     private Border
     BuildLabel(
         ArchEdge edge)
     {
-        var width = edge.Label!.Length * 5.6 + 12;
-
         var text =
             new TextBlock
             {
@@ -303,16 +306,22 @@ public partial class ArchitectureView
                 TextWrapping = TextWrapping.NoWrap
             };
 
+        text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+        var width = text.DesiredSize.Width + 10;
+        var height = text.DesiredSize.Height + 2;
+
         var border =
             new Border
             {
                 Background = _surfaceBrush,
                 Width = width,
+                Height = height,
                 Child = text
             };
 
         Canvas.SetLeft(border, edge.LabelX - width / 2);
-        Canvas.SetTop(border, edge.LabelY - 9);
+        Canvas.SetTop(border, edge.LabelY - height / 2);
 
         return border;
     }

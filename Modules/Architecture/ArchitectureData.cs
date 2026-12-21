@@ -100,7 +100,7 @@ public static class ArchitectureData
 
     public static readonly IReadOnlyDictionary<ArchCategory, string> CategoryLabels = new Dictionary<ArchCategory, string>
     {
-        [ArchCategory.Source] = "Source (terminal)",
+        [ArchCategory.Source] = "Source",
         [ArchCategory.Nexum] = "Nexum",
         [ArchCategory.Integration] = "Intégration AWS",
         [ArchCategory.Hub] = "Hub central",
@@ -132,8 +132,8 @@ public static class ArchitectureData
         H = 600,
         Nodes = new List<ArchNode>
         {
-            new() { Id = "terminaux", X = 20, Y = 20, W = 200, H = 90, Cat = ArchCategory.Source, Label = "Terminaux\nPAX (PDC · TPVS · PDVV), EMB, TPV, eO" },
-            new() { Id = "wsvente", X = 20, Y = 130, W = 200, H = 90, Cat = ArchCategory.Source, Label = "WS Vente\n(legacy)" },
+            new() { Id = "terminaux", X = 20, Y = 20, W = 200, H = 90, Cat = ArchCategory.Source, Label = "Terminaux\nPAX, EMB, TPV, EMV" },
+            new() { Id = "wsvente", X = 20, Y = 130, W = 200, H = 90, Cat = ArchCategory.Source, Label = "WS Vente" },
             new() { Id = "nexum", X = 20, Y = 240, W = 200, H = 90, Cat = ArchCategory.Nexum, Label = "Nexum" },
             new() { Id = "nexumint", X = 340, Y = 230, W = 180, H = 110, Cat = ArchCategory.Integration, Label = "NexumIntegration\n(AWS)", Detail = "nexum" },
             new() { Id = "udmanager", X = 600, Y = 150, W = 190, H = 250, Cat = ArchCategory.Hub, Label = "UD Manager", Detail = "udm" },
@@ -146,14 +146,14 @@ public static class ArchitectureData
         {
             new() { From = "terminaux", To = "udmanager", Points = Pts((220,65),(560,65),(560,190),(600,190)), Label = "Ventes / validations / contrôles", LabelX = 390, LabelY = 55 },
             new() { From = "wsvente", To = "udmanager", Points = Pts((220,175),(568,175),(568,330),(600,330)), Label = "Flux legacy (JSON/XML)", LabelX = 394, LabelY = 165 },
-            new() { From = "nexum", To = "nexumint", Points = Pts((220,270),(340,270)), Label = "Webhook validation", LabelX = 280, LabelY = 255 },
-            new() { From = "nexumint", To = "nexum", Points = Pts((340,300),(220,300)), Label = "Topologie / tarifs / zones / débrayage", LabelX = 280, LabelY = 318 },
-            new() { From = "nexumint", To = "udmanager", Points = Pts((520,285),(560,285),(560,275),(600,275)), Label = "Validation consolidée", LabelX = 560, LabelY = 220 },
+            new() { From = "nexum", To = "nexumint", Points = Pts((220,270),(340,270)), Label = "Webhook", LabelX = 280, LabelY = 205 },
+            new() { From = "nexumint", To = "nexum", Points = Pts((340,300),(220,300)), Label = "Topologie / tarifs / zones / débrayage", LabelX = 280, LabelY = 365 },
+            new() { From = "nexumint", To = "udmanager", Points = Pts((520,285),(560,285),(560,275),(600,275)), Label = "Validation", LabelX = 558, LabelY = 220 },
             new() { From = "udmanager", To = "pipeline", Points = Pts((790,190),(990,190)), Label = "Extraction UD", LabelX = 890, LabelY = 180 },
-            new() { From = "udmanager", To = "analytic", Points = Pts((790,275),(990,275)), Label = "Extraction Analytic (Kinesis)", LabelX = 890, LabelY = 265 },
+            new() { From = "udmanager", To = "analytic", Points = Pts((790,275),(990,275)), Label = "Extraction Analytic", LabelX = 890, LabelY = 265 },
             new() { From = "udmanager", To = "fraud", Points = Pts((790,360),(990,360)), Label = "SNS", LabelX = 890, LabelY = 350 },
             new() { From = "nexum", To = "kubapay", Points = Pts((120,330),(120,445),(480,445),(480,460)), Label = "Distribution / Customer / Media (API)", LabelX = 300, LabelY = 435 },
-            new() { From = "pipeline", To = "kubapay", Points = Pts((1120,230),(1300,230),(1300,520),(750,520)), Dashed = true, Label = "Session complète → visible dans KubaPay", LabelX = 1300, LabelY = 378 }
+            new() { From = "pipeline", To = "kubapay", Points = Pts((1120,230),(1300,230),(1300,520),(750,520)), Dashed = true, Label = "→ KubaPay", LabelX = 1300, LabelY = 378 }
         }
     };
 
@@ -180,10 +180,10 @@ public static class ArchitectureData
             new() { From = "udm_apigw", To = "udm_lambda", Points = Pts((410,200),(460,200)) },
             new() { From = "udm_lambda", To = "udm_s3in", Points = Pts((630,200),(680,200)) },
             new() { From = "udm_s3in", To = "udm_sqs", Points = Pts((830,200),(880,200)) },
-            new() { From = "udm_sqs", To = "udm_ecs", Points = Pts((1030,200),(1080,200)), Label = "déclenche", LabelX = 1055, LabelY = 188 },
+            new() { From = "udm_sqs", To = "udm_ecs", Points = Pts((1030,200),(1080,200)) },
             new() { From = "udm_ecs", To = "udm_error", Points = Pts((1220,110),(1220,90)), Label = "KO", LabelX = 1235, LabelY = 98 },
             new() { From = "udm_ecs", To = "udm_archive", Points = Pts((1220,290),(1220,320)), Label = "OK", LabelX = 1235, LabelY = 303 },
-            new() { From = "udm_error", To = "udm_sqs", Points = Pts((1360,50),(1390,50),(1390,130),(955,130),(955,150)), Dashed = true, Label = "retry (Lambda, EventBridge 6h)", LabelX = 1390, LabelY = 90 }
+            new() { From = "udm_error", To = "udm_sqs", Points = Pts((1360,50),(1390,50),(1390,130),(955,130),(955,150)), Dashed = true }
         }
     };
 
