@@ -16,5 +16,6 @@ public static class ToolModuleRegistry
             new Modules.ApiClient.ApiClientModule(),
             new Modules.AtlassianSearch.AtlassianSearchModule(),
             new Modules.Interpreter.InterpreterModule(),
+            new Modules.Architecture.ArchitectureModule(),
         };
 }

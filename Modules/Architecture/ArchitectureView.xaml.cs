@@ -1,0 +1,736 @@
+using KubaToolKit.Shared.Windows;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+
+namespace KubaToolKit.Modules.Architecture;
+
+// Read-only, non-editable diagram of the Kuba/Nexum/AWS data flow. Two
+// modes: free exploration (click any node; UD Manager and NexumIntegration
+// drill into a more detailed AWS sub-diagram) and a guided journey (pick a
+// starting point, then Next/Previous walk a curated sequence of steps,
+// possibly crossing from the general view into a detail view and back,
+// with the current step centered and everything else dimmed).
+public partial class ArchitectureView
+    : UserControl
+{
+    private sealed class EdgeVisual
+    {
+        public required string From { get; init; }
+        public required string To { get; init; }
+        public required Path Path { get; init; }
+        public required Polygon Arrow { get; init; }
+        public Border? Label { get; init; }
+    }
+
+    private readonly Dictionary<string, Border> _nodeElements = new();
+    private readonly List<EdgeVisual> _edgeElements = new();
+
+    private string _currentView = ArchitectureData.GeneralViewKey;
+    private bool _guided;
+    private string? _journeyKey;
+    private int _journeyStepIndex;
+    private bool _initialized;
+
+    private Brush _textPrimaryBrush = Brushes.Black;
+    private Brush _textSecondaryBrush = Brushes.Gray;
+    private Brush _textMutedBrush = Brushes.Gray;
+    private Brush _borderBrush = Brushes.Gray;
+    private Brush _accentBrush = Brushes.Teal;
+    private Brush _surfaceBrush = Brushes.White;
+
+    public ArchitectureView()
+    {
+        InitializeComponent();
+
+        CacheBrushes();
+
+        JourneyStartList.ItemsSource = ArchitectureData.JourneyOptions;
+
+        RenderLegend();
+        RenderView(ArchitectureData.GeneralViewKey);
+        Select(ArchitectureData.DefaultSelection[ArchitectureData.GeneralViewKey]);
+
+        _initialized = true;
+    }
+
+    private void
+    CacheBrushes()
+    {
+        _textPrimaryBrush = (Brush)FindResource("TextPrimaryBrush");
+        _textSecondaryBrush = (Brush)FindResource("TextSecondaryBrush");
+        _textMutedBrush = (Brush)FindResource("TextMutedBrush");
+        _borderBrush = (Brush)FindResource("BorderBrush");
+        _accentBrush = (Brush)FindResource("AccentBrush");
+        _surfaceBrush = (Brush)FindResource("SurfaceBrush");
+    }
+
+    // ---------- category colors (reuses the app's own palette where a
+    // category maps naturally onto an existing semantic color) ----------
+
+    private static Color
+    CategoryColor(
+        ArchCategory cat) =>
+        cat switch
+        {
+            ArchCategory.Source => Color.FromRgb(0x25, 0x63, 0xEB),
+            ArchCategory.Nexum => Color.FromRgb(0x7C, 0x3A, 0xED),
+            ArchCategory.Integration => Color.FromRgb(0xFF, 0x6B, 0x4A), // AccentSecondaryColor
+            ArchCategory.Hub => Color.FromRgb(0x0C, 0x85, 0x99),         // AccentColor
+            ArchCategory.Pipeline => Color.FromRgb(0x5C, 0x60, 0x68),    // TextSecondaryColor
+            ArchCategory.Report => Color.FromRgb(0x1E, 0x9E, 0x6B),      // SuccessColor
+            ArchCategory.Fraud => Color.FromRgb(0xE5, 0x48, 0x4D),       // DangerColor
+            ArchCategory.KubaPay => Color.FromRgb(0xF2, 0xA9, 0x3B),     // WarningColor
+            _ => Colors.Gray
+        };
+
+    private static Brush
+    Tint(
+        Color cat,
+        double t)
+    {
+        byte Blend(byte c) => (byte)(0xFF * (1 - t) + c * t);
+
+        var brush = new SolidColorBrush(Color.FromRgb(Blend(cat.R), Blend(cat.G), Blend(cat.B)));
+        brush.Freeze();
+
+        return brush;
+    }
+
+    // ---------- rendering a diagram ----------
+
+    private void
+    RenderView(
+        string key)
+    {
+        _currentView = key;
+
+        var view = ArchitectureData.Views[key];
+
+        Stage.Width = view.W;
+        Stage.Height = view.H;
+        Stage.Children.Clear();
+        _nodeElements.Clear();
+        _edgeElements.Clear();
+
+        CrumbTitleText.Text = view.Title;
+        BackButton.Visibility = key == ArchitectureData.GeneralViewKey ? Visibility.Collapsed : Visibility.Visible;
+
+        foreach (var edge in view.Edges)
+        {
+            AddEdge(edge);
+        }
+
+        foreach (var node in view.Nodes)
+        {
+            Stage.Children.Add(BuildNode(node));
+        }
+    }
+
+    private Border
+    BuildNode(
+        ArchNode node)
+    {
+        var stripe =
+            new Border
+            {
+                Width = 4,
+                Background = new SolidColorBrush(CategoryColor(node.Cat)),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            };
+
+        var tag =
+            new TextBlock
+            {
+                Text = ArchitectureData.CategoryLabels[node.Cat],
+                FontSize = 9,
+                FontWeight = FontWeights.Bold,
+                Foreground = _textMutedBrush,
+                Opacity = 0.8,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 2)
+            };
+
+        var label =
+            new TextBlock
+            {
+                Text = node.Label,
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center,
+                Foreground = _textPrimaryBrush
+            };
+
+        var content =
+            new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 6, 8, 6)
+            };
+
+        content.Children.Add(tag);
+        content.Children.Add(label);
+
+        var grid = new Grid();
+
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(stripe, 0);
+        Grid.SetColumn(content, 1);
+        grid.Children.Add(stripe);
+        grid.Children.Add(content);
+
+        var border =
+            new Border
+            {
+                Width = node.W,
+                Height = node.H,
+                CornerRadius = new CornerRadius(10),
+                BorderBrush = _borderBrush,
+                BorderThickness = new Thickness(1),
+                Background = Tint(CategoryColor(node.Cat), 0.10),
+                Cursor = Cursors.Hand,
+                ClipToBounds = true,
+                Child = grid
+            };
+
+        Canvas.SetLeft(border, node.X);
+        Canvas.SetTop(border, node.Y);
+
+        border.MouseLeftButtonUp +=
+            (_, _) =>
+            {
+                if (!_guided)
+                {
+                    Select(node.Id);
+                }
+            };
+
+        _nodeElements[node.Id] = border;
+
+        return border;
+    }
+
+    private void
+    AddEdge(
+        ArchEdge edge)
+    {
+        var geometry = BuildPathGeometry(edge.Points);
+
+        var path =
+            new Path
+            {
+                Data = geometry,
+                Stroke = _textMutedBrush,
+                StrokeThickness = 1.5
+            };
+
+        if (edge.Dashed)
+        {
+            path.StrokeDashArray = new DoubleCollection { 6, 4 };
+        }
+
+        var last = edge.Points[^1];
+        var prev = edge.Points[^2];
+
+        var arrow = BuildArrowhead(new Point(last.X, last.Y), new Point(prev.X, prev.Y));
+        arrow.Fill = _textMutedBrush;
+
+        Stage.Children.Add(path);
+        Stage.Children.Add(arrow);
+
+        Border? label = null;
+
+        if (edge.Label != null)
+        {
+            label = BuildLabel(edge);
+            Stage.Children.Add(label);
+        }
+
+        _edgeElements.Add(new EdgeVisual { From = edge.From, To = edge.To, Path = path, Arrow = arrow, Label = label });
+    }
+
+    private static PathGeometry
+    BuildPathGeometry(
+        IReadOnlyList<(double X, double Y)> points)
+    {
+        var figure = new PathFigure { StartPoint = new Point(points[0].X, points[0].Y), IsClosed = false };
+
+        for (var i = 1; i < points.Count; i++)
+        {
+            figure.Segments.Add(new LineSegment(new Point(points[i].X, points[i].Y), true));
+        }
+
+        return new PathGeometry(new[] { figure });
+    }
+
+    private static Polygon
+    BuildArrowhead(
+        Point tip,
+        Point from)
+    {
+        var dir = tip - from;
+        dir.Normalize();
+
+        var perp = new Vector(-dir.Y, dir.X);
+        const double size = 9;
+
+        var p2 = tip - dir * size + perp * size * 0.55;
+        var p3 = tip - dir * size - perp * size * 0.55;
+
+        return new Polygon { Points = new PointCollection { tip, p2, p3 } };
+    }
+
+    private Border
+    BuildLabel(
+        ArchEdge edge)
+    {
+        var width = edge.Label!.Length * 5.6 + 12;
+
+        var text =
+            new TextBlock
+            {
+                Text = edge.Label,
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = _textSecondaryBrush,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.NoWrap
+            };
+
+        var border =
+            new Border
+            {
+                Background = _surfaceBrush,
+                Width = width,
+                Child = text
+            };
+
+        Canvas.SetLeft(border, edge.LabelX - width / 2);
+        Canvas.SetTop(border, edge.LabelY - 9);
+
+        return border;
+    }
+
+    // ---------- selection / focus ----------
+
+    private void
+    SetActive(
+        string id,
+        bool active)
+    {
+        if (!_nodeElements.TryGetValue(id, out var border))
+        {
+            return;
+        }
+
+        border.BorderBrush = active ? _accentBrush : _borderBrush;
+        border.BorderThickness = active ? new Thickness(2) : new Thickness(1);
+    }
+
+    private void
+    SetDim(
+        string id,
+        bool dim)
+    {
+        if (_nodeElements.TryGetValue(id, out var border))
+        {
+            border.Opacity = dim ? 0.25 : 1.0;
+        }
+    }
+
+    private void
+    SetEdgeDim(
+        EdgeVisual edge,
+        bool dim)
+    {
+        var opacity = dim ? 0.12 : 1.0;
+
+        edge.Path.Opacity = opacity;
+        edge.Arrow.Opacity = opacity;
+
+        if (edge.Label != null)
+        {
+            edge.Label.Opacity = opacity;
+        }
+    }
+
+    private void
+    SetEdgeActive(
+        EdgeVisual edge,
+        bool active)
+    {
+        edge.Path.Stroke = active ? _accentBrush : _textMutedBrush;
+        edge.Path.StrokeThickness = active ? 2.5 : 1.5;
+        edge.Arrow.Fill = active ? _accentBrush : _textMutedBrush;
+    }
+
+    private void
+    ClearFocus()
+    {
+        foreach (var id in _nodeElements.Keys)
+        {
+            SetActive(id, false);
+            SetDim(id, false);
+        }
+
+        foreach (var edge in _edgeElements)
+        {
+            SetEdgeActive(edge, false);
+            SetEdgeDim(edge, false);
+        }
+    }
+
+    private void
+    Select(
+        string id)
+    {
+        foreach (var nodeId in _nodeElements.Keys)
+        {
+            SetActive(nodeId, nodeId == id);
+        }
+
+        if (ArchitectureData.Descriptions.TryGetValue(id, out var description))
+        {
+            RenderPanel(description, via: null);
+        }
+    }
+
+    private void
+    RenderPanel(
+        ArchDescription description,
+        string? via)
+    {
+        PanelContent.Children.Clear();
+
+        PanelContent.Children.Add(
+            new TextBlock
+            {
+                Text = ArchitectureData.CategoryLabels[description.Cat].ToUpperInvariant(),
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Foreground = _textMutedBrush
+            });
+
+        PanelContent.Children.Add(
+            new TextBlock
+            {
+                Text = description.Title,
+                FontSize = 16,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = _textPrimaryBrush,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 4, 0, 0)
+            });
+
+        if (!string.IsNullOrEmpty(via))
+        {
+            PanelContent.Children.Add(
+                new TextBlock
+                {
+                    Text = "\u21B3 " + via,
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = _accentBrush,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 10, 0, 0)
+                });
+        }
+
+        PanelContent.Children.Add(
+            new TextBlock
+            {
+                Text = description.Text,
+                FontSize = 13,
+                Foreground = _textSecondaryBrush,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 10, 0, 0)
+            });
+
+        if (!_guided && description.Detail != null)
+        {
+            var detailButton =
+                new Button
+                {
+                    Content = "Voir le détail AWS \u2192",
+                    Style = (Style)FindResource("AccentButtonStyle"),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Margin = new Thickness(0, 14, 0, 0)
+                };
+
+            var detailKey = description.Detail;
+
+            detailButton.Click +=
+                (_, _) =>
+                {
+                    RenderView(detailKey);
+                    Select(ArchitectureData.DefaultSelection[detailKey]);
+                };
+
+            PanelContent.Children.Add(detailButton);
+        }
+        else if (!_guided && _currentView != ArchitectureData.GeneralViewKey)
+        {
+            PanelContent.Children.Add(
+                new TextBlock
+                {
+                    Text = $"Fait partie du détail AWS de « {ArchitectureData.Views[_currentView].Title} ».",
+                    FontSize = 11.5,
+                    FontStyle = FontStyles.Italic,
+                    Foreground = _textMutedBrush,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 14, 0, 0)
+                });
+        }
+    }
+
+    private void
+    RenderLegend()
+    {
+        LegendPanel.Children.Clear();
+
+        foreach (var cat in Enum.GetValues<ArchCategory>())
+        {
+            var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 16, 4) };
+
+            item.Children.Add(
+                new Border
+                {
+                    Width = 9,
+                    Height = 9,
+                    CornerRadius = new CornerRadius(3),
+                    Background = new SolidColorBrush(CategoryColor(cat)),
+                    Margin = new Thickness(0, 0, 6, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+
+            item.Children.Add(
+                new TextBlock
+                {
+                    Text = ArchitectureData.CategoryLabels[cat],
+                    FontSize = 11,
+                    Foreground = _textSecondaryBrush,
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+
+            LegendPanel.Children.Add(item);
+        }
+    }
+
+    // ---------- guided journey ----------
+
+    private void
+    StartJourney(
+        string key)
+    {
+        _journeyKey = key;
+        _journeyStepIndex = 0;
+
+        GuidedStartBar.Visibility = Visibility.Collapsed;
+        GuidedStepBar.Visibility = Visibility.Visible;
+
+        RenderGuidedStep();
+    }
+
+    private void
+    ExitJourney()
+    {
+        _journeyKey = null;
+
+        GuidedStartBar.Visibility = Visibility.Visible;
+        GuidedStepBar.Visibility = Visibility.Collapsed;
+
+        ClearFocus();
+    }
+
+    private void
+    RenderGuidedStep()
+    {
+        var journey = ArchitectureData.Journeys[_journeyKey!];
+        var steps = journey.Steps;
+        var step = steps[_journeyStepIndex];
+        var previous = _journeyStepIndex > 0 ? steps[_journeyStepIndex - 1] : null;
+        var next = _journeyStepIndex < steps.Count - 1 ? steps[_journeyStepIndex + 1] : null;
+
+        if (_currentView != step.View)
+        {
+            RenderView(step.View);
+        }
+
+        foreach (var nodeId in _nodeElements.Keys)
+        {
+            var isCurrent = nodeId == step.NodeId;
+
+            SetActive(nodeId, isCurrent);
+            SetDim(nodeId, !isCurrent);
+        }
+
+        foreach (var edge in _edgeElements)
+        {
+            var previousLink = previous != null && previous.View == step.View && edge.From == previous.NodeId && edge.To == step.NodeId;
+            var nextLink = next != null && next.View == step.View && edge.From == step.NodeId && edge.To == next.NodeId;
+
+            if (previousLink || nextLink)
+            {
+                SetEdgeDim(edge, false);
+                SetEdgeActive(edge, true);
+            }
+            else
+            {
+                SetEdgeActive(edge, false);
+                SetEdgeDim(edge, true);
+            }
+        }
+
+        ScrollNodeIntoView(ArchitectureData.Views[step.View], step.NodeId);
+
+        RenderPanel(ArchitectureData.Descriptions[step.NodeId], step.Via);
+
+        StepCountText.Text = $"Étape {_journeyStepIndex + 1}/{steps.Count}";
+        JourneyTitleText.Text = journey.Title;
+        PrevStepButton.IsEnabled = _journeyStepIndex > 0;
+        NextStepButton.IsEnabled = _journeyStepIndex < steps.Count - 1;
+    }
+
+    private void
+    ScrollNodeIntoView(
+        ArchDiagram view,
+        string nodeId)
+    {
+        var node = view.Nodes.FirstOrDefault(n => n.Id == nodeId);
+
+        if (node == null)
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(
+            new Action(
+                () =>
+                {
+                    var viewport = StageScroll.ViewportWidth > 0 ? StageScroll.ViewportWidth : StageScroll.ActualWidth;
+                    var target = node.X + node.W / 2 - viewport / 2;
+
+                    target = Math.Max(0, Math.Min(target, Math.Max(0, view.W - viewport)));
+
+                    StageScroll.ScrollToHorizontalOffset(target);
+                }),
+            DispatcherPriority.Render);
+    }
+
+    // ---------- event handlers ----------
+
+    private void
+    ArchitectureMode_Changed(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        _guided = GuidedModeRadio.IsChecked == true;
+
+        FreeBar.Visibility = _guided ? Visibility.Collapsed : Visibility.Visible;
+        GuidedStartBar.Visibility = _guided && _journeyKey == null ? Visibility.Visible : Visibility.Collapsed;
+        GuidedStepBar.Visibility = _guided && _journeyKey != null ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!_guided)
+        {
+            _journeyKey = null;
+
+            RenderView(ArchitectureData.GeneralViewKey);
+            Select(ArchitectureData.DefaultSelection[ArchitectureData.GeneralViewKey]);
+        }
+        else
+        {
+            ClearFocus();
+        }
+    }
+
+    private void
+    BackButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        RenderView(ArchitectureData.GeneralViewKey);
+        Select(ArchitectureData.DefaultSelection[ArchitectureData.GeneralViewKey]);
+    }
+
+    private void
+    JourneyStart_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string key })
+        {
+            StartJourney(key);
+        }
+    }
+
+    private void
+    QuitJourney_Click(
+        object sender,
+        RoutedEventArgs e) =>
+        ExitJourney();
+
+    private void
+    PrevStep_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (_journeyStepIndex > 0)
+        {
+            _journeyStepIndex--;
+
+            RenderGuidedStep();
+        }
+    }
+
+    private void
+    NextStep_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var steps = ArchitectureData.Journeys[_journeyKey!].Steps;
+
+        if (_journeyStepIndex < steps.Count - 1)
+        {
+            _journeyStepIndex++;
+
+            RenderGuidedStep();
+        }
+    }
+
+    private void
+    ModuleHelpButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ModuleHelpWindow.ShowHelp(
+            new ModuleHelpContent
+            {
+                ModuleName = "Architecture",
+                Summary = "Schéma non éditable du cheminement des données entre les terminaux, Nexum, UD Manager et KubaPay, basé sur la documentation Confluence et le diagramme Lucidchart \"Cycle de vie d'une UD Vente_Validation_Contrôle\".",
+                Sections = new List<ModuleHelpSection>
+                {
+                    new()
+                    {
+                        Heading = "MODES",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Vue libre", Description = "Cliquer sur n'importe quel bloc affiche son rôle dans le panneau de droite." },
+                            new() { Term = "Détail AWS", Description = "UD Manager et NexumIntegration ouvrent un second niveau montrant leur architecture AWS (API Gateway, Lambda, S3, SQS...)." },
+                            new() { Term = "Parcours guidé", Description = "Choisir un point de départ, puis avancer étape par étape (Suivant / Précédent) dans le cheminement réel d'une donnée." }
+                        }
+                    }
+                }
+            });
+    }
+}

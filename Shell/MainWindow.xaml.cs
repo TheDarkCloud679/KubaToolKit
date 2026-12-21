@@ -9,6 +9,7 @@ using KubaToolKit.Modules.S3Explorer;
 using KubaToolKit.Modules.Sqs;
 using KubaToolKit.Modules.StepFunctions;
 using KubaToolKit.Modules.Interpreter;
+using KubaToolKit.Modules.Architecture;
 using KubaToolKit.Shared.Behaviors;
 using KubaToolKit.Shared.Services;
 using System.ComponentModel;
@@ -34,6 +35,7 @@ public partial class MainWindow
     private readonly ApiClientView _apiClientView;
     private readonly AtlassianSearchView _atlassianSearchView;
     private readonly InterpreterView _interpreterView;
+    private readonly ArchitectureView _architectureView;
 
     private readonly ProfileColorSettingsService _profileColorSettingsService = new();
     private ProfileColorSettings _profileColorSettings = new();
@@ -64,6 +66,7 @@ public partial class MainWindow
         _apiClientView = _modules.OfType<ApiClientModule>().Single().TypedView;
         _atlassianSearchView = _modules.OfType<AtlassianSearchModule>().Single().TypedView;
         _interpreterView = _modules.OfType<InterpreterModule>().Single().TypedView;
+        _architectureView = _modules.OfType<ArchitectureModule>().Single().TypedView;
 
         Logger.Debug($"MainWindow: {_modules.Count} module(s) instantiated.");
 
@@ -623,9 +626,14 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
                 ?.IsChecked
             == true;
 
+        bool isArchitecture =
+            ArchitectureModeRadio
+                ?.IsChecked
+            == true;
+
         bool isCloudWatch =
             !isS3 && !isSqs && !isDashboard && !isStepFunctions && !isApiClient && !isAtlassianSearch && !isCloudTrail
-            && !isInterpreter;
+            && !isInterpreter && !isArchitecture;
 
         _dashboardView.Visibility =
             isDashboard ? Visibility.Visible : Visibility.Collapsed;
@@ -653,6 +661,9 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
 
         _interpreterView.Visibility =
             isInterpreter ? Visibility.Visible : Visibility.Collapsed;
+
+        _architectureView.Visibility =
+            isArchitecture ? Visibility.Visible : Visibility.Collapsed;
 
         UpdateProfileRowVisibility();
 
@@ -720,9 +731,10 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
     {
         var isApiClient = ApiClientModeRadio?.IsChecked == true;
         var isInterpreter = InterpreterModeRadio?.IsChecked == true;
+        var isArchitecture = ArchitectureModeRadio?.IsChecked == true;
 
         ProfilePatternSearchRow.Visibility =
-            isApiClient || isInterpreter ? Visibility.Collapsed : Visibility.Visible;
+            isApiClient || isInterpreter || isArchitecture ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void
