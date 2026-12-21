@@ -1,4 +1,6 @@
+using KubaToolKit.Shared.Services;
 using KubaToolKit.Shared.Windows;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -28,6 +30,7 @@ public partial class ArchitectureView
 
     private readonly Dictionary<string, Border> _nodeElements = new();
     private readonly List<EdgeVisual> _edgeElements = new();
+    private readonly ArchitectureCardLabelsService _cardLabelsService = new();
 
     private string _currentView = ArchitectureData.GeneralViewKey;
     private bool _guided;
@@ -124,16 +127,24 @@ public partial class ArchitectureView
             AddEdge(edge);
         }
 
+        var labels = _cardLabelsService.Load();
+
         foreach (var node in view.Nodes)
         {
-            Stage.Children.Add(BuildNode(node));
+            Stage.Children.Add(BuildNode(node, labels));
         }
     }
 
     private Border
     BuildNode(
-        ArchNode node)
+        ArchNode node,
+        IReadOnlyDictionary<string, string> labels)
     {
+        var displayLabel =
+            labels.TryGetValue(node.Id, out var custom) && !string.IsNullOrWhiteSpace(custom)
+                ? custom
+                : node.Label;
+
         var stripe =
             new Border
             {
@@ -159,7 +170,7 @@ public partial class ArchitectureView
         var label =
             new TextBlock
             {
-                Text = node.Label,
+                Text = displayLabel,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
                 TextAlignment = TextAlignment.Center,
@@ -718,6 +729,21 @@ public partial class ArchitectureView
     }
 
     private void
+    OpenCardLabelsButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        _cardLabelsService.Load();
+
+        Process.Start(
+            new ProcessStartInfo
+            {
+                FileName = ArchitectureCardLabelsService.LabelsFile,
+                UseShellExecute = true
+            });
+    }
+
+    private void
     ModuleHelpButton_Click(
         object sender,
         RoutedEventArgs e)
@@ -736,7 +762,8 @@ public partial class ArchitectureView
                         {
                             new() { Term = "Vue libre", Description = "Cliquer sur n'importe quel bloc affiche son rôle dans le panneau de droite." },
                             new() { Term = "Détail AWS", Description = "UD Manager et NexumIntegration ouvrent un second niveau montrant leur architecture AWS (API Gateway, Lambda, S3, SQS...)." },
-                            new() { Term = "Parcours guidé", Description = "Choisir un point de départ, puis avancer étape par étape (Suivant / Précédent) dans le cheminement réel d'une donnée." }
+                            new() { Term = "Parcours guidé", Description = "Choisir un point de départ, puis avancer étape par étape (Suivant / Précédent) dans le cheminement réel d'une donnée." },
+                            new() { Term = "Texte des cartes", Description = "Le bouton crayon ouvre un fichier JSON pour changer le texte affiché sur les cartes, sans recompiler." }
                         }
                     }
                 }

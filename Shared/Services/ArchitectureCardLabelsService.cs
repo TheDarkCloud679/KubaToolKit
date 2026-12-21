@@ -1,0 +1,166 @@
+using System.IO;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace KubaToolKit.Shared.Services;
+
+// Lets the team rewrite what a card in the Architecture module displays
+// ("Terminaux", "WS Vente", "UD Manager"...) without going through code --
+// edit this JSON file and switch views (or restart) to see it. Same
+// auto-create + seed-merge pattern as ConfigFieldDescriptionsService: the
+// seed only fills in a key the user's file doesn't already have, so a
+// hand-edited value is never overwritten, and a future app update's new
+// card still reaches an existing installation on its next load.
+public class ArchitectureCardLabelsService
+{
+    public static string LabelsFile =>
+        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Config", "architecture-card-labels.json");
+
+    public string? LastError { get; private set; }
+
+    public Dictionary<string, string> Load()
+    {
+        LastError = null;
+
+        var filePath = LabelsFile;
+        var directory = Path.GetDirectoryName(filePath);
+
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        if (!File.Exists(filePath))
+        {
+            try
+            {
+                File.WriteAllText(filePath, SeedContent);
+            }
+            catch
+            {
+            }
+        }
+        else
+        {
+            MergeNewSeedEntries(filePath);
+        }
+
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        try
+        {
+            var json = File.ReadAllText(filePath);
+            var documentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+            if (JsonNode.Parse(json, documentOptions: documentOptions) is not JsonObject root)
+            {
+                LastError = "The file does not contain a valid JSON object.";
+
+                return result;
+            }
+
+            foreach (var (name, value) in root)
+            {
+                if (name == "_comment" || value == null)
+                {
+                    continue;
+                }
+
+                result[name] = value.ToString();
+            }
+        }
+        catch (Exception ex)
+        {
+            LastError = ex.Message;
+
+            Logger.Error("ArchitectureCardLabelsService: failed to load architecture-card-labels.json.", ex);
+        }
+
+        return result;
+    }
+
+    private static void
+    MergeNewSeedEntries(
+        string filePath)
+    {
+        try
+        {
+            var documentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+            if (JsonNode.Parse(File.ReadAllText(filePath), documentOptions: documentOptions) is not JsonObject existingRoot)
+            {
+                return;
+            }
+
+            if (JsonNode.Parse(SeedContent) is not JsonObject seedRoot)
+            {
+                return;
+            }
+
+            var changed = false;
+
+            foreach (var (name, value) in seedRoot)
+            {
+                if (name == "_comment" || existingRoot.ContainsKey(name))
+                {
+                    continue;
+                }
+
+                existingRoot[name] = value?.DeepClone();
+                changed = true;
+            }
+
+            if (changed)
+            {
+                File.WriteAllText(
+                    filePath,
+                    existingRoot.ToJsonString(
+                        new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("ArchitectureCardLabelsService: failed to merge new seed entries.", ex);
+        }
+    }
+
+    // One entry per card id, across all three diagrams (general, udm,
+    // nexum). "\n" marks a manual line break. Keep these in sync with
+    // ArchitectureData's own compiled-in defaults -- this seed only fills
+    // in what a user's file is missing, so the defaults still apply
+    // immediately on a fresh install even before this file is read.
+    private const string SeedContent =
+        """
+        {
+          "_comment": "Texte affiché sur chaque carte du module Architecture. Clé = identifiant de la carte, valeur = texte (utiliser \n pour un retour à la ligne). Modifier et enregistrer suffit, pas besoin de recompiler. Cette clé _comment est ignorée.",
+          "terminaux": "Terminaux\nPAX, EMB, TPV, EMV",
+          "wsvente": "WS Vente",
+          "nexum": "Nexum",
+          "nexumint": "NexumIntegration\n(AWS)",
+          "udmanager": "UD Manager",
+          "pipeline": "Prepare+ → Bulk → SIL\n→ LGT",
+          "analytic": "Analytic → Redshift\n→ QuickSight",
+          "fraud": "Fraud",
+          "kubapay": "KubaPay\nContract · Finance · WebHook · Titan · CCH · Compensation",
+          "udm_sources": "Terminaux / Nexum /\nWS Vente",
+          "udm_apigw": "API Gateway\nDataIntegration(-Private)-API",
+          "udm_lambda": "Lambda\nfn-udmanager-api",
+          "udm_s3in": "S3\ndatalake/In",
+          "udm_sqs": "SQS\nsqs-udmanager-in",
+          "udm_ecs": "ECS ecs-udmanager\nDédoublonnage (DynamoDB) → Validations → Consolidation (+ KubaCache)",
+          "udm_error": "S3 datalake/error/{automatic|manual}",
+          "udm_archive": "S3 datalake/archive/{Tenant}/{Company}/{Date}",
+          "ni_src": "Nexum\n(webhook)",
+          "ni_lfc": "Lambda\nValid.FileCreationApi",
+          "ni_s3in": "S3\nnexumintegration/In",
+          "ni_s2sproc": "Lambda\nS3ToSQS-Processing",
+          "ni_sqsproc": "SQS\nsqs-processing",
+          "ni_valproc": "Lambda\nValidation.Processing",
+          "ni_ko": "S3 KO\n(hors période, titre invalide…)",
+          "ni_relay": "Relais S3 → SQS\n(sending)",
+          "ni_valsend": "Lambda\nValid.Sending",
+          "ni_udm": "UD Manager"
+        }
+        """;
+}
