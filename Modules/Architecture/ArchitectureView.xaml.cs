@@ -127,7 +127,7 @@ public partial class ArchitectureView
 
         foreach (var edge in view.Edges)
         {
-            AddEdge(edge, labels);
+            AddEdge(edge, labels, view.Nodes);
         }
 
         foreach (var node in view.Nodes)
@@ -238,7 +238,8 @@ public partial class ArchitectureView
     private void
     AddEdge(
         ArchEdge edge,
-        IReadOnlyDictionary<string, string> labels)
+        IReadOnlyDictionary<string, string> labels,
+        IReadOnlyList<ArchNode> nodes)
     {
         var geometry = BuildPathGeometry(edge.Points);
 
@@ -273,7 +274,13 @@ public partial class ArchitectureView
 
         if (!string.IsNullOrWhiteSpace(displayLabel))
         {
-            label = BuildLabel(edge, displayLabel!);
+            label = BuildLabel(displayLabel!, out var width, out var height);
+
+            var position = PlaceLabel(edge, width, height, nodes);
+
+            Canvas.SetLeft(label, position.X - width / 2);
+            Canvas.SetTop(label, position.Y - height / 2);
+
             Stage.Children.Add(label);
         }
 
@@ -316,10 +323,13 @@ public partial class ArchitectureView
     // slightly narrow leaves the (unclipped) text rendering wider than
     // its Border, silently overflowing into whatever's centered on, which
     // a node drawn on top of it (nodes render after edges) then hides.
+    // Positioning is the caller's job (PlaceLabel): the box has to exist
+    // first to know how much room it actually needs.
     private Border
     BuildLabel(
-        ArchEdge edge,
-        string labelText)
+        string labelText,
+        out double width,
+        out double height)
     {
         var text =
             new TextBlock
@@ -334,10 +344,10 @@ public partial class ArchitectureView
 
         text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 
-        var width = text.DesiredSize.Width + 10;
-        var height = text.DesiredSize.Height + 2;
+        width = text.DesiredSize.Width + 10;
+        height = text.DesiredSize.Height + 2;
 
-        var border =
+        return
             new Border
             {
                 Background = _surfaceBrush,
@@ -345,11 +355,102 @@ public partial class ArchitectureView
                 Height = height,
                 Child = text
             };
+    }
 
-        Canvas.SetLeft(border, edge.LabelX - width / 2);
-        Canvas.SetTop(border, edge.LabelY - height / 2);
+    // Small, symmetric steps away from the line, tried closest-first: a
+    // label should land as near its arrow as the current text allows, not
+    // at whatever spot was once needed for the longest text that edge
+    // ever carried (e.g. shortening a card-config override should pull
+    // the label back toward the line, not leave it stranded).
+    private static readonly double[] LabelNudgeOffsets = { 0, 14, -14, 28, -28, 42, -42 };
 
-        return border;
+    private static Point
+    PlaceLabel(
+        ArchEdge edge,
+        double width,
+        double height,
+        IReadOnlyList<ArchNode> nodes)
+    {
+        var (anchor, direction) = PathMidpoint(edge.Points);
+        var perpendicular = new Vector(-direction.Y, direction.X);
+
+        foreach (var offset in LabelNudgeOffsets)
+        {
+            var candidate = new Point(anchor.X + perpendicular.X * offset, anchor.Y + perpendicular.Y * offset);
+            var rect = new Rect(candidate.X - width / 2, candidate.Y - height / 2, width, height);
+
+            var overlapsAnyNode =
+                nodes.Any(
+                    n =>
+                    {
+                        var nodeRect = new Rect(n.X, n.Y, n.W, n.H);
+
+                        nodeRect.Inflate(3, 3);
+
+                        return rect.IntersectsWith(nodeRect);
+                    });
+
+            if (!overlapsAnyNode)
+            {
+                return candidate;
+            }
+        }
+
+        // Nothing near the line clears every card -- fall back to the
+        // spot hand-picked to clear them even for this edge's longest
+        // text, rather than keep drifting away from the arrow.
+        return new Point(edge.LabelX, edge.LabelY);
+    }
+
+    // The point halfway along the polyline's total length, and the
+    // direction of the segment it falls on -- generalizes to both a
+    // plain two-point edge and a multi-bend elbow route.
+    private static (Point Point, Vector Direction)
+    PathMidpoint(
+        IReadOnlyList<(double X, double Y)> points)
+    {
+        var segmentLengths = new double[points.Count - 1];
+        var total = 0.0;
+
+        for (var i = 0; i < points.Count - 1; i++)
+        {
+            var dx = points[i + 1].X - points[i].X;
+            var dy = points[i + 1].Y - points[i].Y;
+
+            segmentLengths[i] = Math.Sqrt(dx * dx + dy * dy);
+            total += segmentLengths[i];
+        }
+
+        var target = total / 2;
+        var covered = 0.0;
+
+        for (var i = 0; i < segmentLengths.Length; i++)
+        {
+            var segmentEnd = covered + segmentLengths[i];
+
+            if (segmentEnd >= target || i == segmentLengths.Length - 1)
+            {
+                var t = segmentLengths[i] > 0 ? (target - covered) / segmentLengths[i] : 0;
+                var p1 = points[i];
+                var p2 = points[i + 1];
+
+                var point = new Point(p1.X + (p2.X - p1.X) * t, p1.Y + (p2.Y - p1.Y) * t);
+                var direction = new Vector(p2.X - p1.X, p2.Y - p1.Y);
+
+                if (direction.Length > 0)
+                {
+                    direction.Normalize();
+                }
+
+                return (point, direction);
+            }
+
+            covered = segmentEnd;
+        }
+
+        var last = points[^1];
+
+        return (new Point(last.X, last.Y), new Vector(1, 0));
     }
 
     // ---------- selection / focus ----------
