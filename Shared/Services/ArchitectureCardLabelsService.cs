@@ -391,6 +391,15 @@ public class ArchitectureCardLabelsService
           "wv_sdd": "SDD\n(Flow Server)",
           "wv_prepare": "Prepare+",
           "wv_udmanager": "UD Manager",
+          "eo_embarque": "Équipement\nEMV (eO)",
+          "eo_littlepay": "LittlePay",
+          "eo_ksi_in": "KSI — in\n(ECS)",
+          "eo_sqs_in": "SQS entrée",
+          "eo_core": "eO\n(enrichissement, voyage, tarif)",
+          "eo_sqs_out": "SQS sortie",
+          "eo_ksi_out": "KSI — out\n(ECS)",
+          "eo_error": "SQS erreur",
+          "eo_udm": "UD Manager",
           "terminaux->udmanager": "Ventes / validations / contrôles",
           "wsvente->udmanager": "Flux legacy (JSON/XML)",
           "nexum->nexumint": "Webhook",
@@ -418,7 +427,14 @@ public class ArchitectureCardLabelsService
           "wv_sdd->wv_tpv": "gamme tarifaire, paramétrage",
           "wv_sdd->wv_prepare": "XML",
           "wv_prepare->wv_udmanager": "UD vente",
-          "an_glue->an_redshift": "J+1"
+          "an_glue->an_redshift": "J+1",
+          "eo_embarque->eo_littlepay": "tap EMV (carte bancaire sans contact)",
+          "eo_littlepay->eo_ksi_in": "webhook transaction_received (HMAC)",
+          "eo_ksi_in->eo_error": "signature invalide",
+          "eo_sqs_in->eo_core": "QueueService",
+          "eo_core->eo_sqs_out": "QueueServiceOut",
+          "eo_core->eo_udm": "UD validation (DataIntegrationPrivate-API)",
+          "eo_ksi_out->eo_littlepay": "tap valorisé (tarif calculé)"
         }
         """;
 }

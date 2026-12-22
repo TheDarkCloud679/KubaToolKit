@@ -12,7 +12,8 @@ public enum ArchCategory
     Pipeline,
     Report,
     Fraud,
-    KubaPay
+    KubaPay,
+    Partner
 }
 
 public sealed class ArchNode
@@ -126,7 +127,8 @@ public static class ArchitectureData
         [ArchCategory.Pipeline] = "Pipeline legacy",
         [ArchCategory.Report] = "Reporting",
         [ArchCategory.Fraud] = "Fraude / erreur",
-        [ArchCategory.KubaPay] = "KubaPay"
+        [ArchCategory.KubaPay] = "KubaPay",
+        [ArchCategory.Partner] = "Partenaire externe"
     };
 
     public static readonly IReadOnlyDictionary<string, string> DefaultSelection = new Dictionary<string, string>
@@ -138,7 +140,8 @@ public static class ArchitectureData
         ["kubapay"] = "kp_webhook",
         ["analytic"] = "an_glue",
         ["cch"] = "cch_aurora",
-        ["wsvente"] = "wv_sdd"
+        ["wsvente"] = "wv_sdd",
+        ["eo"] = "eo_embarque"
     };
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
@@ -564,6 +567,51 @@ public static class ArchitectureData
         }
     };
 
+    // Tap EMV (Open Payment / cEMV) : un type de flux à part, distinct des
+    // UD classiques. Le tap part directement de l'équipement vers
+    // LittlePay (partenaire externe, paiement + tokenisation), qui notifie
+    // Kuba par webhook ("transaction_received", signé HMAC) au KSI (Kuba
+    // SMO Interface -- deux tâches ECS, KSI-in et KSI-out, chacune avec sa
+    // propre file SQS et, côté entrée, son API Gateway filtrée pour
+    // n'accepter que LittlePay). Les services eO (historiquement
+    // on-premise) enrichissent/valident le tap, construisent le voyage et
+    // calculent le tarif, puis KSI-out renvoie le tap valorisé à
+    // LittlePay pour le débit réel -- qui transite ensuite par eZyness
+    // (La Banque Postale), comme les paiements CB côté CCH. En parallèle,
+    // comme Nexum, eO envoie aussi sa propre UD vers UD Manager par le
+    // même point d'entrée privé.
+    private static ArchDiagram BuildEo() => new()
+    {
+        Key = "eo",
+        Title = "Tap EMV (eO / LittlePay) — détail",
+        W = 1680,
+        H = 560,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "eo_embarque", X = 20, Y = 120, W = 170, H = 90, Cat = ArchCategory.Source, Label = "Équipement\nEMV (eO)" },
+            new() { Id = "eo_littlepay", X = 260, Y = 120, W = 170, H = 90, Cat = ArchCategory.Partner, Label = "LittlePay" },
+            new() { Id = "eo_ksi_in", X = 500, Y = 120, W = 170, H = 90, Cat = ArchCategory.Integration, Label = "KSI — in\n(ECS)" },
+            new() { Id = "eo_sqs_in", X = 740, Y = 120, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "SQS entrée" },
+            new() { Id = "eo_core", X = 960, Y = 90, W = 220, H = 150, Cat = ArchCategory.Hub, Label = "eO\n(enrichissement, voyage, tarif)" },
+            new() { Id = "eo_sqs_out", X = 1250, Y = 120, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "SQS sortie" },
+            new() { Id = "eo_ksi_out", X = 1470, Y = 120, W = 170, H = 90, Cat = ArchCategory.Integration, Label = "KSI — out\n(ECS)" },
+            new() { Id = "eo_error", X = 485, Y = 320, W = 200, H = 90, Cat = ArchCategory.Fraud, Label = "SQS erreur" },
+            new() { Id = "eo_udm", X = 960, Y = 320, W = 220, H = 90, Cat = ArchCategory.Hub, Label = "UD Manager" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "eo_embarque", To = "eo_littlepay", Points = Pts((190,165),(260,165)), Label = "tap EMV (carte bancaire sans contact)", LabelX = 225, LabelY = 80 },
+            new() { From = "eo_littlepay", To = "eo_ksi_in", Points = Pts((430,165),(500,165)), Label = "webhook transaction_received (HMAC)", LabelX = 465, LabelY = 80 },
+            new() { From = "eo_ksi_in", To = "eo_sqs_in", Points = Pts((670,165),(740,165)) },
+            new() { From = "eo_ksi_in", To = "eo_error", Points = Pts((585,210),(585,320)), Label = "signature invalide", LabelX = 600, LabelY = 255 },
+            new() { From = "eo_sqs_in", To = "eo_core", Points = Pts((890,165),(960,165)), Label = "QueueService", LabelX = 925, LabelY = 80 },
+            new() { From = "eo_core", To = "eo_sqs_out", Points = Pts((1180,165),(1250,165)), Label = "QueueServiceOut", LabelX = 1215, LabelY = 80 },
+            new() { From = "eo_sqs_out", To = "eo_ksi_out", Points = Pts((1400,165),(1470,165)) },
+            new() { From = "eo_core", To = "eo_udm", Points = Pts((1070,240),(1070,320)), Label = "UD validation (DataIntegrationPrivate-API)", LabelX = 1070, LabelY = 275 },
+            new() { From = "eo_ksi_out", To = "eo_littlepay", Points = Pts((1555,210),(1555,480),(345,480),(345,210)), Label = "tap valorisé (tarif calculé)", LabelX = 950, LabelY = 455 }
+        }
+    };
+
     // The majority path in KP1.2 (see the general view's own edge labels):
     // Kinesis Firehose converts each UD type's stream to Parquet on S3;
     // AWS Glue jobs ("parquet2redshift_domain" / "_order_domain") load it
@@ -607,12 +655,13 @@ public static class ArchitectureData
         ["kubapay"] = BuildKubapay(),
         ["analytic"] = BuildAnalytic(),
         ["cch"] = BuildCch(),
-        ["wsvente"] = BuildWsVente()
+        ["wsvente"] = BuildWsVente(),
+        ["eo"] = BuildEo()
     };
 
     public static readonly IReadOnlyDictionary<string, ArchDescription> Descriptions = new Dictionary<string, ArchDescription>
     {
-        ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager. En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba." },
+        ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager. En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI -- voir le pas-à-pas « Tap EMV »." },
         ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WS Vente (legacy)", Detail = "wsvente", DetailSelect = "wv_sdd", Text = "Ancien webservice de vente, encore utilisé sur certains déploiements historiques pour les TPV antérieurs à KP1.2 2303. Le TPV échange avec SDD (middleware côté Flow Server) pour la vente (legacy), la gamme tarifaire/paramétrage et plusieurs accusés de réception -- voir le détail pour les deux chaînes complètes." },
         ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Terminal Point de Vente (legacy, routier). Synchronise ses flux avec SDD par SyncBackPro, via un relais SFTP (SFTPGo) avec le Serveur FLOW." },
         ["wv_sdd"] = new() { Cat = ArchCategory.Pipeline, Title = "SDD", Text = "Middleware côté Flow Server (on-premise, pas AWS). Jusqu'à KP1.2 2303, générait les XML de vente lus par Prepare+ ; depuis, la vente TPV part directement par l'API Gateway, comme PAX/EMB. Reste actif aujourd'hui pour l'image carte et les alarmes (XML pour Prepare), ainsi que la gamme tarifaire et le paramétrage poussés vers le TPV, et les accusés de réception carte/liste noire/VPC remontés par le TPV -- ces derniers ne sont documentés que via SDD, pas confirmés comme passant eux aussi par Prepare+." },
@@ -660,7 +709,7 @@ public static class ArchitectureData
         ["kp_webhook"] = new() { Cat = ArchCategory.Hub, Title = "WebHook", Text = "Reçoit les événements métier (Finance : order.received ; Contract : validation.received, à terme distribution.received et StatusChanged ; Fraud : inspection.received à terme) et les redistribue aux abonnés listés dans la table Webhook-Subscription. Abonnés internes déjà en place : CCH, Titan, Compensation. Des abonnés externes (applications M-Ticket, Transway...) sont prévus, avec abonnement authentifié par OAuth2 et chaque message signé (HMAC, en-tête X-Signature-Key)." },
         ["kp_cch"] = new() { Cat = ArchCategory.Report, Title = "CCH", Detail = "cch", DetailSelect = "cch_aurora", Text = "Calcule la répartition des recettes entre bénéficiaires (règles par tenant : à la distribution, à l'usage/primo-validation, à la ligne de vente...) et, pour les paiements bancaires, la ventilation (versement réel) via eZyness (Banque Postale) -- les paiements numéraires ne sont eux que calculés, la redistribution restant manuelle côté client. Reçoit les événements de vente et de validation via WebHook, par l'intermédiaire de la Lambda CchIntegration -- voir le détail pour son propre compte AWS." },
         ["cch_aurora"] = new() { Cat = ArchCategory.Integration, Title = "Aurora PostgreSQL", Text = "Base de calcul propre à CCH (compte AWS CCH_Production), distincte de la base UD Manager et du kubacache. Reçoit les événements WebHook (vente, validation, paiement) et y calcule la répartition entre bénéficiaires." },
-        ["cch_ezyness"] = new() { Cat = ArchCategory.Report, Title = "eZyness (Banque Postale)", Text = "Partenaire bancaire qui héberge les comptes recevant les encaissements. Seuls les paiements bancaires (CB, OpenPaiement) y transitent et y sont ventilés (versement réel) ; les paiements numéraires n'y passent jamais." },
+        ["cch_ezyness"] = new() { Cat = ArchCategory.Partner, Title = "eZyness (Banque Postale)", Text = "Partenaire bancaire qui héberge les comptes recevant les encaissements. Seuls les paiements bancaires (CB, OpenPaiement) y transitent et y sont ventilés (versement réel) ; les paiements numéraires n'y passent jamais. Même partenaire que pour le règlement final des taps EMV (Open Payment) via LittlePay." },
         ["cch_glue"] = new() { Cat = ArchCategory.Integration, Title = "AWS Glue", Text = "Jobs ETL (cch_dimensions, cch_distributions_facts, cch_external_movements_sequences_facts, ezyness_fees...) qui chargent la répartition calculée dans Redshift, compte AWS de reporting séparé (Kubapay_Prod_Reporting)." },
         ["cch_redshift"] = new() { Cat = ArchCategory.Report, Title = "Redshift (reporting CCH)", Text = "Schéma cch_prod_reporting du cluster kp-prd-redshift-reporting -- distinct du schéma analytics alimenté par Analytic, même si le cluster physique peut être partagé." },
         ["cch_quicksight"] = new() { Cat = ArchCategory.Report, Title = "QuickSight (rapports CCH)", Text = "Tableaux de bord et jeux de données propres à CCH (répartition de recette par tenant, frais bancaires, transactions sans commande...), hébergés sur le compte QuickSight « kuba-reporting »." },
@@ -670,7 +719,6 @@ public static class ArchitectureData
         ["kp_titan_flow"] = new() { Cat = ArchCategory.Integration, Title = "Serveur FLOW", Text = "Relais SyncBackPro entre le Concentrateur public et S3 : collecte, injection, récupération et publication des fichiers, sans aucun traitement métier." },
         ["kp_titan_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 intégration", Text = "Dépôt des fichiers PV, structuré par flux (ex. integration/export|import/...). Son dépôt déclenche la Lambda FraudDomain." },
         ["kp_titan_lambda"] = new() { Cat = ArchCategory.Integration, Title = "Lambda FraudDomain-StartImportExport", Text = "Orchestre l'import/export des flux fraude vers/depuis Titan (exports Inspections/Fines/SettledFines, imports Fines/OffenderBase). Depuis l'itération CDK 2502, ce traitement est entièrement côté AWS -- le composant historique « WS fraud » n'existe plus." },
-        ["kp_compensation"] = new() { Cat = ArchCategory.KubaPay, Title = "Compensation", Text = "Abonné interne du WebHook, au même titre que CCH et Titan, via sa propre intégration API Gateway (CompensationIntegration) : s'abonne à order.received (endpoint /compensation/orders) et validation.received (endpoint /compensation/usages), avec filtrage possible par code produit. Calcule les sommes à reverser entre opérateurs/exploitants pour des rapports mensuels ; la seule documentation disponible sur le calcul lui-même (2017, VIX/eBrio) décrit une implémentation antérieure à cette intégration WebHook." },
         ["kp_compensation"] = new() { Cat = ArchCategory.KubaPay, Title = "Compensation", Text = "Abonné interne du WebHook, au même titre que CCH et Titan, via sa propre intégration API Gateway (CompensationIntegration) : s'abonne à order.received (endpoint /compensation/orders) et validation.received (endpoint /compensation/usages), avec filtrage possible par code produit. Calcule les sommes à reverser entre opérateurs/exploitants pour des rapports mensuels ; la seule documentation disponible sur le calcul lui-même (2017, VIX/eBrio) décrit une implémentation antérieure à cette intégration WebHook." },
 
         ["an_firehose"] = new() { Cat = ArchCategory.Integration, Title = "Kinesis Firehose", Text = "Un flux par type d'UD (Service, Stop, Validation, Inspection, Order...), alimenté en continu depuis l'archive UD Manager. Convertit les données en Parquet et les dépose sur S3." },
@@ -722,7 +770,17 @@ public static class ArchitectureData
         ["lgt_facture"] = new() { Cat = ArchCategory.Pipeline, Title = "T_FACTURE", Text = "Facture complète, visible dans KubaPay." },
         ["lgt_ligne_facture"] = new() { Cat = ArchCategory.Pipeline, Title = "T_LIGNE_FACTURE", Text = "Ligne de facture complète, visible dans KubaPay." },
         ["lgt_detail_montant"] = new() { Cat = ArchCategory.Pipeline, Title = "T_DETAIL_MONTANT", Text = "Détail de montant complet, visible dans KubaPay." },
-        ["lgt_localisation_vas"] = new() { Cat = ArchCategory.Pipeline, Title = "T_LOCALISATION_VAS", Text = "Localisation VAS complète, visible dans KubaPay." }
+        ["lgt_localisation_vas"] = new() { Cat = ArchCategory.Pipeline, Title = "T_LOCALISATION_VAS", Text = "Localisation VAS complète, visible dans KubaPay." },
+
+        ["eo_embarque"] = new() { Cat = ArchCategory.Source, Title = "Équipement EMV (eO)", Text = "Équipement embarqué en mode EMV -- une des 4 familles de terminaux aux côtés de PAX/EMB/TPV. Le voyageur y fait son tap par carte bancaire sans contact (Open Payment / cEMV). Contrairement aux UD classiques, le tap part d'abord directement vers LittlePay, pas vers UD Manager." },
+        ["eo_littlepay"] = new() { Cat = ArchCategory.Partner, Title = "LittlePay", Text = "Partenaire externe qui gère le paiement et la tokenisation de la carte bancaire (Open Payment / cEMV). Reçoit le tap directement depuis l'équipement, puis notifie Kuba par webhook (« transaction_received ») une fois le tap reçu. En retour, Kuba lui renvoie le tap valorisé (tarif calculé) pour le débit réel de la carte. Le règlement bancaire final transite ensuite par eZyness (La Banque Postale), comme pour les paiements CB côté CCH." },
+        ["eo_ksi_in"] = new() { Cat = ArchCategory.Integration, Title = "KSI — in", Text = "KSI = Kuba SMO Interface, côté entrant : API Gateway REST filtrée pour n'accepter que LittlePay, qui vérifie la signature HMAC-SHA256 du webhook (clé secrète par souscription) avant de déposer le tap en SQS. Tâche ECS dédiée (ksi-in) ; un double de test « LittlePay Fake » existe pour les environnements hors prod." },
+        ["eo_sqs_in"] = new() { Cat = ArchCategory.Integration, Title = "SQS entrée", Text = "File d'attente d'entrée vers eO (observée en prod sous des noms comme *-eo-in ; le nommage par défaut du CDK est <projet>-<env>-ksi-in)." },
+        ["eo_core"] = new() { Cat = ArchCategory.Hub, Title = "eO", Text = "Services Windows eO (historiquement on-premise/EC2) : un service consomme la file d'entrée, puis enrichissement et validation du tap (Enrich & Validate), construction du voyage à partir des tap on/off (Journey Construction), et calcul tarifaire depuis la grille Origine/Destination. Une temporisation (« latetap », 4h par défaut) retient un tap en attente de son tap de clôture avant de considérer le voyage complet." },
+        ["eo_sqs_out"] = new() { Cat = ArchCategory.Integration, Title = "SQS sortie", Text = "File d'attente de sortie depuis eO (observée en prod sous des noms comme *-eo-out), alimentée une fois le tap valorisé." },
+        ["eo_ksi_out"] = new() { Cat = ArchCategory.Integration, Title = "KSI — out", Text = "KSI, côté sortant : tâche ECS dédiée (ksi-out) qui envoie le tap valorisé à LittlePay par appel HTTPS." },
+        ["eo_error"] = new() { Cat = ArchCategory.Fraud, Title = "SQS erreur", Text = "Tap non traité : signature HMAC invalide côté entrée, ou échec de traitement côté eO (files *-eo-error / *-ksi-error selon l'environnement). Une Lambda de rejeu existe pour relancer les erreurs de cette file." },
+        ["eo_udm"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "Comme Nexum, eO envoie aussi sa propre UD (validation) vers UD Manager, par le même point d'entrée privé (DataIntegrationPrivate-API) -- pour que le trajet apparaisse dans Analytic et les autres pipelines, en plus de son traitement tarifaire via LittlePay." }
     };
 
     // Builds an "element" journey: one UD type, from the terminal onward.
@@ -809,27 +867,28 @@ public static class ArchitectureData
             }
         },
 
-        // A tap on an EMV-enabled reader is validated by Nexum itself (its
-        // own CBT logic, fed by the sync below), then pulled back via
-        // webhook -- the module's former "Nexum" brique journey, now a
-        // Composant entry since it follows one specific artifact (one tap)
-        // end to end, same as the UD-type journeys below.
+        // A tap on an EMV equipment (eO) is a case apart from the other UD
+        // types: it goes to LittlePay first, not to UD Manager, and comes
+        // back through the KSI (Kuba SMO Interface) before eO prices it
+        // and reports the valued tap back to LittlePay. In parallel, like
+        // Nexum, eO still sends its own UD (validation) into UD Manager so
+        // the ride surfaces in Analytic too -- see BuildEo() for the full
+        // bidirectional detail.
         ["tapemv"] = new()
         {
-            Title = "Tap EMV : Nexum → NexumIntegration → UD Manager → Analytic (puis KubaPay, legacy)",
+            Title = "Tap EMV : eO → LittlePay → KSI → eO (tarification) → UD Manager (puis Analytic)",
             Steps = new List<ArchJourneyStep>
             {
-                new() { View = "general", NodeId = "nexum" },
-                new() { View = "general", NodeId = "nexumint", Via = "Webhook validation" },
-                new() { View = "nexum", NodeId = "ni_src", Via = "(entrée dans le détail AWS de NexumIntegration)" },
-                new() { View = "nexum", NodeId = "ni_lfc" },
-                new() { View = "nexum", NodeId = "ni_s3in" },
-                new() { View = "nexum", NodeId = "ni_s2sproc" },
-                new() { View = "nexum", NodeId = "ni_sqsproc" },
-                new() { View = "nexum", NodeId = "ni_valproc" },
-                new() { View = "nexum", NodeId = "ni_relay", Via = "OK" },
-                new() { View = "nexum", NodeId = "ni_valsend" },
-                new() { View = "nexum", NodeId = "ni_udm" },
+                new() { View = "general", NodeId = "terminaux" },
+                new() { View = "eo", NodeId = "eo_embarque", Via = "(entrée dans le détail EMV -- équipement eO)" },
+                new() { View = "eo", NodeId = "eo_littlepay", Via = "tap EMV (carte bancaire sans contact)" },
+                new() { View = "eo", NodeId = "eo_ksi_in", Via = "webhook transaction_received (HMAC)" },
+                new() { View = "eo", NodeId = "eo_sqs_in" },
+                new() { View = "eo", NodeId = "eo_core", Via = "QueueService" },
+                new() { View = "eo", NodeId = "eo_sqs_out", Via = "QueueServiceOut" },
+                new() { View = "eo", NodeId = "eo_ksi_out" },
+                new() { View = "eo", NodeId = "eo_littlepay", Via = "tap valorisé (tarif calculé), renvoyé à LittlePay" },
+                new() { View = "eo", NodeId = "eo_udm", Via = "(en parallèle depuis eO) UD validation vers UD Manager" },
                 new() { View = "general", NodeId = "udmanager", Via = "(retour vue générale) devient une UD consolidée" },
                 new() { View = "general", NodeId = "analytic", Via = "Extraction Analytic — chemin majoritaire en KP1.2" },
                 new() { View = "general", NodeId = "pipeline_bulk", Via = "(en parallèle depuis l'archive, chemin minoritaire / legacy en KP1.2) Extraction UD" },

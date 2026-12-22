@@ -96,6 +96,7 @@ public partial class ArchitectureView
             ArchCategory.Report => Color.FromRgb(0x1E, 0x9E, 0x6B),      // SuccessColor
             ArchCategory.Fraud => Color.FromRgb(0xE5, 0x48, 0x4D),       // DangerColor
             ArchCategory.KubaPay => Color.FromRgb(0xF2, 0xA9, 0x3B),     // WarningColor
+            ArchCategory.Partner => Color.FromRgb(0x92, 0x40, 0x0E),     // brun, distinct des autres
             _ => Colors.Gray
         };
 
@@ -1010,7 +1011,7 @@ public partial class ArchitectureView
                         Terms = new List<ModuleHelpTerm>
                         {
                             new() { Term = "Vue libre", Description = "Cliquer sur n'importe quel bloc affiche son rôle dans le panneau de droite." },
-                            new() { Term = "Détail AWS", Description = "UD Manager, NexumIntegration, Bulk/SIL/Logitran, KubaPay, Analytic, CCH et WS Vente ouvrent un second niveau montrant leur architecture détaillée (AWS pour la plupart -- API Gateway, Lambda, S3, SQS, DynamoDB, Glue... ; infrastructure on-premise pour WS Vente/SDD)." },
+                            new() { Term = "Détail AWS", Description = "UD Manager, NexumIntegration, Bulk/SIL/Logitran, KubaPay, Analytic, CCH, WS Vente et Tap EMV (eO) ouvrent un second niveau montrant leur architecture détaillée (AWS pour la plupart -- API Gateway, Lambda, S3, SQS, DynamoDB, Glue... ; infrastructure on-premise pour WS Vente/SDD et une partie de eO)." },
                             new() { Term = "Parcours guidé", Description = "Choisir un point de départ, puis avancer étape par étape (Suivant / Précédent) dans le cheminement réel d'une donnée." },
                             new() { Term = "Texte des cartes, des flèches et des descriptifs", Description = "Le bouton crayon ouvre un fichier JSON pour changer le texte affiché sur les cartes, les flèches, le titre (clé \"identifiant:title\") et le descriptif (clé \"identifiant:description\") du panneau de droite, sans recompiler. Le bouton refresh recharge la vue pour voir le changement." }
                         }
