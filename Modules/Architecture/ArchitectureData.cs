@@ -135,7 +135,8 @@ public static class ArchitectureData
         ["udm"] = "udm_ecs",
         ["nexum"] = "ni_valproc",
         ["sil"] = "sil2_session",
-        ["kubapay"] = "kp_webhook"
+        ["kubapay"] = "kp_webhook",
+        ["analytic"] = "an_glue"
     };
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
@@ -168,7 +169,7 @@ public static class ArchitectureData
             new() { Id = "pipeline_bulk", X = 990, Y = 150, W = 150, H = 80, Cat = ArchCategory.Pipeline, Label = "Bulk", Detail = "sil", DetailSelect = "sil_bulk" },
             new() { Id = "pipeline_sil", X = 1190, Y = 150, W = 150, H = 80, Cat = ArchCategory.Pipeline, Label = "SIL", Detail = "sil", DetailSelect = "sil2_session" },
             new() { Id = "pipeline_lgt", X = 1390, Y = 150, W = 150, H = 80, Cat = ArchCategory.Pipeline, Label = "Logitran (LGT)", Detail = "sil", DetailSelect = "lgt_session" },
-            new() { Id = "analytic", X = 990, Y = 235, W = 260, H = 80, Cat = ArchCategory.Report, Label = "Analytic → Redshift\n→ QuickSight" },
+            new() { Id = "analytic", X = 990, Y = 235, W = 260, H = 80, Cat = ArchCategory.Report, Label = "Analytic → Redshift\n→ QuickSight", Detail = "analytic", DetailSelect = "an_glue" },
             new() { Id = "fraud", X = 990, Y = 320, W = 260, H = 80, Cat = ArchCategory.Fraud, Label = "Fraud" },
             new() { Id = "kubapay", X = 330, Y = 460, W = 420, H = 110, Cat = ArchCategory.KubaPay, Label = "KubaPay\nContract · Finance · WebHook · Titan · CCH · Compensation", Detail = "kubapay", DetailSelect = "kp_webhook" }
         },
@@ -449,13 +450,48 @@ public static class ArchitectureData
         }
     };
 
+    // The majority path in KP1.2 (see the general view's own edge labels):
+    // Kinesis Firehose converts each UD type's stream to Parquet on S3;
+    // AWS Glue jobs ("parquet2redshift_domain" / "_order_domain") load it
+    // into Redshift daily (J+1), alongside the CGM visualization rights
+    // from T_SOCIETE_VISU; QuickSight then reads the result. CCH and
+    // KubaView have their own, separate Redshift pipelines -- not part of
+    // this flow, noted in the descriptions only to avoid confusing them
+    // with it. Sourced from Confluence pages on QuickSight's architecture
+    // and the Glue reintegration runbooks, not reconstructed from memory.
+    private static ArchDiagram BuildAnalytic() => new()
+    {
+        Key = "analytic",
+        Title = "Analytic — détail AWS",
+        W = 1500,
+        H = 320,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "an_firehose", X = 20, Y = 110, W = 220, H = 100, Cat = ArchCategory.Integration, Label = "Kinesis Firehose\n(un flux par type d'UD)" },
+            new() { Id = "an_s3", X = 280, Y = 110, W = 200, H = 100, Cat = ArchCategory.Integration, Label = "S3\nfichiers Parquet (par tenant)" },
+            new() { Id = "an_cgm", X = 520, Y = 10, W = 240, H = 70, Cat = ArchCategory.Report, Label = "T_SOCIETE_VISU\n→ cloisonnement CGM" },
+            new() { Id = "an_glue", X = 520, Y = 110, W = 240, H = 100, Cat = ArchCategory.Integration, Label = "AWS Glue\nparquet2redshift_domain / _order_domain" },
+            new() { Id = "an_redshift", X = 800, Y = 110, W = 260, H = 100, Cat = ArchCategory.Report, Label = "Redshift <env>-redshift-reporting\nschéma analytics" },
+            new() { Id = "an_quicksight", X = 1100, Y = 110, W = 240, H = 100, Cat = ArchCategory.Report, Label = "QuickSight\n16 tableaux de bord" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "an_firehose", To = "an_s3", Points = Pts((240,160),(280,160)) },
+            new() { From = "an_s3", To = "an_glue", Points = Pts((480,160),(520,160)) },
+            new() { From = "an_cgm", To = "an_glue", Points = Pts((640,80),(640,110)) },
+            new() { From = "an_glue", To = "an_redshift", Points = Pts((760,160),(800,160)), Label = "J+1", LabelX = 780, LabelY = 180 },
+            new() { From = "an_redshift", To = "an_quicksight", Points = Pts((1060,160),(1100,160)) }
+        }
+    };
+
     public static readonly IReadOnlyDictionary<string, ArchDiagram> Views = new Dictionary<string, ArchDiagram>
     {
         ["general"] = BuildGeneral(),
         ["udm"] = BuildUdm(),
         ["nexum"] = BuildNexum(),
         ["sil"] = BuildSil(),
-        ["kubapay"] = BuildKubapay()
+        ["kubapay"] = BuildKubapay(),
+        ["analytic"] = BuildAnalytic()
     };
 
     public static readonly IReadOnlyDictionary<string, ArchDescription> Descriptions = new Dictionary<string, ArchDescription>
@@ -468,7 +504,7 @@ public static class ArchitectureData
         ["pipeline_bulk"] = new() { Cat = ArchCategory.Pipeline, Title = "Bulk", Detail = "sil", DetailSelect = "sil_bulk", Text = "Télécharge les UD extraites par UD Manager (datalake/ExtractionXML) et les range dans les 7 tables brutes T_SILR1, par type (service, stop, validation, inspection, order...). Première étape de la pipeline historique de reconstruction de session -- en KP1.2, elle ne traite plus qu'une minorité des flux, l'essentiel partant désormais directement vers Analytic." },
         ["pipeline_sil"] = new() { Cat = ArchCategory.Pipeline, Title = "SIL", Detail = "sil", DetailSelect = "sil2_session", Text = "Reconstruit la session complète à partir des tables brutes : T_SILR1 → T_SILR2 (table tampon) → T_SILA (session validée, prête pour LGT). Le mapping exact (quelle table source alimente quelle table de session) est visible dans le détail AWS. Pipeline historique, minoritaire en KP1.2." },
         ["pipeline_lgt"] = new() { Cat = ArchCategory.Pipeline, Title = "Logitran (LGT)", Detail = "sil", DetailSelect = "lgt_session", Text = "Tables finales T_(LGT) : la session reconstruite par SIL, complète et unique, prête à être lue -- notamment par KubaPay. En KP1.2, LGT ne reçoit plus qu'une minorité des UD ; Analytic est devenu le chemin majoritaire." },
-        ["analytic"] = new() { Cat = ArchCategory.Report, Title = "Analytic → Redshift → QuickSight", Text = "Extraction en flux continu (Kinesis Firehose, un flux par type d'UD) de chaque UD consolidée vers des tables temporaires puis finales dans Redshift, exploitées ensuite dans QuickSight. Les comptes mono-tenant alimentent les mêmes flux Firehose partagés. En KP1.2, c'est le chemin majoritaire pour la donnée consolidée -- la pipeline historique Bulk/SIL/LGT ne traite plus qu'une minorité des flux." },
+        ["analytic"] = new() { Cat = ArchCategory.Report, Title = "Analytic → Redshift → QuickSight", Detail = "analytic", DetailSelect = "an_glue", Text = "Depuis l'archive UD Manager : Kinesis Firehose (un flux par type d'UD) convertit en Parquet sur S3, puis des jobs AWS Glue chargent quotidiennement (J+1) le schéma analytics de Redshift, avec cloisonnement Tenant / CGM / Délégataire. QuickSight expose ensuite 16 tableaux de bord standards (ventes, fréquentation, contrôles...). En KP1.2, c'est le chemin majoritaire pour la donnée consolidée -- la pipeline historique Bulk/SIL/LGT ne traite plus qu'une minorité des flux. CCH et KubaView ont chacun leur propre pipeline de reporting, distinct de celui-ci." },
         ["fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude. Titan traite séparément les PV et images de contrôle (relais Concentrateur public ↔ Serveur Flow ↔ S3 ↔ Titan), voir le détail KubaPay." },
         ["kubapay"] = new() { Cat = ArchCategory.KubaPay, Title = "KubaPay", Detail = "kubapay", DetailSelect = "kp_webhook", Text = "Le back-office produit : une fois l'UD distribuée par la Queue SNS, le domaine Financial l'archive et déclenche les événements métier (Finance : order.received ; Contract : validation.received). Un WebHook interne redistribue ensuite ces événements vers Titan (ventes), CCH (répartition des recettes) et Compensation." },
 
@@ -497,6 +533,13 @@ public static class ArchitectureData
         ["kp_cch"] = new() { Cat = ArchCategory.Report, Title = "CCH", Text = "Répartition des recettes entre opérateurs/exploitants, dans son propre compte AWS (CloudWatch, portail web « Suivi / Commandes »). Reçoit les événements de vente et de validation via WebHook, par l'intermédiaire de la Lambda CchIntegration." },
         ["kp_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Text = "Deux rôles distincts : reçoit les ventes via WebHook (« Titan vente ») ; et traite séparément, pour la fraude, les PV et images de contrôle via un relais Concentrateur public ↔ Serveur Flow ↔ S3 ↔ Titan (imports : images PV, fichier fraudeurs, PV à régler ; exports : PV émis/réglés, inspections, base fraudeurs)." },
         ["kp_compensation"] = new() { Cat = ArchCategory.KubaPay, Title = "Compensation", Text = "Abonné interne du WebHook, au même titre que CCH et Titan. Pas de détail fonctionnel documenté à ce jour." },
+
+        ["an_firehose"] = new() { Cat = ArchCategory.Integration, Title = "Kinesis Firehose", Text = "Un flux par type d'UD (Service, Stop, Validation, Inspection, Order...), alimenté en continu depuis l'archive UD Manager. Convertit les données en Parquet et les dépose sur S3." },
+        ["an_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 (fichiers Parquet)", Text = "Fichiers Parquet déposés par tenant. Un job Glue distinct (« Jobs Glue JSON to Redshift ») existe aussi pour des fichiers JSON, pour d'autres cas d'intégration." },
+        ["an_cgm"] = new() { Cat = ArchCategory.Report, Title = "T_SOCIETE_VISU", Text = "Droits de visualisation CGM (une société peut voir les données d'une autre société) et des lignes déléguées. Intégrés dans Redshift via les jobs Glue ; chaque société habilitée obtient une entité company_visualise (ex. OrleansProd_12) utilisée pour le cloisonnement des rapports." },
+        ["an_glue"] = new() { Cat = ArchCategory.Integration, Title = "AWS Glue", Text = "Jobs « parquet » (blocs ETL parquet2redshift_domain et parquet2redshift_order_domain) : chargent les fichiers Parquet et les données de cloisonnement dans Redshift. Rejouable sans créer de doublon (réintégration manuelle possible via une GitHub Action)." },
+        ["an_redshift"] = new() { Cat = ArchCategory.Report, Title = "Redshift — schéma analytics", Text = "Cluster <env>-redshift-reporting, schéma analytics, alimenté quotidiennement à J+1. Le même cluster porte aussi le schéma cch (intégration CCH) ; KubaView utilise un cluster Redshift totalement séparé pour son reporting sur mesure." },
+        ["an_quicksight"] = new() { Cat = ArchCategory.Report, Title = "QuickSight", Text = "16 tableaux de bord standards (ventes, fréquentation, contrôles, visualisation), hébergés en eu-west-3. Comptes mutualisés (Multi, ex. kuba-reporting) ou dédiés à un projet (Single, ex. oise-prod pour l'Oise)." },
 
         ["sil_bulk"] = new() { Cat = ArchCategory.Pipeline, Title = "Bulk", Text = "Télécharge les fichiers XML extraits par UD Manager (datalake/ExtractionXML), puis insère leur contenu dans les 7 tables T_SILR1. Succès → ArchiveFolder, échec → ErrorFolder. Pour les UD de vente/validation/contrôle, tout vient de UD Manager : plus rien n'arrive directement de Prepare+." },
         ["sil_service"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_SERVICE", Text = "Données brutes de fin de service (début/fin, véhicule, agent). Alimente la reconstruction de la session." },

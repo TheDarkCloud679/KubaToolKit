@@ -261,7 +261,8 @@ public class ArchitectureCardLabelsService
         }
     }
 
-    // One entry per card id, across the general, udm, nexum and kubapay
+    // One entry per card id, across the general, udm, nexum, kubapay and
+    // analytic
     // diagrams (sil's are deliberately left unseeded -- see below).
     // "\n" marks a manual line break. Keep these in sync with
     // ArchitectureData's own compiled-in defaults -- this seed only fills
@@ -305,6 +306,12 @@ public class ArchitectureCardLabelsService
           "kp_cch": "CCH",
           "kp_titan": "Titan",
           "kp_compensation": "Compensation",
+          "an_firehose": "Kinesis Firehose\n(un flux par type d'UD)",
+          "an_s3": "S3\nfichiers Parquet (par tenant)",
+          "an_cgm": "T_SOCIETE_VISU\n→ cloisonnement CGM",
+          "an_glue": "AWS Glue\nparquet2redshift_domain / _order_domain",
+          "an_redshift": "Redshift <env>-redshift-reporting\nschéma analytics",
+          "an_quicksight": "QuickSight\n16 tableaux de bord",
           "terminaux->udmanager": "Ventes / validations / contrôles",
           "wsvente->udmanager": "Flux legacy (JSON/XML)",
           "nexum->nexumint": "Webhook",
@@ -321,7 +328,8 @@ public class ArchitectureCardLabelsService
           "ni_valproc->ni_relay": "OK",
           "kp_financial->kp_webhook": "order.received / validation.received",
           "kp_webhook->kp_cch": "CchIntegration (Lambda)",
-          "kp_webhook->kp_titan": "Titan vente"
+          "kp_webhook->kp_titan": "Titan vente",
+          "an_glue->an_redshift": "J+1"
         }
         """;
 }

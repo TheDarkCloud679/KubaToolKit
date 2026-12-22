@@ -1011,7 +1011,7 @@ public partial class ArchitectureView
                         Terms = new List<ModuleHelpTerm>
                         {
                             new() { Term = "Vue libre", Description = "Cliquer sur n'importe quel bloc affiche son rôle dans le panneau de droite." },
-                            new() { Term = "Détail AWS", Description = "UD Manager, NexumIntegration, Bulk/SIL/Logitran et KubaPay ouvrent un second niveau montrant leur architecture AWS (API Gateway, Lambda, S3, SQS, DynamoDB...)." },
+                            new() { Term = "Détail AWS", Description = "UD Manager, NexumIntegration, Bulk/SIL/Logitran, KubaPay et Analytic ouvrent un second niveau montrant leur architecture AWS (API Gateway, Lambda, S3, SQS, DynamoDB, Glue...)." },
                             new() { Term = "Parcours guidé", Description = "Choisir un point de départ, puis avancer étape par étape (Suivant / Précédent) dans le cheminement réel d'une donnée." },
                             new() { Term = "Texte des cartes, des flèches et des descriptifs", Description = "Le bouton crayon ouvre un fichier JSON pour changer le texte affiché sur les cartes, les flèches, le titre (clé \"identifiant:title\") et le descriptif (clé \"identifiant:description\") du panneau de droite, sans recompiler. Le bouton refresh recharge la vue pour voir le changement." }
                         }
@@ -1039,6 +1039,7 @@ public partial class ArchitectureView
                             new() { Term = "EventBridge", Description = "Service d'événements sans serveur qui permet de recevoir, filtrer, planifier, diriger et diffuser des événements." },
                             new() { Term = "AppConfig", Description = "Service qui permet de configurer, valider et déployer facilement et rapidement les configurations des applications." },
                             new() { Term = "Kinesis Firehose", Description = "Service qui fournit de manière fiable des données en streaming aux lacs de données, entrepôts de données et services analytiques." },
+                            new() { Term = "Glue", Description = "Service d'intégration de données sans serveur qui découvre, prépare et combine des données pour l'analyse, le machine learning et le développement d'applications." },
                             new() { Term = "QuickSight", Description = "Service de business intelligence sans serveur, natif cloud, le plus populaire." },
                             new() { Term = "Secrets Manager", Description = "Service qui permet de gérer, récupérer et faire alterner les informations d'identification de base de données, les clés d'API et d'autres secrets tout au long de leur cycle de vie." }
                         }
