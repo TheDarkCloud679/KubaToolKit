@@ -26,6 +26,7 @@ public class ConfigImportSummary
     public int IncidentsImported { get; set; }
     public int ProjectFilesImported { get; set; }
     public int ProjectFilesSkippedExisting { get; set; }
+    public int ArchitectureLabelsImported { get; set; }
 
     public string
     ToDisplayText()
@@ -59,10 +60,12 @@ public class ConfigImportSummary
 
         lines.AppendLine($"Incidents: {IncidentsImported} added.");
 
-        lines.Append(
+        lines.AppendLine(
             ProjectFilesSkippedExisting > 0
                 ? $"Project files: {ProjectFilesImported} added, {ProjectFilesSkippedExisting} skipped (already present)."
                 : $"Project files: {ProjectFilesImported} added.");
+
+        lines.Append($"Architecture labels: {ArchitectureLabelsImported} added.");
 
         return lines.ToString();
     }

@@ -37,6 +37,12 @@ public class ConfigExportBundle
 
     public List<IncidentEntry> Incidents { get; set; } = new();
 
+    // The Architecture module's card/arrow/panel labels file, in full
+    // (seeded defaults included, not just what was hand-edited) -- a
+    // colleague's import only adds a key they don't already have, so
+    // re-importing identical defaults is a harmless no-op.
+    public Dictionary<string, string> ArchitectureLabels { get; set; } = new();
+
     // Each project's whole Config/ProjectFiles/{key} folder -- its
     // project-info.json, plus anything dropped in by hand (schemas,
     // configs, a FileZilla key file...). This can carry whatever sensitive

@@ -142,6 +142,80 @@ public class ArchitectureCardLabelsService
         }
     }
 
+    // Brings in a colleague's custom card/arrow/panel labels from an
+    // exported config bundle (ConfigExportService), the same way
+    // MergeNewSeedEntries brings in the app's own new defaults: only a key
+    // this file doesn't already have is added, so an existing custom
+    // label -- yours or a seeded default -- is never overwritten. Returns
+    // how many keys were actually added, for the import summary.
+    public int
+    ImportEntries(
+        IReadOnlyDictionary<string, string> incoming)
+    {
+        if (incoming.Count == 0)
+        {
+            return 0;
+        }
+
+        var filePath = LabelsFile;
+        var directory = Path.GetDirectoryName(filePath);
+
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        if (!File.Exists(filePath))
+        {
+            try
+            {
+                File.WriteAllText(filePath, SeedContent);
+            }
+            catch
+            {
+            }
+        }
+
+        try
+        {
+            var documentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+            if (JsonNode.Parse(File.ReadAllText(filePath), documentOptions: documentOptions) is not JsonObject root)
+            {
+                return 0;
+            }
+
+            var imported = 0;
+
+            foreach (var (key, value) in incoming)
+            {
+                if (key == "_comment" || root.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                root[key] = value;
+                imported++;
+            }
+
+            if (imported > 0)
+            {
+                File.WriteAllText(
+                    filePath,
+                    root.ToJsonString(
+                        new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+            }
+
+            return imported;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("ArchitectureCardLabelsService: failed to import entries.", ex);
+
+            return 0;
+        }
+    }
+
     private static void
     MergeNewSeedEntries(
         string filePath)

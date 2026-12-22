@@ -40,7 +40,8 @@ public partial class ConfigExportWindow
 
             AppMessageBox.Show(
                 $"Exported {bundle.Collections.Count} collection(s), {bundle.Environments.Count} environment(s), "
-                + $"{bundle.WikiSections.Count} wiki page(s), and {bundle.Incidents.Count} incident(s) "
+                + $"{bundle.WikiSections.Count} wiki page(s), {bundle.Incidents.Count} incident(s), and "
+                + $"{bundle.ArchitectureLabels.Count} Architecture label(s) "
                 + $"to \"{dialog.FileName}\".",
                 "Export configuration");
         }

@@ -43,6 +43,7 @@ public class ConfigExportService
         CollectWiki(bundle);
         CollectIncidents(bundle);
         CollectProjectFolders(bundle);
+        CollectArchitectureLabels(bundle);
 
         return bundle;
     }
@@ -77,6 +78,7 @@ public class ConfigExportService
         ImportWiki(bundle, summary);
         ImportIncidents(bundle, summary);
         ImportProjectFolders(bundle, summary);
+        ImportArchitectureLabels(bundle, summary);
 
         return summary;
     }
@@ -193,6 +195,11 @@ public class ConfigExportService
     CollectIncidents(
         ConfigExportBundle bundle) =>
         bundle.Incidents = new IncidentLibraryStorageService().LoadIncidents();
+
+    private static void
+    CollectArchitectureLabels(
+        ConfigExportBundle bundle) =>
+        bundle.ArchitectureLabels = new ArchitectureCardLabelsService().Load();
 
     private static void
     CollectProjectFolders(
@@ -668,6 +675,12 @@ public class ConfigExportService
             }
         }
     }
+
+    private static void
+    ImportArchitectureLabels(
+        ConfigExportBundle bundle,
+        ConfigImportSummary summary) =>
+        summary.ArchitectureLabelsImported = new ArchitectureCardLabelsService().ImportEntries(bundle.ArchitectureLabels);
 
     private static string
     MakeUniqueFilePath(
