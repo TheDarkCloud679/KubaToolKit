@@ -19,6 +19,12 @@
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of KubaToolKit is already installed." />
 
+    <!-- Without this, the auto-generated media left the install data in a
+         separate cab1.cab next to the .msi: fine for a CD-style layout,
+         useless for a single file downloaded from a GitHub Release and
+         run on its own with no sibling file alongside it. -->
+    <MediaTemplate EmbedCab="yes" />
+
     <Icon Id="AppIcon" SourceFile="..\Assets\app.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
 
