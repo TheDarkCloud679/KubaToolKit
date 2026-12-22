@@ -319,7 +319,7 @@ public class ArchitectureCardLabelsService
     }
 
     // One entry per card id, across the general, udm, nexum, kubapay,
-    // analytic and cch
+    // analytic, cch and wsvente
     // diagrams (sil's are deliberately left unseeded -- see below).
     // "\n" marks a manual line break. Keep these in sync with
     // ArchitectureData's own compiled-in defaults -- this seed only fills
@@ -387,6 +387,10 @@ public class ArchitectureCardLabelsService
           "cch_glue": "AWS Glue\ncch_dimensions / _distributions_facts…",
           "cch_redshift": "Redshift kp-prd-redshift-reporting\nschéma cch_prod_reporting",
           "cch_quicksight": "QuickSight\nrapports de répartition par tenant",
+          "wv_tpv": "TPV",
+          "wv_sdd": "SDD\n(Flow Server)",
+          "wv_prepare": "Prepare+",
+          "wv_udmanager": "UD Manager",
           "terminaux->udmanager": "Ventes / validations / contrôles",
           "wsvente->udmanager": "Flux legacy (JSON/XML)",
           "nexum->nexumint": "Webhook",
@@ -410,6 +414,10 @@ public class ArchitectureCardLabelsService
           "ni_push_generator->ni_push_disengagesync": "débrayage",
           "cch_aurora->cch_ezyness": "ventilation (CB)",
           "cch_aurora->cch_glue": "répartition",
+          "wv_tpv->wv_sdd": "ventes (≤2303), accusés, alarmes",
+          "wv_sdd->wv_tpv": "gamme tarifaire, paramétrage",
+          "wv_sdd->wv_prepare": "XML",
+          "wv_prepare->wv_udmanager": "UD vente",
           "an_glue->an_redshift": "J+1"
         }
         """;
