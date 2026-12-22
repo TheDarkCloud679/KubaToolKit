@@ -20,6 +20,9 @@ public class ArchitectureCardLabelsService
     public static string LabelsFile =>
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Config", "architecture-card-labels.json");
 
+    private static readonly JsonDocumentOptions DocumentOptions =
+        new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
     public string? LastError { get; private set; }
 
     public Dictionary<string, string> Load()
@@ -53,10 +56,7 @@ public class ArchitectureCardLabelsService
 
         try
         {
-            var json = File.ReadAllText(filePath);
-            var documentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
-
-            if (JsonNode.Parse(json, documentOptions: documentOptions) is not JsonObject root)
+            if (ParseObjectTolerant(File.ReadAllText(filePath)) is not JsonObject root)
             {
                 LastError = "The file does not contain a valid JSON object.";
 
@@ -78,6 +78,38 @@ public class ArchitectureCardLabelsService
             LastError = ex.Message;
 
             Logger.Error("ArchitectureCardLabelsService: failed to load architecture-card-labels.json.", ex);
+        }
+
+        return result;
+    }
+
+    // Two editors racing to save this file -- the app writing a new key
+    // in the background while a text editor still has an older copy open
+    // -- can leave the same property twice in the JSON object. JsonNode's
+    // own Parse builds its JsonObject with Add, which throws
+    // ArgumentException the moment it meets the second occurrence,
+    // wiping out everything a card and every panel showed from that
+    // point on. JsonDocument doesn't validate uniqueness at all, so
+    // walking its raw properties and assigning each one by indexer --
+    // instead of Add -- naturally keeps the last occurrence, the same
+    // "newest write wins" a human would expect from two saves of the
+    // same key.
+    private static JsonObject?
+    ParseObjectTolerant(
+        string json)
+    {
+        using var document = JsonDocument.Parse(json, DocumentOptions);
+
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var result = new JsonObject();
+
+        foreach (var property in document.RootElement.EnumerateObject())
+        {
+            result[property.Name] = JsonNode.Parse(property.Value.GetRawText());
         }
 
         return result;
@@ -110,9 +142,7 @@ public class ArchitectureCardLabelsService
 
         try
         {
-            var documentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
-
-            if (JsonNode.Parse(File.ReadAllText(filePath), documentOptions: documentOptions) is not JsonObject root)
+            if (ParseObjectTolerant(File.ReadAllText(filePath)) is not JsonObject root)
             {
                 return;
             }
@@ -209,9 +239,7 @@ public class ArchitectureCardLabelsService
 
         try
         {
-            var documentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
-
-            if (JsonNode.Parse(File.ReadAllText(filePath), documentOptions: documentOptions) is not JsonObject root)
+            if (ParseObjectTolerant(File.ReadAllText(filePath)) is not JsonObject root)
             {
                 return 0;
             }
@@ -253,9 +281,7 @@ public class ArchitectureCardLabelsService
     {
         try
         {
-            var documentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
-
-            if (JsonNode.Parse(File.ReadAllText(filePath), documentOptions: documentOptions) is not JsonObject existingRoot)
+            if (ParseObjectTolerant(File.ReadAllText(filePath)) is not JsonObject existingRoot)
             {
                 return;
             }
