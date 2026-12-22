@@ -64,7 +64,7 @@
                             Padding="0"
                             Margin="6,0,0,0"
                             VerticalAlignment="Center"
-                            ToolTip="Modifier le texte des cartes et des flèches (fichier JSON, pas besoin de recompiler)"
+                            ToolTip="Modifier le texte des cartes, des flèches et du panneau de droite (fichier JSON, pas besoin de recompiler)"
                             Click="OpenCardLabelsButton_Click">
                             <Path
                                 Data="M3,12 L12,3 L19,3 L19,10 L10,19 L3,12 Z M15,7 A1.4,1.4 0 1 0 15,7.01"

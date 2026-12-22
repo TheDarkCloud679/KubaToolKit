@@ -3,6 +3,7 @@ using KubaToolKit.Shared.Windows;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -595,14 +596,54 @@ public partial class ArchitectureView
 
         PanelContent.Children.Clear();
 
-        PanelContent.Children.Add(
+        // The pencil button up in the header edits this same JSON file,
+        // but it is far from the panel it actually affects -- add a
+        // second, obvious entry point right here, next to the text it
+        // edits.
+        var panelHeaderRow = new Grid();
+        panelHeaderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        panelHeaderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var panelTag =
             new TextBlock
             {
                 Text = ArchitectureData.CategoryLabels[description.Cat].ToUpperInvariant(),
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
-                Foreground = _textMutedBrush
-            });
+                Foreground = _textMutedBrush,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+        Grid.SetColumn(panelTag, 0);
+        panelHeaderRow.Children.Add(panelTag);
+
+        var panelEditButton =
+            new Button
+            {
+                Style = (Style)FindResource("IconChevronButtonStyle"),
+                ToolTip = "Modifier le titre et le texte de ce panneau (fichier JSON, pas besoin de recompiler)"
+            };
+
+        var panelEditIcon =
+            new Path
+            {
+                Data = Geometry.Parse("M3,12 L12,3 L19,3 L19,10 L10,19 L3,12 Z M15,7 A1.4,1.4 0 1 0 15,7.01"),
+                StrokeThickness = 1.4,
+                StrokeLineJoin = PenLineJoin.Round,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                Width = 10,
+                Height = 10,
+                Stretch = Stretch.Uniform
+            };
+        panelEditIcon.SetBinding(
+            Shape.StrokeProperty,
+            new Binding(nameof(Button.Foreground)) { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Button), 1) });
+        panelEditButton.Content = panelEditIcon;
+        panelEditButton.Click += OpenCardLabelsButton_Click;
+        Grid.SetColumn(panelEditButton, 1);
+        panelHeaderRow.Children.Add(panelEditButton);
+
+        PanelContent.Children.Add(panelHeaderRow);
 
         PanelContent.Children.Add(
             new TextBlock
