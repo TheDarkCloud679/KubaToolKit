@@ -47,5 +47,34 @@
       </Component>
     </StandardDirectory>
 
+    <!-- Plain native custom actions rather than pulling in the UI/Util
+         extensions and the stock wizard dialogs, which would force an
+         unwanted license-agreement screen in front of install: this
+         package has no choices to make during install, so there's nothing
+         a wizard would add besides that screen. Both run after the
+         transaction commits, in the calling (UI-capable) process, not the
+         deferred/elevated part of the sequence, which is what makes
+         opening Explorer and showing a dialog here reliable. Also fires on
+         an MSI-driven upgrade (re-running a newer .msi), not just a first
+         install; harmless, and simpler than excluding that case. -->
+    <CustomAction
+        Id="OpenInstallFolder"
+        Directory="INSTALLFOLDER"
+        ExeCommand="explorer.exe &quot;[INSTALLFOLDER]&quot;"
+        Execute="immediate"
+        Return="ignore" />
+
+    <CustomAction
+        Id="ShowSuccessMessage"
+        Directory="INSTALLFOLDER"
+        ExeCommand="mshta.exe &quot;javascript:alert('KubaToolKit a ete installe avec succes.');close();&quot;"
+        Execute="immediate"
+        Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="OpenInstallFolder" After="InstallFinalize" Condition="NOT Installed" />
+      <Custom Action="ShowSuccessMessage" After="OpenInstallFolder" Condition="NOT Installed" />
+    </InstallExecuteSequence>
+
   </Package>
 </Wix>
