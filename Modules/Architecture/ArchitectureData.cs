@@ -136,7 +136,8 @@ public static class ArchitectureData
         ["nexum"] = "ni_valproc",
         ["sil"] = "sil2_session",
         ["kubapay"] = "kp_webhook",
-        ["analytic"] = "an_glue"
+        ["analytic"] = "an_glue",
+        ["cch"] = "cch_aurora"
     };
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
@@ -225,7 +226,7 @@ public static class ArchitectureData
         Key = "nexum",
         Title = "NexumIntegration — détail AWS",
         W = 1870,
-        H = 320,
+        H = 500,
         Nodes = new List<ArchNode>
         {
             new() { Id = "ni_src", X = 20, Y = 110, W = 150, H = 100, Cat = ArchCategory.Nexum, Label = "Nexum\n(webhook)" },
@@ -237,7 +238,16 @@ public static class ArchitectureData
             new() { Id = "ni_ko", X = 950, Y = 10, W = 210, H = 70, Cat = ArchCategory.Fraud, Label = "S3 KO\n(hors période, titre invalide…)" },
             new() { Id = "ni_relay", X = 1180, Y = 110, W = 220, H = 100, Cat = ArchCategory.Integration, Label = "Relais S3 → SQS\n(sending)" },
             new() { Id = "ni_valsend", X = 1420, Y = 110, W = 210, H = 100, Cat = ArchCategory.Integration, Label = "Lambda\nValid.Sending" },
-            new() { Id = "ni_udm", X = 1650, Y = 110, W = 200, H = 100, Cat = ArchCategory.Hub, Label = "UD Manager" }
+            new() { Id = "ni_udm", X = 1650, Y = 110, W = 200, H = 100, Cat = ArchCategory.Hub, Label = "UD Manager" },
+
+            new() { Id = "ni_push_kubacache", X = 20, Y = 270, W = 180, H = 90, Cat = ArchCategory.Integration, Label = "Kubacache\n(régénération)" },
+            new() { Id = "ni_push_gtfsexport", X = 240, Y = 270, W = 200, H = 90, Cat = ArchCategory.Integration, Label = "StepFunction\nGtfsExport-Generator" },
+            new() { Id = "ni_push_generator", X = 480, Y = 270, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "StepFunction\nNexumIntegration-Generator" },
+            new() { Id = "ni_push_gtfssync", X = 760, Y = 160, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nGtfsSync-NexumIntegration" },
+            new() { Id = "ni_push_areasync", X = 760, Y = 240, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nAreaSync-NexumIntegration" },
+            new() { Id = "ni_push_faresync", X = 760, Y = 320, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nFareSettingsUpdate-NexumIntegration" },
+            new() { Id = "ni_push_disengagesync", X = 760, Y = 400, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nDisengagementSync-NexumIntegration" },
+            new() { Id = "ni_push_nexum", X = 1020, Y = 270, W = 180, H = 90, Cat = ArchCategory.Nexum, Label = "Nexum" }
         },
         Edges = new List<ArchEdge>
         {
@@ -249,7 +259,18 @@ public static class ArchitectureData
             new() { From = "ni_valproc", To = "ni_ko", Points = Pts((1055,110),(1055,80)), Label = "KO", LabelX = 1070, LabelY = 95 },
             new() { From = "ni_valproc", To = "ni_relay", Points = Pts((1160,160),(1180,160)), Label = "OK", LabelX = 1170, LabelY = 148 },
             new() { From = "ni_relay", To = "ni_valsend", Points = Pts((1400,160),(1420,160)) },
-            new() { From = "ni_valsend", To = "ni_udm", Points = Pts((1630,160),(1650,160)) }
+            new() { From = "ni_valsend", To = "ni_udm", Points = Pts((1630,160),(1650,160)) },
+
+            new() { From = "ni_push_kubacache", To = "ni_push_gtfsexport", Points = Pts((200,315),(240,315)), Label = "nouvelle version / envoi paramétrage", LabelX = 220, LabelY = 295 },
+            new() { From = "ni_push_gtfsexport", To = "ni_push_generator", Points = Pts((440,315),(480,315)), Label = "fichier GTFS (S3 settingsdomain)", LabelX = 460, LabelY = 295 },
+            new() { From = "ni_push_generator", To = "ni_push_gtfssync", Points = Pts((700,300),(730,300),(730,195),(760,195)), Label = "topologie", LabelX = 735, LabelY = 215 },
+            new() { From = "ni_push_generator", To = "ni_push_areasync", Points = Pts((700,310),(730,310),(730,275),(760,275)), Label = "zones", LabelX = 735, LabelY = 290 },
+            new() { From = "ni_push_generator", To = "ni_push_faresync", Points = Pts((700,320),(730,320),(730,355),(760,355)), Label = "gamme tarifaire", LabelX = 735, LabelY = 365 },
+            new() { From = "ni_push_generator", To = "ni_push_disengagesync", Points = Pts((700,330),(730,330),(730,435),(760,435)), Label = "débrayage", LabelX = 735, LabelY = 445 },
+            new() { From = "ni_push_gtfssync", To = "ni_push_nexum", Points = Pts((980,195),(1005,195),(1005,300),(1020,300)) },
+            new() { From = "ni_push_areasync", To = "ni_push_nexum", Points = Pts((980,275),(1005,275),(1005,305),(1020,305)) },
+            new() { From = "ni_push_faresync", To = "ni_push_nexum", Points = Pts((980,355),(1005,355),(1005,315),(1020,315)) },
+            new() { From = "ni_push_disengagesync", To = "ni_push_nexum", Points = Pts((980,435),(1005,435),(1005,320),(1020,320)) }
         }
     };
 
@@ -469,6 +490,37 @@ public static class ArchitectureData
         }
     };
 
+    // CCH runs its own calcul (répartition) engine on its own AWS account
+    // (Aurora PostgreSQL), separate from both UD Manager and Analytic.
+    // Répartition (the calcul) always happens and feeds the ETL/reporting
+    // side; ventilation (the actual money movement) only happens for
+    // bank-processed orders, via the banking partner eZyness -- numéraire
+    // (cash) orders are only ever calculated, redistribution staying
+    // manual client-side (see kp_cch's own text). Sourced from the CCH
+    // CDK deployment runbook ("Mise à jour des CDK pour CCH").
+    private static ArchDiagram BuildCch() => new()
+    {
+        Key = "cch",
+        Title = "CCH — détail AWS",
+        W = 1220,
+        H = 240,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "cch_aurora", X = 20, Y = 70, W = 220, H = 100, Cat = ArchCategory.Integration, Label = "Aurora PostgreSQL\ncch-prd-aurora-pgsql-cch" },
+            new() { Id = "cch_ezyness", X = 300, Y = 10, W = 220, H = 90, Cat = ArchCategory.Report, Label = "eZyness\n(Banque Postale)" },
+            new() { Id = "cch_glue", X = 300, Y = 130, W = 220, H = 100, Cat = ArchCategory.Integration, Label = "AWS Glue\ncch_dimensions / _distributions_facts…" },
+            new() { Id = "cch_redshift", X = 600, Y = 130, W = 280, H = 100, Cat = ArchCategory.Report, Label = "Redshift kp-prd-redshift-reporting\nschéma cch_prod_reporting" },
+            new() { Id = "cch_quicksight", X = 960, Y = 130, W = 240, H = 100, Cat = ArchCategory.Report, Label = "QuickSight\nrapports de répartition par tenant" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "cch_aurora", To = "cch_ezyness", Points = Pts((180,70),(180,55),(300,55)), Label = "ventilation (CB)", LabelX = 200, LabelY = 40 },
+            new() { From = "cch_aurora", To = "cch_glue", Points = Pts((240,150),(270,150),(270,180),(300,180)), Label = "répartition", LabelX = 255, LabelY = 190 },
+            new() { From = "cch_glue", To = "cch_redshift", Points = Pts((520,180),(600,180)) },
+            new() { From = "cch_redshift", To = "cch_quicksight", Points = Pts((880,180),(960,180)) }
+        }
+    };
+
     // The majority path in KP1.2 (see the general view's own edge labels):
     // Kinesis Firehose converts each UD type's stream to Parquet on S3;
     // AWS Glue jobs ("parquet2redshift_domain" / "_order_domain") load it
@@ -510,7 +562,8 @@ public static class ArchitectureData
         ["nexum"] = BuildNexum(),
         ["sil"] = BuildSil(),
         ["kubapay"] = BuildKubapay(),
-        ["analytic"] = BuildAnalytic()
+        ["analytic"] = BuildAnalytic(),
+        ["cch"] = BuildCch()
     };
 
     public static readonly IReadOnlyDictionary<string, ArchDescription> Descriptions = new Dictionary<string, ArchDescription>
@@ -518,7 +571,7 @@ public static class ArchitectureData
         ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager. En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba." },
         ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WS Vente (legacy)", Text = "Ancien webservice de vente, encore utilisé sur certains déploiements historiques pour les TPV antérieurs à KP1.2 2303. Le TPV échange avec SDD, un middleware côté Flow Server (synchronisé avec le TPV par SyncBackPro/SFTP) : jusqu'à cette version, SDD générait les XML de vente lus par Prepare+ pour produire l'UD ; depuis, la vente part directement par l'API Gateway, comme PAX/EMB. SDD reste actif pour d'autres échanges TPV : gamme tarifaire et paramétrage poussés vers le TPV, accusés de réception carte/liste noire/VPC, alarmes (XML pour Prepare)." },
         ["nexum"] = new() { Cat = ArchCategory.Nexum, Title = "Nexum", Text = "Partenaire d'interopérabilité (CBT). Reçoit de Kuba la gamme tarifaire, la topologie (GTFS), les zones et les dates de débrayage pour reproduire le comportement attendu, et remonte ses propres validations. Expose aussi des API de distribution, gestion client et médias." },
-        ["nexumint"] = new() { Cat = ArchCategory.Integration, Title = "NexumIntegration (AWS)", Detail = "nexum", Text = "Brique AWS côté Kuba (pas chez Nexum) qui fait le pont dans les deux sens : récupère les validations Nexum par webhook et les consolide pour UD Manager (voir le détail), et synchronise vers Nexum -- à chaque nouvelle version ou envoi de paramétrage (automatique tous les matins à 3h en prod) -- la topologie (export GTFS par la StepFunction GtfsExport-Generator, envoyé via GtfsSync-NexumIntegration), les zones (AreaSync-NexumIntegration, à part de la GTFS), la gamme tarifaire (FareSettingsUpdate-NexumIntegration, mappée vers le modèle « productDefinition » de Nexum, suivie dans la DynamoDB NexumIntegration-DataMapping) et les dates de débrayage (DisengagementSync-NexumIntegration), le tout orchestré par la StepFunction NexumIntegration-Generator à partir du kubacache." },
+        ["nexumint"] = new() { Cat = ArchCategory.Integration, Title = "NexumIntegration (AWS)", Detail = "nexum", Text = "Brique AWS côté Kuba (pas chez Nexum) qui fait le pont dans les deux sens : récupère les validations Nexum par webhook et les consolide pour UD Manager, et synchronise vers Nexum la topologie, les zones, la gamme tarifaire et les dates de débrayage à partir du kubacache -- voir le détail pour les deux chaînes complètes." },
         ["udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Point d'entrée central de toutes les UD (ventes, validations, contrôles), quelle que soit leur source. Dédoublonne, valide et consolide chaque UD avant de la distribuer vers les pipelines en aval." },
         ["pipeline_bulk"] = new() { Cat = ArchCategory.Pipeline, Title = "Bulk", Detail = "sil", DetailSelect = "sil_bulk", Text = "Télécharge les UD extraites par UD Manager (datalake/ExtractionXML) et les range dans les 7 tables brutes T_SILR1, par type (service, stop, validation, inspection, order...). Première étape de la pipeline historique de reconstruction de session -- en KP1.2, elle ne traite plus qu'une minorité des flux, l'essentiel partant désormais directement vers Analytic." },
         ["pipeline_sil"] = new() { Cat = ArchCategory.Pipeline, Title = "SIL", Detail = "sil", DetailSelect = "sil2_session", Text = "Reconstruit la session complète à partir des tables brutes : T_SILR1 → T_SILR2 (table tampon) → T_SILA (session validée, prête pour LGT). Le mapping exact (quelle table source alimente quelle table de session) est visible dans le détail AWS. Pipeline historique, minoritaire en KP1.2." },
@@ -546,10 +599,23 @@ public static class ArchitectureData
         ["ni_relay"] = new() { Cat = ArchCategory.Integration, Title = "Relais S3 → SQS (sending)", Text = "Même mécanisme que côté réception, cette fois pour préparer l'envoi vers UD Manager." },
         ["ni_valsend"] = new() { Cat = ArchCategory.Integration, Title = "Lambda Valid.Sending", Text = "Envoie la validation consolidée à UD Manager. Succès → Out/OK, échec → Out/KO." },
         ["ni_udm"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "La validation Nexum devient une UD comme une autre : dédoublonnée et consolidée avec le reste." },
+        ["ni_push_kubacache"] = new() { Cat = ArchCategory.Integration, Title = "Kubacache (régénération)", Text = "Régénéré à chaque nouvelle version appliquée (peu importe la société), ou lors d'un Envoi de Paramétrage (manuel, ou automatique tous les matins à 3h en prod). Un envoi de paramétrage régénère tout le cache ; une nouvelle version n'en régénère que la partie impactée." },
+        ["ni_push_gtfsexport"] = new() { Cat = ArchCategory.Integration, Title = "StepFunction GtfsExport-Generator", Text = "Génère, à partir du kubacache, un fichier GTFS par version (topologie uniquement : sociétés, calendriers, arrêts, courses, lignes -- la gamme tarifaire est à part), une Lambda par élément (gtfsExport-Export-{}). Déposé dans S3 settingsdomain (Topology/ExportDataSuccess/Archives/...) ; seul le fichier de la version appliquée sera utilisé." },
+        ["ni_push_generator"] = new() { Cat = ArchCategory.Integration, Title = "StepFunction NexumIntegration-Generator", Text = "Orchestre la synchronisation vers Nexum à partir du dernier fichier GTFS généré pour la version appliquée, en 4 lambdas indépendantes : topologie, zones, gamme tarifaire, débrayage. Envoie un rapport d'erreur à l'équipe uniquement en cas d'échec." },
+        ["ni_push_gtfssync"] = new() { Cat = ArchCategory.Integration, Title = "Lambda GtfsSync-NexumIntegration", Text = "Envoie le fichier GTFS (topologie) à Nexum par appel API, qui l'importe comme KubaPay (courses, arrêts, lignes)." },
+        ["ni_push_areasync"] = new() { Cat = ArchCategory.Integration, Title = "Lambda AreaSync-NexumIntegration", Text = "Synchronise les zones séparément de la GTFS standard, pour un meilleur contrôle de la multimodalité." },
+        ["ni_push_faresync"] = new() { Cat = ArchCategory.Integration, Title = "Lambda FareSettingsUpdate-NexumIntegration", Text = "Lit dans le kubacache les produits à ajouter/mettre à jour, les mappe vers le modèle « productDefinition » de Nexum, et suit la correspondance dans la DynamoDB NexumIntegration-DataMapping (création si nouveau produit, mise à jour sinon)." },
+        ["ni_push_disengagesync"] = new() { Cat = ArchCategory.Integration, Title = "Lambda DisengagementSync-NexumIntegration", Text = "Synchronise les dates de débrayage vers Nexum, puisque c'est Nexum qui gère la validation." },
+        ["ni_push_nexum"] = new() { Cat = ArchCategory.Nexum, Title = "Nexum", Text = "Importe la topologie, les zones, la gamme tarifaire et les dates de débrayage reçus de NexumIntegration, afin de reproduire les comportements attendus côté CBT." },
 
         ["kp_financial"] = new() { Cat = ArchCategory.Integration, Title = "S3 financialdomain", Text = "Une fois l'UD consolidée distribuée par la Queue SNS, la branche Financial l'archive ici : dossier Order pour un achat de titre/média, dossier Validation pour l'usage sur un équipement embarqué, classés par année/mois/jour. Ce dépôt déclenche les événements métier du domaine Finance (order.received) et du domaine Contract (validation.received)." },
         ["kp_webhook"] = new() { Cat = ArchCategory.Hub, Title = "WebHook", Text = "Reçoit les événements métier (Finance : order.received ; Contract : validation.received, à terme distribution.received et StatusChanged ; Fraud : inspection.received à terme) et les redistribue aux abonnés listés dans la table Webhook-Subscription. Abonnés internes déjà en place : CCH, Titan, Compensation. Des abonnés externes (applications M-Ticket, Transway...) sont prévus, avec abonnement authentifié par OAuth2 et chaque message signé (HMAC, en-tête X-Signature-Key)." },
-        ["kp_cch"] = new() { Cat = ArchCategory.Report, Title = "CCH", Text = "Calcule la répartition des recettes entre bénéficiaires (règles par tenant : à la distribution, à l'usage/primo-validation, à la ligne de vente...) et, pour les paiements bancaires, la ventilation (versement réel) via eZyness (Banque Postale) -- les paiements numéraires ne sont eux que calculés, la redistribution restant manuelle côté client. Reçoit les événements de vente et de validation via WebHook, par l'intermédiaire de la Lambda CchIntegration, dans son propre compte AWS (Aurora PostgreSQL ; reporting Redshift/QuickSight séparé de celui d'Analytic)." },
+        ["kp_cch"] = new() { Cat = ArchCategory.Report, Title = "CCH", Detail = "cch", DetailSelect = "cch_aurora", Text = "Calcule la répartition des recettes entre bénéficiaires (règles par tenant : à la distribution, à l'usage/primo-validation, à la ligne de vente...) et, pour les paiements bancaires, la ventilation (versement réel) via eZyness (Banque Postale) -- les paiements numéraires ne sont eux que calculés, la redistribution restant manuelle côté client. Reçoit les événements de vente et de validation via WebHook, par l'intermédiaire de la Lambda CchIntegration -- voir le détail pour son propre compte AWS." },
+        ["cch_aurora"] = new() { Cat = ArchCategory.Integration, Title = "Aurora PostgreSQL", Text = "Base de calcul propre à CCH (compte AWS CCH_Production), distincte de la base UD Manager et du kubacache. Reçoit les événements WebHook (vente, validation, paiement) et y calcule la répartition entre bénéficiaires." },
+        ["cch_ezyness"] = new() { Cat = ArchCategory.Report, Title = "eZyness (Banque Postale)", Text = "Partenaire bancaire qui héberge les comptes recevant les encaissements. Seuls les paiements bancaires (CB, OpenPaiement) y transitent et y sont ventilés (versement réel) ; les paiements numéraires n'y passent jamais." },
+        ["cch_glue"] = new() { Cat = ArchCategory.Integration, Title = "AWS Glue", Text = "Jobs ETL (cch_dimensions, cch_distributions_facts, cch_external_movements_sequences_facts, ezyness_fees...) qui chargent la répartition calculée dans Redshift, compte AWS de reporting séparé (Kubapay_Prod_Reporting)." },
+        ["cch_redshift"] = new() { Cat = ArchCategory.Report, Title = "Redshift (reporting CCH)", Text = "Schéma cch_prod_reporting du cluster kp-prd-redshift-reporting -- distinct du schéma analytics alimenté par Analytic, même si le cluster physique peut être partagé." },
+        ["cch_quicksight"] = new() { Cat = ArchCategory.Report, Title = "QuickSight (rapports CCH)", Text = "Tableaux de bord et jeux de données propres à CCH (répartition de recette par tenant, frais bancaires, transactions sans commande...), hébergés sur le compte QuickSight « kuba-reporting »." },
         ["kp_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Text = "Deux rôles distincts : reçoit les ventes via WebHook (« Titan vente ») ; et traite séparément, pour la fraude, les PV et contrôles -- voir le cheminement PDC → Concentrateur → FLOW → S3 → Lambda ci-dessous. Depuis l'itération CDK 2502, ce traitement est orchestré côté AWS (le composant historique « WS fraud » n'existe plus) ; flux couverts : exports Inspections / Fines / SettledFines, imports Fines / OffenderBase (base fraudeurs)." },
         ["kp_titan_pdc"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle) : émet le PV lors d'un contrôle. Point de départ du cheminement fraude, distinct du flux UD classique (pas de passage par UD Manager ni WebHook)." },
         ["kp_titan_concentrateur"] = new() { Cat = ArchCategory.Integration, Title = "Concentrateur public", Text = "Relais SFTP entre les équipements terrain (ici le PDC) et le Serveur FLOW. Comme le Serveur FLOW, ne fait aucun traitement métier -- seulement collecte/relais des fichiers (SyncBackPro)." },

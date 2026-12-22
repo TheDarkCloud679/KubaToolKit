@@ -318,8 +318,8 @@ public class ArchitectureCardLabelsService
         }
     }
 
-    // One entry per card id, across the general, udm, nexum, kubapay and
-    // analytic
+    // One entry per card id, across the general, udm, nexum, kubapay,
+    // analytic and cch
     // diagrams (sil's are deliberately left unseeded -- see below).
     // "\n" marks a manual line break. Keep these in sync with
     // ArchitectureData's own compiled-in defaults -- this seed only fills
@@ -358,6 +358,14 @@ public class ArchitectureCardLabelsService
           "ni_relay": "Relais S3 → SQS\n(sending)",
           "ni_valsend": "Lambda\nValid.Sending",
           "ni_udm": "UD Manager",
+          "ni_push_kubacache": "Kubacache\n(régénération)",
+          "ni_push_gtfsexport": "StepFunction\nGtfsExport-Generator",
+          "ni_push_generator": "StepFunction\nNexumIntegration-Generator",
+          "ni_push_gtfssync": "Lambda\nGtfsSync-NexumIntegration",
+          "ni_push_areasync": "Lambda\nAreaSync-NexumIntegration",
+          "ni_push_faresync": "Lambda\nFareSettingsUpdate-NexumIntegration",
+          "ni_push_disengagesync": "Lambda\nDisengagementSync-NexumIntegration",
+          "ni_push_nexum": "Nexum",
           "kp_financial": "S3 financialdomain\nOrder / Validation",
           "kp_webhook": "WebHook\nDynamoDB Webhook-Event / -Subscription",
           "kp_cch": "CCH",
@@ -374,6 +382,11 @@ public class ArchitectureCardLabelsService
           "an_glue": "AWS Glue\nparquet2redshift_domain / _order_domain",
           "an_redshift": "Redshift <env>-redshift-reporting\nschéma analytics",
           "an_quicksight": "QuickSight\n16 tableaux de bord",
+          "cch_aurora": "Aurora PostgreSQL\ncch-prd-aurora-pgsql-cch",
+          "cch_ezyness": "eZyness\n(Banque Postale)",
+          "cch_glue": "AWS Glue\ncch_dimensions / _distributions_facts…",
+          "cch_redshift": "Redshift kp-prd-redshift-reporting\nschéma cch_prod_reporting",
+          "cch_quicksight": "QuickSight\nrapports de répartition par tenant",
           "terminaux->udmanager": "Ventes / validations / contrôles",
           "wsvente->udmanager": "Flux legacy (JSON/XML)",
           "nexum->nexumint": "Webhook",
@@ -396,6 +409,14 @@ public class ArchitectureCardLabelsService
           "kp_titan_flow->kp_titan_s3": "dépôt S3",
           "kp_titan_s3->kp_titan_lambda": "déclenche",
           "kp_titan_lambda->kp_titan": "StartImportExport",
+          "ni_push_kubacache->ni_push_gtfsexport": "nouvelle version / envoi paramétrage",
+          "ni_push_gtfsexport->ni_push_generator": "fichier GTFS (S3 settingsdomain)",
+          "ni_push_generator->ni_push_gtfssync": "topologie",
+          "ni_push_generator->ni_push_areasync": "zones",
+          "ni_push_generator->ni_push_faresync": "gamme tarifaire",
+          "ni_push_generator->ni_push_disengagesync": "débrayage",
+          "cch_aurora->cch_ezyness": "ventilation (CB)",
+          "cch_aurora->cch_glue": "répartition",
           "an_glue->an_redshift": "J+1"
         }
         """;
