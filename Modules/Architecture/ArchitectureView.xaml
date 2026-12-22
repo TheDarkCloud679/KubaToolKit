@@ -134,22 +134,26 @@
                         FontSize="12"
                         Foreground="{StaticResource TextSecondaryBrush}"
                         Margin="0,0,10,0"/>
-                    <ItemsControl x:Name="JourneyStartList">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button
-                                    Content="{Binding Label}"
-                                    Tag="{Binding Key}"
-                                    Margin="0,0,8,0"
-                                    Click="JourneyStart_Click"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ComboBox
+                        x:Name="JourneyStartCombo"
+                        Width="420"
+                        DisplayMemberPath="Label"
+                        SelectionChanged="JourneyStartCombo_SelectionChanged">
+                        <ComboBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock
+                                            Text="{Binding Name}"
+                                            FontSize="11"
+                                            FontWeight="Bold"
+                                            Foreground="{StaticResource TextMutedBrush}"
+                                            Margin="4,4,0,2"/>
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ComboBox.GroupStyle>
+                    </ComboBox>
                 </StackPanel>
 
                 <!-- Guided mode: step navigation -->

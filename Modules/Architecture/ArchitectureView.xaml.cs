@@ -58,7 +58,9 @@ public partial class ArchitectureView
 
         CacheBrushes();
 
-        JourneyStartList.ItemsSource = ArchitectureData.JourneyOptions;
+        var journeyOptionsView = CollectionViewSource.GetDefaultView(ArchitectureData.JourneyOptions);
+        journeyOptionsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ArchJourneyOption.Group)));
+        JourneyStartCombo.ItemsSource = journeyOptionsView;
 
         RenderLegend();
         RenderView(ArchitectureData.GeneralViewKey);
@@ -902,13 +904,13 @@ public partial class ArchitectureView
     }
 
     private void
-    JourneyStart_Click(
+    JourneyStartCombo_SelectionChanged(
         object sender,
-        RoutedEventArgs e)
+        SelectionChangedEventArgs e)
     {
-        if (sender is Button { Tag: string key })
+        if (JourneyStartCombo.SelectedItem is ArchJourneyOption option)
         {
-            StartJourney(key);
+            StartJourney(option.Key);
         }
     }
 

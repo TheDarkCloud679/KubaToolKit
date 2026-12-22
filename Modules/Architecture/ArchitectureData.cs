@@ -101,6 +101,10 @@ public sealed class ArchJourneyOption
 {
     public required string Key { get; init; }
     public required string Label { get; init; }
+
+    // Groups the dropdown into "Brique" (by system/source) and "Composant"
+    // (by UD type/element) entries.
+    public required string Group { get; init; }
 }
 
 // Static content for the Architecture module: three diagrams (the general
@@ -136,10 +140,16 @@ public static class ArchitectureData
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
     {
-        new() { Key = "terminal", Label = "Terminaux (vente / validation / contrôle)" },
-        new() { Key = "nexum", Label = "Nexum (validation CBT)" },
-        new() { Key = "udmanager", Label = "UD Manager (donnée consolidée)" },
-        new() { Key = "inspection", Label = "Inspection (par élément : PDC → LGT)" }
+        new() { Key = "terminal", Label = "Terminaux (vente / validation / contrôle)", Group = "Brique" },
+        new() { Key = "nexum", Label = "Nexum (validation CBT)", Group = "Brique" },
+        new() { Key = "udmanager", Label = "UD Manager (donnée consolidée)", Group = "Brique" },
+        new() { Key = "service", Label = "Service (PDC → LGT)", Group = "Composant" },
+        new() { Key = "stop", Label = "Stop (PDC → LGT)", Group = "Composant" },
+        new() { Key = "validation", Label = "Validation (PDC → LGT)", Group = "Composant" },
+        new() { Key = "inspection", Label = "Inspection (PDC → LGT)", Group = "Composant" },
+        new() { Key = "order", Label = "Order / vente (PDC → LGT)", Group = "Composant" },
+        new() { Key = "orderitem", Label = "Order Item (PDC → LGT)", Group = "Composant" },
+        new() { Key = "orderpayment", Label = "Order Payment (PDC → LGT)", Group = "Composant" }
     };
 
     private static ArchDiagram BuildGeneral() => new()
@@ -533,6 +543,55 @@ public static class ArchitectureData
         ["lgt_localisation_vas"] = new() { Cat = ArchCategory.Pipeline, Title = "T_LOCALISATION_VAS", Text = "Localisation VAS complète, visible dans KubaPay." }
     };
 
+    // Builds an "element" journey: one UD type, from the terminal all the
+    // way to LGT, through its real fan-out in the SIL view rather than the
+    // general view's single "pipeline_sil" block. silrNode is the T_SILR1
+    // table (e.g. "sil_inspection"); each branch is one of its SILR2
+    // targets, walked to LGT before jumping back to silrNode to start the
+    // next one (a linear Next/Previous walk can't show a fan-out any other
+    // way). The jump-back steps have no edge to highlight, same as any
+    // other cross-view step; every other hop here does.
+    private static ArchJourney
+    ElementJourney(
+        string title,
+        string terminalVia,
+        string silrNode,
+        params (string Sil2, string Sila, string Lgt, string Via)[] branches)
+    {
+        var steps = new List<ArchJourneyStep>
+        {
+            new() { View = "general", NodeId = "terminaux" },
+            new() { View = "general", NodeId = "udmanager", Via = terminalVia },
+            new() { View = "udm", NodeId = "udm_apigw", Via = "(entrée dans le détail AWS de UD Manager)" },
+            new() { View = "udm", NodeId = "udm_lambda" },
+            new() { View = "udm", NodeId = "udm_s3in" },
+            new() { View = "udm", NodeId = "udm_sqs" },
+            new() { View = "udm", NodeId = "udm_ecs", Via = "déclenche" },
+            new() { View = "udm", NodeId = "udm_archive", Via = "OK" },
+            new() { View = "general", NodeId = "pipeline_bulk", Via = "(retour vue générale) Extraction UD" },
+            new() { View = "sil", NodeId = "sil_bulk", Via = "(entrée dans le détail SIL)" },
+            new() { View = "sil", NodeId = silrNode, Via = "Insertion T_SILR1" }
+        };
+
+        for (var i = 0; i < branches.Length; i++)
+        {
+            var (sil2, sila, lgt, via) = branches[i];
+
+            if (i > 0)
+            {
+                steps.Add(new() { View = "sil", NodeId = silrNode, Via = via });
+            }
+
+            steps.Add(new() { View = "sil", NodeId = sil2, Via = i == 0 ? via : null });
+            steps.Add(new() { View = "sil", NodeId = sila });
+            steps.Add(new() { View = "sil", NodeId = lgt });
+        }
+
+        steps.Add(new() { View = "general", NodeId = "kubapay", Via = "Session complète → visible dans KubaPay" });
+
+        return new ArchJourney { Title = title, Steps = steps };
+    }
+
     public static readonly IReadOnlyDictionary<string, ArchJourney> Journeys = new Dictionary<string, ArchJourney>
     {
         ["terminal"] = new()
@@ -588,21 +647,35 @@ public static class ArchitectureData
         },
 
         // By element rather than by brick: follows one specific UD type
-        // (Inspection) through its real, full fan-out instead of stopping
-        // at the general "pipeline_sil" block. T_SILR_INSPECTION feeds
-        // three SILR2 tables in parallel (Session, Contrôle, Localisation),
-        // each then continuing 1:1 through SILA to LGT -- a guided
-        // Next/Previous walk is inherently linear, so each branch is
-        // walked in full before jumping back to T_SILR_INSPECTION to start
-        // the next one (those jumps have no edge to highlight, same as any
-        // other cross-view step; everything else on this path does).
-        ["inspection"] = new()
+        // through its real, full fan-out in the SIL view instead of
+        // stopping at the general "pipeline_sil" block. See ElementJourney
+        // for how a fan-out is walked with a linear Next/Previous.
+        ["service"] = ElementJourney(
+            "Service : PDC → UD Manager → SIL → LGT",
+            "Fin de service",
+            "sil_service",
+            ("sil2_session", "sila_session", "lgt_session", "Table tampon de session")),
+
+        ["stop"] = ElementJourney(
+            "Stop : PDC → UD Manager → SIL (Session / Arrêt / Mission) → LGT",
+            "Passages aux arrêts",
+            "sil_stop",
+            ("sil2_session", "sila_session", "lgt_session", "branche Session"),
+            ("sil2_arret", "sila_arret", "lgt_arret", "(retour à Stop) branche Arrêt"),
+            ("sil2_mission", "sila_mission", "lgt_mission", "(retour à Stop) branche Mission")),
+
+        // Validation's own Transaction branch forks a second time at the
+        // SILR2 -> SILA step (one source, two targets: Transaction and
+        // Transaction_Delo) -- the one case in the whole SIL mapping where
+        // a single element needs a nested jump-back, so it's hand-written
+        // rather than built from ElementJourney.
+        ["validation"] = new()
         {
-            Title = "Inspection : PDC → UD Manager → SIL (Session / Contrôle / Localisation) → LGT",
+            Title = "Validation : PDC → UD Manager → SIL (Transaction / Session / Mission / Arrêt) → LGT",
             Steps = new List<ArchJourneyStep>
             {
                 new() { View = "general", NodeId = "terminaux" },
-                new() { View = "general", NodeId = "udmanager", Via = "Contrôles (PDC)" },
+                new() { View = "general", NodeId = "udmanager", Via = "Validations" },
                 new() { View = "udm", NodeId = "udm_apigw", Via = "(entrée dans le détail AWS de UD Manager)" },
                 new() { View = "udm", NodeId = "udm_lambda" },
                 new() { View = "udm", NodeId = "udm_s3in" },
@@ -611,21 +684,60 @@ public static class ArchitectureData
                 new() { View = "udm", NodeId = "udm_archive", Via = "OK" },
                 new() { View = "general", NodeId = "pipeline_bulk", Via = "(retour vue générale) Extraction UD" },
                 new() { View = "sil", NodeId = "sil_bulk", Via = "(entrée dans le détail SIL)" },
-                new() { View = "sil", NodeId = "sil_inspection", Via = "Insertion T_SILR1" },
-                new() { View = "sil", NodeId = "sil2_session", Via = "branche Session" },
+                new() { View = "sil", NodeId = "sil_validation", Via = "Insertion T_SILR1" },
+                new() { View = "sil", NodeId = "sil2_transaction", Via = "branche Transaction" },
+                new() { View = "sil", NodeId = "sila_transaction" },
+                new() { View = "sil", NodeId = "lgt_transaction" },
+                new() { View = "sil", NodeId = "sil2_transaction", Via = "(retour à Transaction) seconde cible SILA" },
+                new() { View = "sil", NodeId = "sila_transaction_delo" },
+                new() { View = "sil", NodeId = "lgt_transaction_delo" },
+                new() { View = "sil", NodeId = "sil_validation", Via = "(retour à Validation) branche Session" },
+                new() { View = "sil", NodeId = "sil2_session" },
                 new() { View = "sil", NodeId = "sila_session" },
                 new() { View = "sil", NodeId = "lgt_session" },
-                new() { View = "sil", NodeId = "sil_inspection", Via = "(retour à Inspection) branche Contrôle" },
-                new() { View = "sil", NodeId = "sil2_controle" },
-                new() { View = "sil", NodeId = "sila_controle" },
-                new() { View = "sil", NodeId = "lgt_controle" },
-                new() { View = "sil", NodeId = "sil_inspection", Via = "(retour à Inspection) branche Localisation" },
-                new() { View = "sil", NodeId = "sil2_localisation" },
-                new() { View = "sil", NodeId = "sila_localisation" },
-                new() { View = "sil", NodeId = "lgt_localisation" },
+                new() { View = "sil", NodeId = "sil_validation", Via = "(retour à Validation) branche Mission" },
+                new() { View = "sil", NodeId = "sil2_mission" },
+                new() { View = "sil", NodeId = "sila_mission" },
+                new() { View = "sil", NodeId = "lgt_mission" },
+                new() { View = "sil", NodeId = "sil_validation", Via = "(retour à Validation) branche Arrêt" },
+                new() { View = "sil", NodeId = "sil2_arret" },
+                new() { View = "sil", NodeId = "sila_arret" },
+                new() { View = "sil", NodeId = "lgt_arret" },
                 new() { View = "general", NodeId = "kubapay", Via = "Session complète → visible dans KubaPay" }
             }
-        }
+        },
+
+        ["inspection"] = ElementJourney(
+            "Inspection : PDC → UD Manager → SIL (Session / Contrôle / Localisation) → LGT",
+            "Contrôles (PDC)",
+            "sil_inspection",
+            ("sil2_session", "sila_session", "lgt_session", "branche Session"),
+            ("sil2_controle", "sila_controle", "lgt_controle", "(retour à Inspection) branche Contrôle"),
+            ("sil2_localisation", "sila_localisation", "lgt_localisation", "(retour à Inspection) branche Localisation")),
+
+        ["order"] = ElementJourney(
+            "Order / vente : PDC → UD Manager → SIL (Facture / Localisation VAS / Session) → LGT",
+            "Commandes (ventes)",
+            "sil_order",
+            ("sil2_facture", "sila_facture", "lgt_facture", "branche Facture"),
+            ("sil2_localisation_vas", "sila_localisation_vas", "lgt_localisation_vas", "(retour à Order) branche Localisation VAS"),
+            ("sil2_session", "sila_session", "lgt_session", "(retour à Order) branche Session")),
+
+        ["orderitem"] = ElementJourney(
+            "Order Item : PDC → UD Manager → SIL (Ligne de facture / Facture / Localisation VAS) → LGT",
+            "Articles de commande",
+            "sil_order_item",
+            ("sil2_ligne_facture", "sila_ligne_facture", "lgt_ligne_facture", "branche Ligne de facture"),
+            ("sil2_facture", "sila_facture", "lgt_facture", "(retour à Order Item) branche Facture"),
+            ("sil2_localisation_vas", "sila_localisation_vas", "lgt_localisation_vas", "(retour à Order Item) branche Localisation VAS")),
+
+        ["orderpayment"] = ElementJourney(
+            "Order Payment : PDC → UD Manager → SIL (Détail montant / Facture / Localisation VAS) → LGT",
+            "Paiements de commande",
+            "sil_order_payment",
+            ("sil2_detail_montant", "sila_detail_montant", "lgt_detail_montant", "branche Détail montant"),
+            ("sil2_facture", "sila_facture", "lgt_facture", "(retour à Order Payment) branche Facture"),
+            ("sil2_localisation_vas", "sila_localisation_vas", "lgt_localisation_vas", "(retour à Order Payment) branche Localisation VAS"))
     };
 
     private static List<(double X, double Y)> Pts(params (double X, double Y)[] points) => points.ToList();
