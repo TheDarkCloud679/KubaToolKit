@@ -563,11 +563,12 @@ public partial class ArchitectureView
         }
     }
 
-    // The description's own text can be overridden the same way a card's
-    // or an arrow's text can, under the key "{id}:description" -- kept
-    // out of the seed file by default (there would be dozens of entries
-    // to show for no reason), but recognized here in case the team wants
-    // to correct or expand one without a rebuild.
+    // The description's title and body can be overridden the same way a
+    // card's or an arrow's text can, under the keys "{id}:title" and
+    // "{id}:description" -- kept out of the seed file by default (there
+    // would be dozens of entries to show for no reason), but recognized
+    // here in case the team wants to correct or expand one without a
+    // rebuild.
     private void
     RenderPanel(
         ArchDescription description,
@@ -575,6 +576,11 @@ public partial class ArchitectureView
         string nodeId)
     {
         var labels = _cardLabelsService.Load();
+
+        var title =
+            labels.TryGetValue(nodeId + ":title", out var customTitle) && !string.IsNullOrWhiteSpace(customTitle)
+                ? customTitle
+                : description.Title;
 
         var text =
             labels.TryGetValue(nodeId + ":description", out var customText) && !string.IsNullOrWhiteSpace(customText)
@@ -595,7 +601,7 @@ public partial class ArchitectureView
         PanelContent.Children.Add(
             new TextBlock
             {
-                Text = description.Title,
+                Text = title,
                 FontSize = 16,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = _textPrimaryBrush,
@@ -937,7 +943,7 @@ public partial class ArchitectureView
                             new() { Term = "Vue libre", Description = "Cliquer sur n'importe quel bloc affiche son rôle dans le panneau de droite." },
                             new() { Term = "Détail AWS", Description = "UD Manager et NexumIntegration ouvrent un second niveau montrant leur architecture AWS (API Gateway, Lambda, S3, SQS...)." },
                             new() { Term = "Parcours guidé", Description = "Choisir un point de départ, puis avancer étape par étape (Suivant / Précédent) dans le cheminement réel d'une donnée." },
-                            new() { Term = "Texte des cartes, des flèches et des descriptifs", Description = "Le bouton crayon ouvre un fichier JSON pour changer le texte affiché sur les cartes, les flèches, et le descriptif du panneau de droite (clé \"identifiant:description\"), sans recompiler. Le bouton refresh recharge la vue pour voir le changement." }
+                            new() { Term = "Texte des cartes, des flèches et des descriptifs", Description = "Le bouton crayon ouvre un fichier JSON pour changer le texte affiché sur les cartes, les flèches, le titre (clé \"identifiant:title\") et le descriptif (clé \"identifiant:description\") du panneau de droite, sans recompiler. Le bouton refresh recharge la vue pour voir le changement." }
                         }
                     },
                     new()
