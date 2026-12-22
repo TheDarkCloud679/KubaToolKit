@@ -128,6 +128,12 @@ public partial class ArchitectureView
         CrumbTitleText.Text = view.Title;
         BackButton.Visibility = key == ArchitectureData.GeneralViewKey ? Visibility.Collapsed : Visibility.Visible;
 
+        // Nothing useful to show here at the top-level general view (no
+        // breadcrumb, no way back) -- collapse the whole row rather than
+        // waste a line on a static "Vue générale" label, so the stage
+        // keeps that space.
+        FreeBar.Visibility = !_guided && key != ArchitectureData.GeneralViewKey ? Visibility.Visible : Visibility.Collapsed;
+
         var labels = _cardLabelsService.Load();
 
         foreach (var edge in view.Edges)
@@ -818,7 +824,6 @@ public partial class ArchitectureView
 
         _guided = GuidedModeRadio.IsChecked == true;
 
-        FreeBar.Visibility = _guided ? Visibility.Collapsed : Visibility.Visible;
         GuidedStartBar.Visibility = _guided && _journeyKey == null ? Visibility.Visible : Visibility.Collapsed;
         GuidedStepBar.Visibility = _guided && _journeyKey != null ? Visibility.Visible : Visibility.Collapsed;
 
@@ -831,6 +836,8 @@ public partial class ArchitectureView
         }
         else
         {
+            FreeBar.Visibility = Visibility.Collapsed;
+
             ClearFocus();
         }
     }
