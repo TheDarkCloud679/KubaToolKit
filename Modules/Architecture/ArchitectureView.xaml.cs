@@ -248,7 +248,7 @@ public partial class ArchitectureView
                 if (e.ClickCount >= 2 && node.Detail != null)
                 {
                     RenderView(node.Detail);
-                    Select(ArchitectureData.DefaultSelection[node.Detail]);
+                    Select(node.DetailSelect ?? ArchitectureData.DefaultSelection[node.Detail]);
                 }
                 else
                 {
@@ -700,12 +700,13 @@ public partial class ArchitectureView
                 };
 
             var detailKey = description.Detail;
+            var detailSelect = description.DetailSelect;
 
             detailButton.Click +=
                 (_, _) =>
                 {
                     RenderView(detailKey);
-                    Select(ArchitectureData.DefaultSelection[detailKey]);
+                    Select(detailSelect ?? ArchitectureData.DefaultSelection[detailKey]);
                 };
 
             PanelContent.Children.Add(detailButton);
