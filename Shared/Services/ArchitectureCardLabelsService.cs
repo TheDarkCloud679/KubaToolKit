@@ -82,6 +82,66 @@ public class ArchitectureCardLabelsService
         return result;
     }
 
+    // The ":title"/":description" keys that override the right-hand panel
+    // are deliberately left out of the seed (see SeedContent's comment),
+    // so a freshly opened file has nothing to show for them -- there is
+    // no key there to find and edit. Called when the user asks to edit a
+    // specific node's panel, this adds that node's two keys, pre-filled
+    // with what is currently shown (the compiled-in default, or whatever
+    // override already applies), so the file has something to open to.
+    // A key the user already has is left untouched.
+    public void
+    EnsurePanelKeys(
+        string nodeId,
+        string defaultTitle,
+        string defaultText)
+    {
+        var filePath = LabelsFile;
+
+        if (!File.Exists(filePath))
+        {
+            return;
+        }
+
+        try
+        {
+            var documentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+            if (JsonNode.Parse(File.ReadAllText(filePath), documentOptions: documentOptions) is not JsonObject root)
+            {
+                return;
+            }
+
+            var changed = false;
+            var titleKey = nodeId + ":title";
+            var descriptionKey = nodeId + ":description";
+
+            if (!root.ContainsKey(titleKey))
+            {
+                root[titleKey] = defaultTitle;
+                changed = true;
+            }
+
+            if (!root.ContainsKey(descriptionKey))
+            {
+                root[descriptionKey] = defaultText;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                File.WriteAllText(
+                    filePath,
+                    root.ToJsonString(
+                        new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("ArchitectureCardLabelsService: failed to add panel keys.", ex);
+        }
+    }
+
     private static void
     MergeNewSeedEntries(
         string filePath)

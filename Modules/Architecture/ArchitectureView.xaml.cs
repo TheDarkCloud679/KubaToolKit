@@ -575,7 +575,9 @@ public partial class ArchitectureView
     // "{id}:description" -- kept out of the seed file by default (there
     // would be dozens of entries to show for no reason), but recognized
     // here in case the team wants to correct or expand one without a
-    // rebuild.
+    // rebuild. The edit buttons (header and panel) add a node's own two
+    // keys to the file, pre-filled, the moment someone actually wants to
+    // touch them -- see ArchitectureCardLabelsService.EnsurePanelKeys.
     private void
     RenderPanel(
         ArchDescription description,
@@ -639,7 +641,13 @@ public partial class ArchitectureView
             Shape.StrokeProperty,
             new Binding(nameof(Button.Foreground)) { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Button), 1) });
         panelEditButton.Content = panelEditIcon;
-        panelEditButton.Click += OpenCardLabelsButton_Click;
+        panelEditButton.Click +=
+            (_, _) =>
+            {
+                _cardLabelsService.Load();
+                _cardLabelsService.EnsurePanelKeys(nodeId, title, text);
+                OpenLabelsFile();
+            };
         Grid.SetColumn(panelEditButton, 1);
         panelHeaderRow.Children.Add(panelEditButton);
 
@@ -963,6 +971,17 @@ public partial class ArchitectureView
     {
         _cardLabelsService.Load();
 
+        if (_currentSelection != null && ArchitectureData.Descriptions.TryGetValue(_currentSelection, out var selectedDescription))
+        {
+            _cardLabelsService.EnsurePanelKeys(_currentSelection, selectedDescription.Title, selectedDescription.Text);
+        }
+
+        OpenLabelsFile();
+    }
+
+    private static void
+    OpenLabelsFile()
+    {
         Process.Start(
             new ProcessStartInfo
             {
