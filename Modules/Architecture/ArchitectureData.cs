@@ -427,26 +427,45 @@ public static class ArchitectureData
     // subscribers. Sourced directly from Confluence pages documenting this
     // exact pipeline (DynamoDB table names, the CchIntegration Lambda, the
     // S3 financialdomain bucket layout), not reconstructed from memory.
+    // The PV (procès-verbal / contrôle) path is separate from the UD/
+    // WebHook flow above -- a PV never goes through WebHook at all. It
+    // starts at the PDC (the PAX in control mode) and reaches Titan via
+    // the same Concentrateur public / Serveur FLOW / S3 relay already
+    // summarized in kp_titan's own text (sourced from "AWS -
+    // Interfaçage Titan avec KP 1.2" and "Titan Fraud : explication et
+    // fonctionnement"); Concentrateur and FLOW do no business logic of
+    // their own, just file relay (SyncBackPro), matching the source
+    // pages' own description.
     private static ArchDiagram BuildKubapay() => new()
     {
         Key = "kubapay",
         Title = "KubaPay — back-office",
-        W = 940,
-        H = 420,
+        W = 980,
+        H = 560,
         Nodes = new List<ArchNode>
         {
             new() { Id = "kp_financial", X = 20, Y = 160, W = 240, H = 130, Cat = ArchCategory.Integration, Label = "S3 financialdomain\nOrder / Validation" },
             new() { Id = "kp_webhook", X = 320, Y = 160, W = 260, H = 130, Cat = ArchCategory.Hub, Label = "WebHook\nDynamoDB Webhook-Event / -Subscription" },
             new() { Id = "kp_cch", X = 660, Y = 20, W = 260, H = 100, Cat = ArchCategory.Report, Label = "CCH" },
             new() { Id = "kp_titan", X = 660, Y = 160, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Titan" },
-            new() { Id = "kp_compensation", X = 660, Y = 300, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Compensation" }
+            new() { Id = "kp_compensation", X = 660, Y = 300, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Compensation" },
+            new() { Id = "kp_titan_pdc", X = 20, Y = 450, W = 150, H = 90, Cat = ArchCategory.Source, Label = "PDC\n(PV émis)" },
+            new() { Id = "kp_titan_concentrateur", X = 200, Y = 450, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "Concentrateur\npublic" },
+            new() { Id = "kp_titan_flow", X = 380, Y = 450, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "Serveur\nFLOW" },
+            new() { Id = "kp_titan_s3", X = 560, Y = 450, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "S3\nintégration" },
+            new() { Id = "kp_titan_lambda", X = 740, Y = 450, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Lambda\nFraudDomain-StartImportExport" }
         },
         Edges = new List<ArchEdge>
         {
             new() { From = "kp_financial", To = "kp_webhook", Points = Pts((260,225),(320,225)), Label = "order.received / validation.received", LabelX = 290, LabelY = 205 },
             new() { From = "kp_webhook", To = "kp_cch", Points = Pts((580,195),(620,195),(620,70),(660,70)), Label = "CchIntegration (Lambda)", LabelX = 620, LabelY = 150 },
             new() { From = "kp_webhook", To = "kp_titan", Points = Pts((580,225),(660,225)), Label = "Titan vente", LabelX = 605, LabelY = 245 },
-            new() { From = "kp_webhook", To = "kp_compensation", Points = Pts((580,255),(620,255),(620,350),(660,350)) }
+            new() { From = "kp_webhook", To = "kp_compensation", Points = Pts((580,255),(620,255),(620,350),(660,350)) },
+            new() { From = "kp_titan_pdc", To = "kp_titan_concentrateur", Points = Pts((170,495),(200,495)), Label = "SFTP", LabelX = 185, LabelY = 475 },
+            new() { From = "kp_titan_concentrateur", To = "kp_titan_flow", Points = Pts((350,495),(380,495)), Label = "relais fichier", LabelX = 365, LabelY = 475 },
+            new() { From = "kp_titan_flow", To = "kp_titan_s3", Points = Pts((530,495),(560,495)), Label = "dépôt S3", LabelX = 545, LabelY = 475 },
+            new() { From = "kp_titan_s3", To = "kp_titan_lambda", Points = Pts((710,495),(740,495)), Label = "déclenche", LabelX = 725, LabelY = 475 },
+            new() { From = "kp_titan_lambda", To = "kp_titan", Points = Pts((850,450),(850,320),(790,320),(790,260)), Label = "StartImportExport", LabelX = 820, LabelY = 330 }
         }
     };
 
@@ -531,7 +550,13 @@ public static class ArchitectureData
         ["kp_financial"] = new() { Cat = ArchCategory.Integration, Title = "S3 financialdomain", Text = "Une fois l'UD consolidée distribuée par la Queue SNS, la branche Financial l'archive ici : dossier Order pour un achat de titre/média, dossier Validation pour l'usage sur un équipement embarqué, classés par année/mois/jour. Ce dépôt déclenche les événements métier du domaine Finance (order.received) et du domaine Contract (validation.received)." },
         ["kp_webhook"] = new() { Cat = ArchCategory.Hub, Title = "WebHook", Text = "Reçoit les événements métier (Finance : order.received ; Contract : validation.received, à terme distribution.received et StatusChanged ; Fraud : inspection.received à terme) et les redistribue aux abonnés listés dans la table Webhook-Subscription. Abonnés internes déjà en place : CCH, Titan, Compensation. Des abonnés externes (applications M-Ticket, Transway...) sont prévus, avec abonnement authentifié par OAuth2 et chaque message signé (HMAC, en-tête X-Signature-Key)." },
         ["kp_cch"] = new() { Cat = ArchCategory.Report, Title = "CCH", Text = "Calcule la répartition des recettes entre bénéficiaires (règles par tenant : à la distribution, à l'usage/primo-validation, à la ligne de vente...) et, pour les paiements bancaires, la ventilation (versement réel) via eZyness (Banque Postale) -- les paiements numéraires ne sont eux que calculés, la redistribution restant manuelle côté client. Reçoit les événements de vente et de validation via WebHook, par l'intermédiaire de la Lambda CchIntegration, dans son propre compte AWS (Aurora PostgreSQL ; reporting Redshift/QuickSight séparé de celui d'Analytic)." },
-        ["kp_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Text = "Deux rôles distincts : reçoit les ventes via WebHook (« Titan vente ») ; et traite séparément, pour la fraude, les PV et contrôles via un relais Concentrateur public ↔ Serveur Flow ↔ S3 ↔ Titan. Depuis l'itération CDK 2502, ce traitement est orchestré côté AWS (le composant historique « WS fraud » n'existe plus) ; flux couverts : exports Inspections / Fines / SettledFines, imports Fines / OffenderBase (base fraudeurs)." },
+        ["kp_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Text = "Deux rôles distincts : reçoit les ventes via WebHook (« Titan vente ») ; et traite séparément, pour la fraude, les PV et contrôles -- voir le cheminement PDC → Concentrateur → FLOW → S3 → Lambda ci-dessous. Depuis l'itération CDK 2502, ce traitement est orchestré côté AWS (le composant historique « WS fraud » n'existe plus) ; flux couverts : exports Inspections / Fines / SettledFines, imports Fines / OffenderBase (base fraudeurs)." },
+        ["kp_titan_pdc"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle) : émet le PV lors d'un contrôle. Point de départ du cheminement fraude, distinct du flux UD classique (pas de passage par UD Manager ni WebHook)." },
+        ["kp_titan_concentrateur"] = new() { Cat = ArchCategory.Integration, Title = "Concentrateur public", Text = "Relais SFTP entre les équipements terrain (ici le PDC) et le Serveur FLOW. Comme le Serveur FLOW, ne fait aucun traitement métier -- seulement collecte/relais des fichiers (SyncBackPro)." },
+        ["kp_titan_flow"] = new() { Cat = ArchCategory.Integration, Title = "Serveur FLOW", Text = "Relais SyncBackPro entre le Concentrateur public et S3 : collecte, injection, récupération et publication des fichiers, sans aucun traitement métier." },
+        ["kp_titan_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 intégration", Text = "Dépôt des fichiers PV, structuré par flux (ex. integration/export|import/...). Son dépôt déclenche la Lambda FraudDomain." },
+        ["kp_titan_lambda"] = new() { Cat = ArchCategory.Integration, Title = "Lambda FraudDomain-StartImportExport", Text = "Orchestre l'import/export des flux fraude vers/depuis Titan (exports Inspections/Fines/SettledFines, imports Fines/OffenderBase). Depuis l'itération CDK 2502, ce traitement est entièrement côté AWS -- le composant historique « WS fraud » n'existe plus." },
+        ["kp_compensation"] = new() { Cat = ArchCategory.KubaPay, Title = "Compensation", Text = "Abonné interne du WebHook, au même titre que CCH et Titan, via sa propre intégration API Gateway (CompensationIntegration) : s'abonne à order.received (endpoint /compensation/orders) et validation.received (endpoint /compensation/usages), avec filtrage possible par code produit. Calcule les sommes à reverser entre opérateurs/exploitants pour des rapports mensuels ; la seule documentation disponible sur le calcul lui-même (2017, VIX/eBrio) décrit une implémentation antérieure à cette intégration WebHook." },
         ["kp_compensation"] = new() { Cat = ArchCategory.KubaPay, Title = "Compensation", Text = "Abonné interne du WebHook, au même titre que CCH et Titan, via sa propre intégration API Gateway (CompensationIntegration) : s'abonne à order.received (endpoint /compensation/orders) et validation.received (endpoint /compensation/usages), avec filtrage possible par code produit. Calcule les sommes à reverser entre opérateurs/exploitants pour des rapports mensuels ; la seule documentation disponible sur le calcul lui-même (2017, VIX/eBrio) décrit une implémentation antérieure à cette intégration WebHook." },
 
         ["an_firehose"] = new() { Cat = ArchCategory.Integration, Title = "Kinesis Firehose", Text = "Un flux par type d'UD (Service, Stop, Validation, Inspection, Order...), alimenté en continu depuis l'archive UD Manager. Convertit les données en Parquet et les dépose sur S3." },

@@ -362,6 +362,11 @@ public class ArchitectureCardLabelsService
           "kp_webhook": "WebHook\nDynamoDB Webhook-Event / -Subscription",
           "kp_cch": "CCH",
           "kp_titan": "Titan",
+          "kp_titan_pdc": "PDC\n(PV émis)",
+          "kp_titan_concentrateur": "Concentrateur\npublic",
+          "kp_titan_flow": "Serveur\nFLOW",
+          "kp_titan_s3": "S3\nintégration",
+          "kp_titan_lambda": "Lambda\nFraudDomain-StartImportExport",
           "kp_compensation": "Compensation",
           "an_firehose": "Kinesis Firehose\n(un flux par type d'UD)",
           "an_s3": "S3\nfichiers Parquet (par tenant)",
@@ -386,6 +391,11 @@ public class ArchitectureCardLabelsService
           "kp_financial->kp_webhook": "order.received / validation.received",
           "kp_webhook->kp_cch": "CchIntegration (Lambda)",
           "kp_webhook->kp_titan": "Titan vente",
+          "kp_titan_pdc->kp_titan_concentrateur": "SFTP",
+          "kp_titan_concentrateur->kp_titan_flow": "relais fichier",
+          "kp_titan_flow->kp_titan_s3": "dépôt S3",
+          "kp_titan_s3->kp_titan_lambda": "déclenche",
+          "kp_titan_lambda->kp_titan": "StartImportExport",
           "an_glue->an_redshift": "J+1"
         }
         """;
