@@ -1,3 +1,4 @@
+using KubaToolKit.Modules.Architecture;
 using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -139,6 +140,73 @@ public class ArchitectureCardLabelsService
         catch (Exception ex)
         {
             Logger.Error("ArchitectureCardLabelsService: failed to add panel keys.", ex);
+        }
+    }
+
+    // Mirrors EnsurePanelKeys, but for the raw card/arrow labels instead
+    // of a panel's title/description: the seed file only lists what
+    // shipped with the app, and deliberately skips whole views on
+    // purpose (see SeedContent's comment on the SIL view) or simply
+    // hasn't caught up yet with a node/edge added since the user's file
+    // was first created -- either way, that key has nothing to find and
+    // edit. Called with the view currently on screen, this adds every
+    // one of its nodes' and edges' own keys, pre-filled with what is
+    // currently shown, the moment someone opens the file from there. A
+    // key the user already has -- custom or previously seeded -- is
+    // never touched.
+    public void
+    EnsureViewKeys(
+        ArchDiagram view)
+    {
+        var filePath = LabelsFile;
+
+        if (!File.Exists(filePath))
+        {
+            return;
+        }
+
+        try
+        {
+            var documentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+            if (JsonNode.Parse(File.ReadAllText(filePath), documentOptions: documentOptions) is not JsonObject root)
+            {
+                return;
+            }
+
+            var changed = false;
+
+            foreach (var node in view.Nodes)
+            {
+                if (!root.ContainsKey(node.Id))
+                {
+                    root[node.Id] = node.Label;
+                    changed = true;
+                }
+            }
+
+            foreach (var edge in view.Edges)
+            {
+                var key = $"{edge.From}->{edge.To}";
+
+                if (!root.ContainsKey(key))
+                {
+                    root[key] = edge.Label ?? "";
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                File.WriteAllText(
+                    filePath,
+                    root.ToJsonString(
+                        new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("ArchitectureCardLabelsService: failed to add view keys.", ex);
         }
     }
 

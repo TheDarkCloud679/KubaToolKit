@@ -648,6 +648,7 @@ public partial class ArchitectureView
             {
                 _cardLabelsService.Load();
                 _cardLabelsService.EnsurePanelKeys(nodeId, title, text);
+                _cardLabelsService.EnsureViewKeys(ArchitectureData.Views[_currentView]);
                 OpenLabelsFile();
             };
         Grid.SetColumn(panelEditButton, 1);
@@ -979,6 +980,7 @@ public partial class ArchitectureView
             _cardLabelsService.EnsurePanelKeys(_currentSelection, selectedDescription.Title, selectedDescription.Text);
         }
 
+        _cardLabelsService.EnsureViewKeys(ArchitectureData.Views[_currentView]);
         OpenLabelsFile();
     }
 
