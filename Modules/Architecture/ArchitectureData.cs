@@ -143,16 +143,26 @@ public static class ArchitectureData
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
     {
-        new() { Key = "terminal", Label = "Terminaux (vente / validation / contrôle)", Group = "Brique" },
-        new() { Key = "nexum", Label = "Nexum (validation CBT)", Group = "Brique" },
-        new() { Key = "udmanager", Label = "UD Manager (donnée consolidée)", Group = "Brique" },
-        new() { Key = "service", Label = "Service (PDC → Analytic)", Group = "Composant" },
-        new() { Key = "stop", Label = "Stop (PDC → Analytic)", Group = "Composant" },
-        new() { Key = "validation", Label = "Validation (PDC → Analytic)", Group = "Composant" },
-        new() { Key = "inspection", Label = "Inspection (PDC → Analytic)", Group = "Composant" },
-        new() { Key = "order", Label = "Order / vente (PDC → Analytic)", Group = "Composant" },
-        new() { Key = "orderitem", Label = "Order Item (PDC → Analytic)", Group = "Composant" },
-        new() { Key = "orderpayment", Label = "Order Payment (PDC → Analytic)", Group = "Composant" }
+        new() { Key = "validation", Label = "UD Validation", Group = "Composant" },
+        new() { Key = "order", Label = "UD Vente", Group = "Composant" },
+        new() { Key = "stop", Label = "UD Stop", Group = "Composant" },
+        new() { Key = "service", Label = "UD Service", Group = "Composant" },
+        new() { Key = "inspection", Label = "UD Control", Group = "Composant" },
+        new() { Key = "fichiersdd", Label = "Fichier SDD", Group = "Composant" },
+        new() { Key = "fichierbulk", Label = "Fichier Bulk", Group = "Composant" },
+        new() { Key = "statprepare", Label = "Stat Prepare", Group = "Composant" },
+        new() { Key = "pvfraud", Label = "PV Fraud", Group = "Composant" },
+        new() { Key = "statscch", Label = "Stats CCH", Group = "Composant" },
+        new() { Key = "statfinance", Label = "Stat Finance", Group = "Composant" },
+        new() { Key = "tapemv", Label = "Tap EMV", Group = "Composant" },
+        new() { Key = "brique_prepare", Label = "Prepare", Group = "Brique" },
+        new() { Key = "brique_sdd", Label = "SDD", Group = "Brique" },
+        new() { Key = "brique_bulk", Label = "Bulk", Group = "Brique" },
+        new() { Key = "brique_sil", Label = "SIL", Group = "Brique" },
+        new() { Key = "udmanager", Label = "UDM", Group = "Brique" },
+        new() { Key = "brique_kp", Label = "KP", Group = "Brique" },
+        new() { Key = "nexum", Label = "Nexum", Group = "Brique" },
+        new() { Key = "brique_eo", Label = "eO", Group = "Brique" }
     };
 
     private static ArchDiagram BuildGeneral() => new()
@@ -771,13 +781,20 @@ public static class ArchitectureData
 
     public static readonly IReadOnlyDictionary<string, ArchJourney> Journeys = new Dictionary<string, ArchJourney>
     {
-        ["terminal"] = new()
+        // Brique journeys give a short, component-focused tour (what feeds
+        // this brique, what it hands off to) -- as opposed to a Composant
+        // journey, which follows one specific data artifact end to end.
+        // "eO" is one of the four terminal types (PAX, EMB, TPV, eO); since
+        // there's no eO-specific detail view, this reuses the generic
+        // terminal-to-KubaPay walk (the module's former "Terminaux" brique),
+        // just retitled and flagged at the first hop.
+        ["brique_eo"] = new()
         {
-            Title = "Terminaux → UD Manager → Analytic (puis Bulk → SIL → LGT → KubaPay, legacy)",
+            Title = "eO : terminal → UD Manager → Analytic (puis Bulk → SIL → LGT → KubaPay, legacy)",
             Steps = new List<ArchJourneyStep>
             {
                 new() { View = "general", NodeId = "terminaux" },
-                new() { View = "general", NodeId = "udmanager", Via = "Ventes / validations / contrôles" },
+                new() { View = "general", NodeId = "udmanager", Via = "eO : ventes / validations / contrôles" },
                 new() { View = "udm", NodeId = "udm_apigw", Via = "(entrée dans le détail AWS de UD Manager)" },
                 new() { View = "udm", NodeId = "udm_lambda" },
                 new() { View = "udm", NodeId = "udm_s3in" },
@@ -791,9 +808,15 @@ public static class ArchitectureData
                 new() { View = "general", NodeId = "kubapay", Via = "(chemin legacy) Session complète → visible dans KubaPay" }
             }
         },
-        ["nexum"] = new()
+
+        // A tap on an EMV-enabled reader is validated by Nexum itself (its
+        // own CBT logic, fed by the sync below), then pulled back via
+        // webhook -- the module's former "Nexum" brique journey, now a
+        // Composant entry since it follows one specific artifact (one tap)
+        // end to end, same as the UD-type journeys below.
+        ["tapemv"] = new()
         {
-            Title = "Nexum → NexumIntegration → UD Manager → Analytic (puis KubaPay, legacy)",
+            Title = "Tap EMV : Nexum → NexumIntegration → UD Manager → Analytic (puis KubaPay, legacy)",
             Steps = new List<ArchJourneyStep>
             {
                 new() { View = "general", NodeId = "nexum" },
@@ -815,6 +838,166 @@ public static class ArchitectureData
                 new() { View = "general", NodeId = "kubapay", Via = "(chemin legacy) Session complète → visible dans KubaPay" }
             }
         },
+
+        // Nexum's own brique tour: both sync directions, briefly -- not
+        // followed all the way to KubaPay (that's what Tap EMV is for).
+        ["nexum"] = new()
+        {
+            Title = "Nexum : webhook (validations) et synchronisation (topologie, tarifs, zones, débrayage)",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "nexum" },
+                new() { View = "general", NodeId = "nexumint", Via = "Webhook (validations)" },
+                new() { View = "nexum", NodeId = "ni_src", Via = "(entrée dans le détail AWS -- sens Nexum → Kuba)" },
+                new() { View = "nexum", NodeId = "ni_push_kubacache", Via = "(sens Kuba → Nexum) à chaque nouvelle version / envoi de paramétrage" },
+                new() { View = "nexum", NodeId = "ni_push_generator", Via = "export GTFS puis synchronisation" },
+                new() { View = "nexum", NodeId = "ni_push_nexum", Via = "topologie / zones / tarifs / débrayage" }
+            }
+        },
+
+        ["brique_prepare"] = new()
+        {
+            Title = "Prepare : SDD → Prepare+ → UD Manager (legacy)",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "wsvente" },
+                new() { View = "wsvente", NodeId = "wv_sdd", Via = "(entrée dans le détail WS Vente / SDD)" },
+                new() { View = "wsvente", NodeId = "wv_prepare", Via = "XML (ventes ≤2303, image carte, alarmes)" },
+                new() { View = "wsvente", NodeId = "wv_udmanager", Via = "UD vente (legacy)" }
+            }
+        },
+
+        ["brique_sdd"] = new()
+        {
+            Title = "SDD : TPV → SDD → Prepare+",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "wsvente" },
+                new() { View = "wsvente", NodeId = "wv_tpv", Via = "(entrée dans le détail WS Vente / SDD)" },
+                new() { View = "wsvente", NodeId = "wv_sdd", Via = "ventes (≤2303), accusés, alarmes / gamme tarifaire, paramétrage" },
+                new() { View = "wsvente", NodeId = "wv_prepare", Via = "XML" }
+            }
+        },
+
+        ["brique_bulk"] = new()
+        {
+            Title = "Bulk : extraction UD → SIL",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "pipeline_bulk" },
+                new() { View = "sil", NodeId = "sil_bulk", Via = "(entrée dans le détail SIL) téléchargement depuis datalake/ExtractionXML" },
+                new() { View = "general", NodeId = "pipeline_sil", Via = "(retour vue générale) reconstruction de la session" }
+            }
+        },
+
+        ["brique_sil"] = new()
+        {
+            Title = "SIL : reconstruction de session → Logitran",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "pipeline_bulk" },
+                new() { View = "general", NodeId = "pipeline_sil", Via = "reconstruction de la session" },
+                new() { View = "general", NodeId = "pipeline_lgt", Via = "tables finales" }
+            }
+        },
+
+        ["brique_kp"] = new()
+        {
+            Title = "KP : WebHook → CCH / Titan / Compensation",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "kubapay" },
+                new() { View = "kubapay", NodeId = "kp_webhook", Via = "(entrée dans le détail KubaPay)" },
+                new() { View = "kubapay", NodeId = "kp_cch", Via = "CchIntegration (Lambda)" },
+                new() { View = "kubapay", NodeId = "kp_webhook", Via = "(retour à WebHook) branche Titan" },
+                new() { View = "kubapay", NodeId = "kp_titan", Via = "Titan vente" },
+                new() { View = "kubapay", NodeId = "kp_webhook", Via = "(retour à WebHook) branche Compensation" },
+                new() { View = "kubapay", NodeId = "kp_compensation" }
+            }
+        },
+
+        ["fichiersdd"] = new()
+        {
+            Title = "Fichier SDD : TPV → SDD → Prepare+ → UD Manager (legacy)",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "wsvente" },
+                new() { View = "wsvente", NodeId = "wv_tpv", Via = "(entrée dans le détail WS Vente / SDD)" },
+                new() { View = "wsvente", NodeId = "wv_sdd", Via = "SyncBackPro / SFTP" },
+                new() { View = "wsvente", NodeId = "wv_prepare", Via = "XML (ventes ≤2303, image carte, alarmes)" },
+                new() { View = "wsvente", NodeId = "wv_udmanager", Via = "UD vente (legacy)" }
+            }
+        },
+
+        ["fichierbulk"] = new()
+        {
+            Title = "Fichier Bulk : Bulk → SIL → Logitran → KubaPay (legacy)",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "pipeline_bulk" },
+                new() { View = "sil", NodeId = "sil_bulk", Via = "(entrée dans le détail SIL) téléchargement depuis datalake/ExtractionXML" },
+                new() { View = "general", NodeId = "pipeline_sil", Via = "(retour vue générale) reconstruction de la session" },
+                new() { View = "general", NodeId = "pipeline_lgt", Via = "tables finales" },
+                new() { View = "general", NodeId = "kubapay", Via = "(chemin legacy) session complète → visible dans KubaPay" }
+            }
+        },
+
+        ["statprepare"] = new()
+        {
+            Title = "Stat Prepare : Prepare+ → Bulk → SIL → Logitran → KubaPay (legacy)",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "wsvente" },
+                new() { View = "wsvente", NodeId = "wv_prepare", Via = "(entrée dans le détail WS Vente / SDD)" },
+                new() { View = "general", NodeId = "pipeline_bulk", Via = "(retour vue générale) extraction" },
+                new() { View = "sil", NodeId = "sil_bulk", Via = "(entrée dans le détail SIL) téléchargement depuis datalake/ExtractionXML" },
+                new() { View = "general", NodeId = "pipeline_sil", Via = "(retour vue générale) reconstruction de la session" },
+                new() { View = "general", NodeId = "pipeline_lgt", Via = "tables finales" },
+                new() { View = "general", NodeId = "kubapay", Via = "(chemin legacy) session complète → visible dans KubaPay" }
+            }
+        },
+
+        ["pvfraud"] = new()
+        {
+            Title = "PV Fraud : PDC → Concentrateur → FLOW → S3 → Lambda → Titan",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "kubapay" },
+                new() { View = "kubapay", NodeId = "kp_titan_pdc", Via = "(entrée dans le détail KubaPay)" },
+                new() { View = "kubapay", NodeId = "kp_titan_concentrateur", Via = "SFTP" },
+                new() { View = "kubapay", NodeId = "kp_titan_flow", Via = "relais fichier" },
+                new() { View = "kubapay", NodeId = "kp_titan_s3", Via = "dépôt S3" },
+                new() { View = "kubapay", NodeId = "kp_titan_lambda", Via = "déclenche" },
+                new() { View = "kubapay", NodeId = "kp_titan", Via = "StartImportExport" }
+            }
+        },
+
+        ["statscch"] = new()
+        {
+            Title = "Stats CCH : WebHook → CCH → Glue → Redshift → QuickSight",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "kubapay" },
+                new() { View = "kubapay", NodeId = "kp_webhook", Via = "(entrée dans le détail KubaPay)" },
+                new() { View = "kubapay", NodeId = "kp_cch", Via = "CchIntegration (Lambda)" },
+                new() { View = "cch", NodeId = "cch_aurora", Via = "(entrée dans le détail CCH)" },
+                new() { View = "cch", NodeId = "cch_glue", Via = "répartition" },
+                new() { View = "cch", NodeId = "cch_redshift" },
+                new() { View = "cch", NodeId = "cch_quicksight" }
+            }
+        },
+
+        ["statfinance"] = new()
+        {
+            Title = "Stat Finance : S3 financialdomain → WebHook",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "kubapay" },
+                new() { View = "kubapay", NodeId = "kp_financial", Via = "(entrée dans le détail KubaPay)" },
+                new() { View = "kubapay", NodeId = "kp_webhook", Via = "order.received / validation.received" }
+            }
+        },
+
         ["udmanager"] = new()
         {
             Title = "UD Manager → reporting",
@@ -901,23 +1084,7 @@ public static class ArchitectureData
             "sil_order",
             ("sil2_facture", "sila_facture", "lgt_facture", "branche Facture"),
             ("sil2_localisation_vas", "sila_localisation_vas", "lgt_localisation_vas", "(retour à Order) branche Localisation VAS"),
-            ("sil2_session", "sila_session", "lgt_session", "(retour à Order) branche Session")),
-
-        ["orderitem"] = ElementJourney(
-            "Order Item : PDC → UD Manager → Analytic (puis SIL Ligne de facture / Facture / Localisation VAS → LGT, legacy)",
-            "Articles de commande",
-            "sil_order_item",
-            ("sil2_ligne_facture", "sila_ligne_facture", "lgt_ligne_facture", "branche Ligne de facture"),
-            ("sil2_facture", "sila_facture", "lgt_facture", "(retour à Order Item) branche Facture"),
-            ("sil2_localisation_vas", "sila_localisation_vas", "lgt_localisation_vas", "(retour à Order Item) branche Localisation VAS")),
-
-        ["orderpayment"] = ElementJourney(
-            "Order Payment : PDC → UD Manager → Analytic (puis SIL Détail montant / Facture / Localisation VAS → LGT, legacy)",
-            "Paiements de commande",
-            "sil_order_payment",
-            ("sil2_detail_montant", "sila_detail_montant", "lgt_detail_montant", "branche Détail montant"),
-            ("sil2_facture", "sila_facture", "lgt_facture", "(retour à Order Payment) branche Facture"),
-            ("sil2_localisation_vas", "sila_localisation_vas", "lgt_localisation_vas", "(retour à Order Payment) branche Localisation VAS"))
+            ("sil2_session", "sila_session", "lgt_session", "(retour à Order) branche Session"))
     };
 
     private static List<(double X, double Y)> Pts(params (double X, double Y)[] points) => points.ToList();
