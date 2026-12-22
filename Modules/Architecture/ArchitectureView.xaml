@@ -221,13 +221,33 @@
                 CornerRadius="{StaticResource RadiusMedium}"
                 Background="{StaticResource SurfaceBrush}"
                 Effect="{StaticResource CardShadowEffect}">
-                <ScrollViewer
-                    x:Name="StageScroll"
-                    HorizontalScrollBarVisibility="Auto"
-                    VerticalScrollBarVisibility="Auto"
-                    Padding="10">
-                    <Canvas x:Name="Stage"/>
-                </ScrollViewer>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Guided mode only: reminds which detail view a step
+                         just dropped into, since the free-mode breadcrumb
+                         (back button + title) is hidden while guided. -->
+                    <TextBlock
+                        x:Name="StageTitleText"
+                        Grid.Row="0"
+                        Margin="14,10,14,0"
+                        FontWeight="SemiBold"
+                        FontSize="13"
+                        Foreground="{StaticResource TextPrimaryBrush}"
+                        Visibility="Collapsed"/>
+
+                    <ScrollViewer
+                        x:Name="StageScroll"
+                        Grid.Row="1"
+                        HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Auto"
+                        Padding="10">
+                        <Canvas x:Name="Stage"/>
+                    </ScrollViewer>
+                </Grid>
             </Border>
 
             <Border

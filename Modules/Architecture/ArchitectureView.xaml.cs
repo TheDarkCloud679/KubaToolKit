@@ -131,6 +131,9 @@ public partial class ArchitectureView
         CrumbTitleText.Text = view.Title;
         BackButton.Visibility = key == ArchitectureData.GeneralViewKey ? Visibility.Collapsed : Visibility.Visible;
 
+        StageTitleText.Text = view.Title;
+        StageTitleText.Visibility = _guided && key != ArchitectureData.GeneralViewKey ? Visibility.Visible : Visibility.Collapsed;
+
         // Nothing useful to show here at the top-level general view (no
         // breadcrumb, no way back) -- collapse the whole row rather than
         // waste a line on a static "Vue générale" label, so the stage
@@ -889,6 +892,7 @@ public partial class ArchitectureView
         else
         {
             FreeBar.Visibility = Visibility.Collapsed;
+            StageTitleText.Visibility = Visibility.Collapsed;
 
             ClearFocus();
         }
