@@ -135,7 +135,7 @@ public class ArchitectureCardLabelsService
     private const string SeedContent =
         """
         {
-          "_comment": "Texte affiché sur chaque carte et chaque flèche du module Architecture. Clé = identifiant de la carte, ou \"origine->destination\" pour une flèche ; valeur = texte (utiliser \n pour un retour à la ligne). Modifier et enregistrer suffit, pas besoin de recompiler (bouton refresh). Cette clé _comment est ignorée.",
+          "_comment": "Texte affiché sur chaque carte et chaque flèche du module Architecture. Clé = identifiant de la carte, \"origine->destination\" pour une flèche, ou \"identifiant:description\" pour remplacer le paragraphe explicatif du panneau de droite (ex. \"udmanager:description\"). Valeur = texte (utiliser \n pour un retour à la ligne). Modifier et enregistrer suffit, pas besoin de recompiler (bouton refresh). Cette clé _comment est ignorée.",
           "terminaux": "Terminaux\nPAX, EMB, TPV, EMV",
           "wsvente": "WS Vente",
           "nexum": "Nexum",

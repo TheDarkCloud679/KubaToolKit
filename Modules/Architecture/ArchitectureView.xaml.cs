@@ -559,15 +559,28 @@ public partial class ArchitectureView
 
         if (ArchitectureData.Descriptions.TryGetValue(id, out var description))
         {
-            RenderPanel(description, via: null);
+            RenderPanel(description, via: null, id);
         }
     }
 
+    // The description's own text can be overridden the same way a card's
+    // or an arrow's text can, under the key "{id}:description" -- kept
+    // out of the seed file by default (there would be dozens of entries
+    // to show for no reason), but recognized here in case the team wants
+    // to correct or expand one without a rebuild.
     private void
     RenderPanel(
         ArchDescription description,
-        string? via)
+        string? via,
+        string nodeId)
     {
+        var labels = _cardLabelsService.Load();
+
+        var text =
+            labels.TryGetValue(nodeId + ":description", out var customText) && !string.IsNullOrWhiteSpace(customText)
+                ? customText
+                : description.Text;
+
         PanelContent.Children.Clear();
 
         PanelContent.Children.Add(
@@ -607,7 +620,7 @@ public partial class ArchitectureView
         PanelContent.Children.Add(
             new TextBlock
             {
-                Text = description.Text,
+                Text = text,
                 FontSize = 13,
                 Foreground = _textSecondaryBrush,
                 TextWrapping = TextWrapping.Wrap,
@@ -751,7 +764,7 @@ public partial class ArchitectureView
 
         ScrollNodeIntoView(ArchitectureData.Views[step.View], step.NodeId);
 
-        RenderPanel(ArchitectureData.Descriptions[step.NodeId], step.Via);
+        RenderPanel(ArchitectureData.Descriptions[step.NodeId], step.Via, step.NodeId);
 
         StepCountText.Text = $"Étape {_journeyStepIndex + 1}/{steps.Count}";
         JourneyTitleText.Text = journey.Title;
@@ -924,7 +937,34 @@ public partial class ArchitectureView
                             new() { Term = "Vue libre", Description = "Cliquer sur n'importe quel bloc affiche son rôle dans le panneau de droite." },
                             new() { Term = "Détail AWS", Description = "UD Manager et NexumIntegration ouvrent un second niveau montrant leur architecture AWS (API Gateway, Lambda, S3, SQS...)." },
                             new() { Term = "Parcours guidé", Description = "Choisir un point de départ, puis avancer étape par étape (Suivant / Précédent) dans le cheminement réel d'une donnée." },
-                            new() { Term = "Texte des cartes et des flèches", Description = "Le bouton crayon ouvre un fichier JSON pour changer le texte affiché sur les cartes et les flèches, sans recompiler. Le bouton refresh recharge la vue pour voir le changement." }
+                            new() { Term = "Texte des cartes, des flèches et des descriptifs", Description = "Le bouton crayon ouvre un fichier JSON pour changer le texte affiché sur les cartes, les flèches, et le descriptif du panneau de droite (clé \"identifiant:description\"), sans recompiler. Le bouton refresh recharge la vue pour voir le changement." }
+                        }
+                    },
+                    new()
+                    {
+                        Heading = "GLOSSAIRE AWS",
+                        Terms = new List<ModuleHelpTerm>
+                        {
+                            new() { Term = "Données Autoportantes", Description = "Un enregistrement qui contient toutes les informations importantes liées à la donnée, sans avoir besoin d'aller les chercher ailleurs." },
+                            new() { Term = "DynamoDB", Description = "Base de données clé-valeur NoSQL entièrement gérée et sans serveur, conçue pour exécuter des applications hautes performances à n'importe quelle échelle." },
+                            new() { Term = "ElastiCache (Redis)", Description = "Service de cache de données en temps réel, optimisé en coûts. Prend en charge des centaines de millions d'opérations par seconde avec un temps de réponse de l'ordre de la microseconde." },
+                            new() { Term = "PostgreSQL", Description = "Système de base de données relationnel open source." },
+                            new() { Term = "Aurora / RDS", Description = "Relational Database Service : services gérés qui facilitent la configuration, l'utilisation et la mise à l'échelle des bases de données dans le cloud." },
+                            new() { Term = "Redshift", Description = "Service d'analyse des données structurées et semi-structurées à travers les entrepôts de données, les bases de données opérationnelles et les lacs de données." },
+                            new() { Term = "S3", Description = "Simple Storage Service : service de stockage d'objets qui offre une capacité de mise à l'échelle, une disponibilité des données, une sécurité et des performances de pointe." },
+                            new() { Term = "EC2", Description = "Elastic Compute Cloud : serveur qui fournit une capacité informatique évolutive à la demande. Réduit les coûts matériels et de maintenance." },
+                            new() { Term = "ECS", Description = "Elastic Container Service : service d'orchestration de conteneurs qui permet de déployer, gérer et mettre à l'échelle des applications conteneurisées." },
+                            new() { Term = "Lambda", Description = "Service de calcul sans serveur qui permet d'exécuter du code pour presque tout type d'application." },
+                            new() { Term = "Step Functions", Description = "Service qui permet d'orchestrer les services AWS pour créer des applications et automatiser des processus." },
+                            new() { Term = "CloudWatch", Description = "Service qui collecte et visualise les journaux, les métriques et les données d'événements en temps réel." },
+                            new() { Term = "LogInsight", Description = "Service de requêtage sur les logs CloudWatch." },
+                            new() { Term = "SNS", Description = "Simple Notification Service : envoie des notifications avec un système « push » entre des applications pilotées par des événements." },
+                            new() { Term = "SQS", Description = "Simple Queue Service : permet d'envoyer, de stocker et de recevoir des messages entre des composants logiciels, quel que soit le volume, sans perdre de messages." },
+                            new() { Term = "EventBridge", Description = "Service d'événements sans serveur qui permet de recevoir, filtrer, planifier, diriger et diffuser des événements." },
+                            new() { Term = "AppConfig", Description = "Service qui permet de configurer, valider et déployer facilement et rapidement les configurations des applications." },
+                            new() { Term = "Kinesis Firehose", Description = "Service qui fournit de manière fiable des données en streaming aux lacs de données, entrepôts de données et services analytiques." },
+                            new() { Term = "QuickSight", Description = "Service de business intelligence sans serveur, natif cloud, le plus populaire." },
+                            new() { Term = "Secrets Manager", Description = "Service qui permet de gérer, récupérer et faire alterner les informations d'identification de base de données, les clés d'API et d'autres secrets tout au long de leur cycle de vie." }
                         }
                     }
                 }
