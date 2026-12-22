@@ -138,7 +138,8 @@ public static class ArchitectureData
     {
         new() { Key = "terminal", Label = "Terminaux (vente / validation / contrôle)" },
         new() { Key = "nexum", Label = "Nexum (validation CBT)" },
-        new() { Key = "udmanager", Label = "UD Manager (donnée consolidée)" }
+        new() { Key = "udmanager", Label = "UD Manager (donnée consolidée)" },
+        new() { Key = "inspection", Label = "Inspection (par élément : PDC → LGT)" }
     };
 
     private static ArchDiagram BuildGeneral() => new()
@@ -583,6 +584,46 @@ public static class ArchitectureData
             {
                 new() { View = "general", NodeId = "udmanager" },
                 new() { View = "general", NodeId = "analytic", Via = "Extraction Analytic (Kinesis)" }
+            }
+        },
+
+        // By element rather than by brick: follows one specific UD type
+        // (Inspection) through its real, full fan-out instead of stopping
+        // at the general "pipeline_sil" block. T_SILR_INSPECTION feeds
+        // three SILR2 tables in parallel (Session, Contrôle, Localisation),
+        // each then continuing 1:1 through SILA to LGT -- a guided
+        // Next/Previous walk is inherently linear, so each branch is
+        // walked in full before jumping back to T_SILR_INSPECTION to start
+        // the next one (those jumps have no edge to highlight, same as any
+        // other cross-view step; everything else on this path does).
+        ["inspection"] = new()
+        {
+            Title = "Inspection : PDC → UD Manager → SIL (Session / Contrôle / Localisation) → LGT",
+            Steps = new List<ArchJourneyStep>
+            {
+                new() { View = "general", NodeId = "terminaux" },
+                new() { View = "general", NodeId = "udmanager", Via = "Contrôles (PDC)" },
+                new() { View = "udm", NodeId = "udm_apigw", Via = "(entrée dans le détail AWS de UD Manager)" },
+                new() { View = "udm", NodeId = "udm_lambda" },
+                new() { View = "udm", NodeId = "udm_s3in" },
+                new() { View = "udm", NodeId = "udm_sqs" },
+                new() { View = "udm", NodeId = "udm_ecs", Via = "déclenche" },
+                new() { View = "udm", NodeId = "udm_archive", Via = "OK" },
+                new() { View = "general", NodeId = "pipeline_bulk", Via = "(retour vue générale) Extraction UD" },
+                new() { View = "sil", NodeId = "sil_bulk", Via = "(entrée dans le détail SIL)" },
+                new() { View = "sil", NodeId = "sil_inspection", Via = "Insertion T_SILR1" },
+                new() { View = "sil", NodeId = "sil2_session", Via = "branche Session" },
+                new() { View = "sil", NodeId = "sila_session" },
+                new() { View = "sil", NodeId = "lgt_session" },
+                new() { View = "sil", NodeId = "sil_inspection", Via = "(retour à Inspection) branche Contrôle" },
+                new() { View = "sil", NodeId = "sil2_controle" },
+                new() { View = "sil", NodeId = "sila_controle" },
+                new() { View = "sil", NodeId = "lgt_controle" },
+                new() { View = "sil", NodeId = "sil_inspection", Via = "(retour à Inspection) branche Localisation" },
+                new() { View = "sil", NodeId = "sil2_localisation" },
+                new() { View = "sil", NodeId = "sila_localisation" },
+                new() { View = "sil", NodeId = "lgt_localisation" },
+                new() { View = "general", NodeId = "kubapay", Via = "Session complète → visible dans KubaPay" }
             }
         }
     };
