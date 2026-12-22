@@ -143,13 +143,13 @@ public static class ArchitectureData
         new() { Key = "terminal", Label = "Terminaux (vente / validation / contrôle)", Group = "Brique" },
         new() { Key = "nexum", Label = "Nexum (validation CBT)", Group = "Brique" },
         new() { Key = "udmanager", Label = "UD Manager (donnée consolidée)", Group = "Brique" },
-        new() { Key = "service", Label = "Service (PDC → LGT)", Group = "Composant" },
-        new() { Key = "stop", Label = "Stop (PDC → LGT)", Group = "Composant" },
-        new() { Key = "validation", Label = "Validation (PDC → LGT)", Group = "Composant" },
-        new() { Key = "inspection", Label = "Inspection (PDC → LGT)", Group = "Composant" },
-        new() { Key = "order", Label = "Order / vente (PDC → LGT)", Group = "Composant" },
-        new() { Key = "orderitem", Label = "Order Item (PDC → LGT)", Group = "Composant" },
-        new() { Key = "orderpayment", Label = "Order Payment (PDC → LGT)", Group = "Composant" }
+        new() { Key = "service", Label = "Service (PDC → Analytic)", Group = "Composant" },
+        new() { Key = "stop", Label = "Stop (PDC → Analytic)", Group = "Composant" },
+        new() { Key = "validation", Label = "Validation (PDC → Analytic)", Group = "Composant" },
+        new() { Key = "inspection", Label = "Inspection (PDC → Analytic)", Group = "Composant" },
+        new() { Key = "order", Label = "Order / vente (PDC → Analytic)", Group = "Composant" },
+        new() { Key = "orderitem", Label = "Order Item (PDC → Analytic)", Group = "Composant" },
+        new() { Key = "orderpayment", Label = "Order Payment (PDC → Analytic)", Group = "Composant" }
     };
 
     private static ArchDiagram BuildGeneral() => new()
@@ -179,10 +179,10 @@ public static class ArchitectureData
             new() { From = "nexum", To = "nexumint", Points = Pts((220,270),(340,270)), Label = "Webhook", LabelX = 280, LabelY = 205 },
             new() { From = "nexumint", To = "nexum", Points = Pts((340,300),(220,300)), Label = "Topologie / tarifs / zones / débrayage", LabelX = 280, LabelY = 365 },
             new() { From = "nexumint", To = "udmanager", Points = Pts((520,285),(560,285),(560,275),(600,275)), Label = "Validation", LabelX = 558, LabelY = 220 },
-            new() { From = "udmanager", To = "pipeline_bulk", Points = Pts((790,190),(990,190)), Label = "Extraction UD", LabelX = 890, LabelY = 180 },
+            new() { From = "udmanager", To = "pipeline_bulk", Points = Pts((790,190),(990,190)), Label = "Extraction UD (legacy)", LabelX = 890, LabelY = 180 },
             new() { From = "pipeline_bulk", To = "pipeline_sil", Points = Pts((1140,190),(1190,190)) },
             new() { From = "pipeline_sil", To = "pipeline_lgt", Points = Pts((1340,190),(1390,190)) },
-            new() { From = "udmanager", To = "analytic", Points = Pts((790,275),(990,275)), Label = "Extraction Analytic", LabelX = 890, LabelY = 265 },
+            new() { From = "udmanager", To = "analytic", Points = Pts((790,275),(990,275)), Label = "Extraction Analytic (majoritaire)", LabelX = 890, LabelY = 265 },
             new() { From = "udmanager", To = "fraud", Points = Pts((790,360),(990,360)), Label = "SNS", LabelX = 890, LabelY = 350 },
             new() { From = "nexum", To = "kubapay", Points = Pts((120,330),(120,445),(480,445),(480,460)), Label = "Distribution / Customer / Media (API)", LabelX = 300, LabelY = 435 },
             new() { From = "pipeline_lgt", To = "kubapay", Points = Pts((1465,230),(1465,520),(750,520)), Dashed = true, Label = "→ KubaPay", LabelX = 1465, LabelY = 378 }
@@ -465,10 +465,10 @@ public static class ArchitectureData
         ["nexum"] = new() { Cat = ArchCategory.Nexum, Title = "Nexum", Text = "Partenaire d'interopérabilité (CBT). Reçoit de Kuba la gamme tarifaire, la topologie (GTFS), les zones et les dates de débrayage pour reproduire le comportement attendu, et remonte ses propres validations. Expose aussi des API de distribution, gestion client et médias." },
         ["nexumint"] = new() { Cat = ArchCategory.Integration, Title = "NexumIntegration (AWS)", Detail = "nexum", Text = "Brique AWS côté Kuba (pas chez Nexum) qui fait le pont dans les deux sens : récupère les validations Nexum par webhook et les consolide pour UD Manager, et synchronise vers Nexum la gamme tarifaire, la topologie et les zones à partir du kubacache." },
         ["udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Point d'entrée central de toutes les UD (ventes, validations, contrôles), quelle que soit leur source. Dédoublonne, valide et consolide chaque UD avant de la distribuer vers les pipelines en aval." },
-        ["pipeline_bulk"] = new() { Cat = ArchCategory.Pipeline, Title = "Bulk", Detail = "sil", DetailSelect = "sil_bulk", Text = "Télécharge les UD extraites par UD Manager (datalake/ExtractionXML) et les range dans les 7 tables brutes T_SILR1, par type (service, stop, validation, inspection, order...). Première étape de la pipeline historique de reconstruction de session." },
-        ["pipeline_sil"] = new() { Cat = ArchCategory.Pipeline, Title = "SIL", Detail = "sil", DetailSelect = "sil2_session", Text = "Reconstruit la session complète à partir des tables brutes : T_SILR1 → T_SILR2 (table tampon) → T_SILA (session validée, prête pour LGT). Le mapping exact (quelle table source alimente quelle table de session) est visible dans le détail AWS." },
-        ["pipeline_lgt"] = new() { Cat = ArchCategory.Pipeline, Title = "Logitran (LGT)", Detail = "sil", DetailSelect = "lgt_session", Text = "Tables finales T_(LGT) : la session reconstruite par SIL, complète et unique, prête à être lue -- notamment par KubaPay." },
-        ["analytic"] = new() { Cat = ArchCategory.Report, Title = "Analytic → Redshift → QuickSight", Text = "Extraction en flux continu (Kinesis Firehose, un flux par type d'UD) de chaque UD consolidée vers des tables temporaires puis finales dans Redshift, exploitées ensuite dans QuickSight. Les comptes mono-tenant alimentent les mêmes flux Firehose partagés. (Architecture cible documentée \"Next Architecture\" — à confirmer si pleinement en production.)" },
+        ["pipeline_bulk"] = new() { Cat = ArchCategory.Pipeline, Title = "Bulk", Detail = "sil", DetailSelect = "sil_bulk", Text = "Télécharge les UD extraites par UD Manager (datalake/ExtractionXML) et les range dans les 7 tables brutes T_SILR1, par type (service, stop, validation, inspection, order...). Première étape de la pipeline historique de reconstruction de session -- en KP1.2, elle ne traite plus qu'une minorité des flux, l'essentiel partant désormais directement vers Analytic." },
+        ["pipeline_sil"] = new() { Cat = ArchCategory.Pipeline, Title = "SIL", Detail = "sil", DetailSelect = "sil2_session", Text = "Reconstruit la session complète à partir des tables brutes : T_SILR1 → T_SILR2 (table tampon) → T_SILA (session validée, prête pour LGT). Le mapping exact (quelle table source alimente quelle table de session) est visible dans le détail AWS. Pipeline historique, minoritaire en KP1.2." },
+        ["pipeline_lgt"] = new() { Cat = ArchCategory.Pipeline, Title = "Logitran (LGT)", Detail = "sil", DetailSelect = "lgt_session", Text = "Tables finales T_(LGT) : la session reconstruite par SIL, complète et unique, prête à être lue -- notamment par KubaPay. En KP1.2, LGT ne reçoit plus qu'une minorité des UD ; Analytic est devenu le chemin majoritaire." },
+        ["analytic"] = new() { Cat = ArchCategory.Report, Title = "Analytic → Redshift → QuickSight", Text = "Extraction en flux continu (Kinesis Firehose, un flux par type d'UD) de chaque UD consolidée vers des tables temporaires puis finales dans Redshift, exploitées ensuite dans QuickSight. Les comptes mono-tenant alimentent les mêmes flux Firehose partagés. En KP1.2, c'est le chemin majoritaire pour la donnée consolidée -- la pipeline historique Bulk/SIL/LGT ne traite plus qu'une minorité des flux." },
         ["fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude. Titan traite séparément les PV et images de contrôle (relais Concentrateur public ↔ Serveur Flow ↔ S3 ↔ Titan), voir le détail KubaPay." },
         ["kubapay"] = new() { Cat = ArchCategory.KubaPay, Title = "KubaPay", Detail = "kubapay", DetailSelect = "kp_webhook", Text = "Le back-office produit : une fois l'UD distribuée par la Queue SNS, le domaine Financial l'archive et déclenche les événements métier (Finance : order.received ; Contract : validation.received). Un WebHook interne redistribue ensuite ces événements vers Titan (ventes), CCH (répartition des recettes) et Compensation." },
 
@@ -543,14 +543,18 @@ public static class ArchitectureData
         ["lgt_localisation_vas"] = new() { Cat = ArchCategory.Pipeline, Title = "T_LOCALISATION_VAS", Text = "Localisation VAS complète, visible dans KubaPay." }
     };
 
-    // Builds an "element" journey: one UD type, from the terminal all the
-    // way to LGT, through its real fan-out in the SIL view rather than the
-    // general view's single "pipeline_sil" block. silrNode is the T_SILR1
-    // table (e.g. "sil_inspection"); each branch is one of its SILR2
-    // targets, walked to LGT before jumping back to silrNode to start the
-    // next one (a linear Next/Previous walk can't show a fan-out any other
-    // way). The jump-back steps have no edge to highlight, same as any
-    // other cross-view step; every other hop here does.
+    // Builds an "element" journey: one UD type, from the terminal onward.
+    // Analytic comes right after the archive, as the majority path in
+    // KubaPay 1.2 -- the SIL/Bulk/LGT pipeline that follows is real (its
+    // own real fan-out for this element, in the SIL view, rather than the
+    // general view's single "pipeline_sil" block) but is the minority,
+    // legacy remainder, not the default destination. silrNode is the
+    // T_SILR1 table (e.g. "sil_inspection"); each branch is one of its
+    // SILR2 targets, walked to LGT before jumping back to silrNode to
+    // start the next one (a linear Next/Previous walk can't show a
+    // fan-out any other way). The jump-back steps have no edge to
+    // highlight, same as any other cross-view step; every other hop here
+    // does.
     private static ArchJourney
     ElementJourney(
         string title,
@@ -568,7 +572,8 @@ public static class ArchitectureData
             new() { View = "udm", NodeId = "udm_sqs" },
             new() { View = "udm", NodeId = "udm_ecs", Via = "déclenche" },
             new() { View = "udm", NodeId = "udm_archive", Via = "OK" },
-            new() { View = "general", NodeId = "pipeline_bulk", Via = "(retour vue générale) Extraction UD" },
+            new() { View = "general", NodeId = "analytic", Via = "(retour vue générale) Extraction Analytic — chemin majoritaire en KP1.2" },
+            new() { View = "general", NodeId = "pipeline_bulk", Via = "(en parallèle depuis l'archive, chemin minoritaire / legacy en KP1.2) Extraction UD" },
             new() { View = "sil", NodeId = "sil_bulk", Via = "(entrée dans le détail SIL)" },
             new() { View = "sil", NodeId = silrNode, Via = "Insertion T_SILR1" }
         };
@@ -587,7 +592,7 @@ public static class ArchitectureData
             steps.Add(new() { View = "sil", NodeId = lgt });
         }
 
-        steps.Add(new() { View = "general", NodeId = "kubapay", Via = "Session complète → visible dans KubaPay" });
+        steps.Add(new() { View = "general", NodeId = "kubapay", Via = "(chemin legacy) Session complète → visible dans KubaPay" });
 
         return new ArchJourney { Title = title, Steps = steps };
     }
@@ -596,7 +601,7 @@ public static class ArchitectureData
     {
         ["terminal"] = new()
         {
-            Title = "Terminaux → UD Manager → Bulk → SIL → LGT → KubaPay",
+            Title = "Terminaux → UD Manager → Analytic (puis Bulk → SIL → LGT → KubaPay, legacy)",
             Steps = new List<ArchJourneyStep>
             {
                 new() { View = "general", NodeId = "terminaux" },
@@ -607,15 +612,16 @@ public static class ArchitectureData
                 new() { View = "udm", NodeId = "udm_sqs" },
                 new() { View = "udm", NodeId = "udm_ecs", Via = "déclenche" },
                 new() { View = "udm", NodeId = "udm_archive", Via = "OK" },
-                new() { View = "general", NodeId = "pipeline_bulk", Via = "(retour vue générale) Extraction UD" },
+                new() { View = "general", NodeId = "analytic", Via = "(retour vue générale) Extraction Analytic — chemin majoritaire en KP1.2" },
+                new() { View = "general", NodeId = "pipeline_bulk", Via = "(en parallèle depuis l'archive, chemin minoritaire / legacy en KP1.2) Extraction UD" },
                 new() { View = "general", NodeId = "pipeline_sil" },
                 new() { View = "general", NodeId = "pipeline_lgt" },
-                new() { View = "general", NodeId = "kubapay", Via = "Session complète → visible dans KubaPay" }
+                new() { View = "general", NodeId = "kubapay", Via = "(chemin legacy) Session complète → visible dans KubaPay" }
             }
         },
         ["nexum"] = new()
         {
-            Title = "Nexum → NexumIntegration → UD Manager → KubaPay",
+            Title = "Nexum → NexumIntegration → UD Manager → Analytic (puis KubaPay, legacy)",
             Steps = new List<ArchJourneyStep>
             {
                 new() { View = "general", NodeId = "nexum" },
@@ -630,10 +636,11 @@ public static class ArchitectureData
                 new() { View = "nexum", NodeId = "ni_valsend" },
                 new() { View = "nexum", NodeId = "ni_udm" },
                 new() { View = "general", NodeId = "udmanager", Via = "(retour vue générale) devient une UD consolidée" },
-                new() { View = "general", NodeId = "pipeline_bulk", Via = "Extraction UD" },
+                new() { View = "general", NodeId = "analytic", Via = "Extraction Analytic — chemin majoritaire en KP1.2" },
+                new() { View = "general", NodeId = "pipeline_bulk", Via = "(en parallèle depuis l'archive, chemin minoritaire / legacy en KP1.2) Extraction UD" },
                 new() { View = "general", NodeId = "pipeline_sil" },
                 new() { View = "general", NodeId = "pipeline_lgt" },
-                new() { View = "general", NodeId = "kubapay", Via = "Session complète → visible dans KubaPay" }
+                new() { View = "general", NodeId = "kubapay", Via = "(chemin legacy) Session complète → visible dans KubaPay" }
             }
         },
         ["udmanager"] = new()
@@ -651,13 +658,13 @@ public static class ArchitectureData
         // stopping at the general "pipeline_sil" block. See ElementJourney
         // for how a fan-out is walked with a linear Next/Previous.
         ["service"] = ElementJourney(
-            "Service : PDC → UD Manager → SIL → LGT",
+            "Service : PDC → UD Manager → Analytic (puis SIL → LGT, legacy)",
             "Fin de service",
             "sil_service",
             ("sil2_session", "sila_session", "lgt_session", "Table tampon de session")),
 
         ["stop"] = ElementJourney(
-            "Stop : PDC → UD Manager → SIL (Session / Arrêt / Mission) → LGT",
+            "Stop : PDC → UD Manager → Analytic (puis SIL Session / Arrêt / Mission → LGT, legacy)",
             "Passages aux arrêts",
             "sil_stop",
             ("sil2_session", "sila_session", "lgt_session", "branche Session"),
@@ -671,7 +678,7 @@ public static class ArchitectureData
         // rather than built from ElementJourney.
         ["validation"] = new()
         {
-            Title = "Validation : PDC → UD Manager → SIL (Transaction / Session / Mission / Arrêt) → LGT",
+            Title = "Validation : PDC → UD Manager → Analytic (puis SIL Transaction / Session / Mission / Arrêt → LGT, legacy)",
             Steps = new List<ArchJourneyStep>
             {
                 new() { View = "general", NodeId = "terminaux" },
@@ -682,7 +689,8 @@ public static class ArchitectureData
                 new() { View = "udm", NodeId = "udm_sqs" },
                 new() { View = "udm", NodeId = "udm_ecs", Via = "déclenche" },
                 new() { View = "udm", NodeId = "udm_archive", Via = "OK" },
-                new() { View = "general", NodeId = "pipeline_bulk", Via = "(retour vue générale) Extraction UD" },
+                new() { View = "general", NodeId = "analytic", Via = "(retour vue générale) Extraction Analytic — chemin majoritaire en KP1.2" },
+                new() { View = "general", NodeId = "pipeline_bulk", Via = "(en parallèle depuis l'archive, chemin minoritaire / legacy en KP1.2) Extraction UD" },
                 new() { View = "sil", NodeId = "sil_bulk", Via = "(entrée dans le détail SIL)" },
                 new() { View = "sil", NodeId = "sil_validation", Via = "Insertion T_SILR1" },
                 new() { View = "sil", NodeId = "sil2_transaction", Via = "branche Transaction" },
@@ -703,12 +711,12 @@ public static class ArchitectureData
                 new() { View = "sil", NodeId = "sil2_arret" },
                 new() { View = "sil", NodeId = "sila_arret" },
                 new() { View = "sil", NodeId = "lgt_arret" },
-                new() { View = "general", NodeId = "kubapay", Via = "Session complète → visible dans KubaPay" }
+                new() { View = "general", NodeId = "kubapay", Via = "(chemin legacy) Session complète → visible dans KubaPay" }
             }
         },
 
         ["inspection"] = ElementJourney(
-            "Inspection : PDC → UD Manager → SIL (Session / Contrôle / Localisation) → LGT",
+            "Inspection : PDC → UD Manager → Analytic (puis SIL Session / Contrôle / Localisation → LGT, legacy)",
             "Contrôles (PDC)",
             "sil_inspection",
             ("sil2_session", "sila_session", "lgt_session", "branche Session"),
@@ -716,7 +724,7 @@ public static class ArchitectureData
             ("sil2_localisation", "sila_localisation", "lgt_localisation", "(retour à Inspection) branche Localisation")),
 
         ["order"] = ElementJourney(
-            "Order / vente : PDC → UD Manager → SIL (Facture / Localisation VAS / Session) → LGT",
+            "Order / vente : PDC → UD Manager → Analytic (puis SIL Facture / Localisation VAS / Session → LGT, legacy)",
             "Commandes (ventes)",
             "sil_order",
             ("sil2_facture", "sila_facture", "lgt_facture", "branche Facture"),
@@ -724,7 +732,7 @@ public static class ArchitectureData
             ("sil2_session", "sila_session", "lgt_session", "(retour à Order) branche Session")),
 
         ["orderitem"] = ElementJourney(
-            "Order Item : PDC → UD Manager → SIL (Ligne de facture / Facture / Localisation VAS) → LGT",
+            "Order Item : PDC → UD Manager → Analytic (puis SIL Ligne de facture / Facture / Localisation VAS → LGT, legacy)",
             "Articles de commande",
             "sil_order_item",
             ("sil2_ligne_facture", "sila_ligne_facture", "lgt_ligne_facture", "branche Ligne de facture"),
@@ -732,7 +740,7 @@ public static class ArchitectureData
             ("sil2_localisation_vas", "sila_localisation_vas", "lgt_localisation_vas", "(retour à Order Item) branche Localisation VAS")),
 
         ["orderpayment"] = ElementJourney(
-            "Order Payment : PDC → UD Manager → SIL (Détail montant / Facture / Localisation VAS) → LGT",
+            "Order Payment : PDC → UD Manager → Analytic (puis SIL Détail montant / Facture / Localisation VAS → LGT, legacy)",
             "Paiements de commande",
             "sil_order_payment",
             ("sil2_detail_montant", "sila_detail_montant", "lgt_detail_montant", "branche Détail montant"),
