@@ -83,77 +83,20 @@ public class ArchitectureCardLabelsService
         return result;
     }
 
-    // The ":title"/":description" keys that override the right-hand panel
-    // are deliberately left out of the seed (see SeedContent's comment),
-    // so a freshly opened file has nothing to show for them -- there is
-    // no key there to find and edit. Called when the user asks to edit a
-    // specific node's panel, this adds that node's two keys, pre-filled
-    // with what is currently shown (the compiled-in default, or whatever
-    // override already applies), so the file has something to open to.
-    // A key the user already has is left untouched.
-    public void
-    EnsurePanelKeys(
-        string nodeId,
-        string defaultTitle,
-        string defaultText)
-    {
-        var filePath = LabelsFile;
-
-        if (!File.Exists(filePath))
-        {
-            return;
-        }
-
-        try
-        {
-            var documentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
-
-            if (JsonNode.Parse(File.ReadAllText(filePath), documentOptions: documentOptions) is not JsonObject root)
-            {
-                return;
-            }
-
-            var changed = false;
-            var titleKey = nodeId + ":title";
-            var descriptionKey = nodeId + ":description";
-
-            if (!root.ContainsKey(titleKey))
-            {
-                root[titleKey] = defaultTitle;
-                changed = true;
-            }
-
-            if (!root.ContainsKey(descriptionKey))
-            {
-                root[descriptionKey] = defaultText;
-                changed = true;
-            }
-
-            if (changed)
-            {
-                File.WriteAllText(
-                    filePath,
-                    root.ToJsonString(
-                        new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.Error("ArchitectureCardLabelsService: failed to add panel keys.", ex);
-        }
-    }
-
-    // Mirrors EnsurePanelKeys, but for the raw card/arrow labels instead
-    // of a panel's title/description: the seed file only lists what
-    // shipped with the app, and deliberately skips whole views on
-    // purpose (see SeedContent's comment on the SIL view) or simply
-    // hasn't caught up yet with a node/edge added since the user's file
-    // was first created -- either way, that key has nothing to find and
-    // edit. Called with the view currently on screen, this adds every
-    // one of its nodes' and edges' own keys, pre-filled with what is
-    // currently shown, the moment someone opens the file from there. A
-    // key the user already has -- custom or previously seeded -- is
-    // never touched.
+    // The seed file only lists what shipped with the app, and
+    // deliberately skips whole views on purpose (see SeedContent's
+    // comment on the SIL view) or simply hasn't caught up yet with a
+    // node/edge added since the user's file was first created; the
+    // ":title"/":description" keys that override the right-hand panel
+    // are left out of the seed altogether, for every node, not just new
+    // ones. Either way, that key has nothing to find and edit. Called
+    // with the view currently on screen, this adds every one of its
+    // nodes' and edges' own keys, AND every one of those nodes'
+    // ":title"/":description" panel keys (for whichever node currently
+    // has a Descriptions entry), pre-filled with what is currently
+    // shown, the moment someone opens the file from there -- not just
+    // the single node whose panel happens to be open. A key the user
+    // already has -- custom or previously seeded -- is never touched.
     public void
     EnsureViewKeys(
         ArchDiagram view)
@@ -181,6 +124,26 @@ public class ArchitectureCardLabelsService
                 if (!root.ContainsKey(node.Id))
                 {
                     root[node.Id] = node.Label;
+                    changed = true;
+                }
+
+                if (!ArchitectureData.Descriptions.TryGetValue(node.Id, out var description))
+                {
+                    continue;
+                }
+
+                var titleKey = node.Id + ":title";
+                var descriptionKey = node.Id + ":description";
+
+                if (!root.ContainsKey(titleKey))
+                {
+                    root[titleKey] = description.Title;
+                    changed = true;
+                }
+
+                if (!root.ContainsKey(descriptionKey))
+                {
+                    root[descriptionKey] = description.Text;
                     changed = true;
                 }
             }
