@@ -3,6 +3,15 @@
   <PropertyGroup>
     <OutputName>KubaToolKit</OutputName>
     <DefineConstants>PublishDir=$(PublishDir);ProductVersion=$(ProductVersion)</DefineConstants>
+
+    <!-- ICE38 flags every harvested file's component for not using an
+         HKCU registry key as its KeyPath. It's a real check for a per-machine
+         package that writes into a user profile by mistake, but a known
+         false positive for a package that is genuinely Scope="perUser"
+         end to end, like this one. Hand-adding a registry KeyPath to each
+         of the dozens of harvested files isn't practical and trades this
+         for other ICE failures instead. -->
+    <SuppressIces>ICE38</SuppressIces>
   </PropertyGroup>
 
 </Project>
