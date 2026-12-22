@@ -776,6 +776,15 @@ public partial class ApiClientView
         SyncUrlFromParams();
     }
 
+    // Called by MainWindow after a global config import (ConfigExportWindow)
+    // writes new collection/environment files straight to disk -- this
+    // view's own tree was already loaded once at construction and never
+    // watches the folder, so without this a colleague importing fresh
+    // wouldn't see anything new until restarting the app.
+    public void
+    ReloadAfterExternalImport() =>
+        LoadCollectionsAndEnvironments();
+
     private void
     LoadCollectionsAndEnvironments(
         string? reselectEnvironmentName = null)

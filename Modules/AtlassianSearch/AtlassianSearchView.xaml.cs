@@ -71,6 +71,22 @@ public partial class AtlassianSearchView
         LoadIncidents();
     }
 
+    // Called by MainWindow after a global config import (ConfigExportWindow)
+    // reports it wrote something -- that import writes straight to disk
+    // (settings file, Incidents folder), bypassing this view's own
+    // in-memory copies loaded once back in the constructor. Reloads the
+    // same things the constructor loads, minus the live Jira lookups call
+    // (those depend on API connectivity, not imported local data).
+    public void
+    ReloadAfterExternalImport()
+    {
+        _settings = _settingsService.Load();
+
+        UpdateStatusForMissingSettings();
+
+        LoadIncidents();
+    }
+
     // Called by MainWindow whenever the main nav's Profile combo changes
     // (or, on startup/tab switch, to push its current value) so Project
     // Info always reflects whatever profile is already selected elsewhere

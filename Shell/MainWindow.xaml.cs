@@ -305,6 +305,12 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
         var window = new ConfigExportWindow { Owner = this };
 
         window.ShowDialog();
+
+        if (window.ImportedSomething)
+        {
+            _atlassianSearchView.ReloadAfterExternalImport();
+            _apiClientView.ReloadAfterExternalImport();
+        }
     }
 
     private void

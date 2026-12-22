@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!--
+    Per-user install (no admin elevation): KubaToolKit's own UpdateService
+    already overwrites its install directory in place via robocopy with no
+    elevation, so the install location has to be user-writable without
+    admin rights -- %LocalAppData%\KubaToolKit matches that assumption.
+
+    UpgradeCode below is fixed forever: changing it would make Windows
+    treat every future version as an unrelated product instead of an
+    upgrade of this one. Generated once; never change it.
+  -->
+  <Package
+      Name="KubaToolKit"
+      Manufacturer="Kuba"
+      Version="$(var.ProductVersion)"
+      UpgradeCode="113130BB-FD66-46B0-A201-462C886765A8"
+      Scope="perUser">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of KubaToolKit is already installed." />
+
+    <Icon Id="AppIcon" SourceFile="..\Assets\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="KubaToolKit">
+        <Files Include="$(var.PublishDir)\**" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="ApplicationShortcut" Guid="*">
+        <Shortcut
+            Id="ApplicationStartMenuShortcut"
+            Name="KubaToolKit"
+            Target="[INSTALLFOLDER]KubaToolKit.exe"
+            WorkingDirectory="INSTALLFOLDER"
+            Icon="AppIcon" />
+        <RemoveFolder Id="CleanUpShortcut" Directory="ProgramMenuFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Kuba\KubaToolKit" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+  </Package>
+</Wix>

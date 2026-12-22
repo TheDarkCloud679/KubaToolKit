@@ -74,6 +74,29 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path publish\* -DestinationPath KubaToolKit.zip
 
+      # The zip above is what UpdateService self-updates existing installs
+      # from (it looks for the first .zip release asset); this .msi is for
+      # a colleague's first-ever install -- a proper per-user installer
+      # (Start Menu shortcut, clean uninstall, upgrades in place) instead
+      # of them unzipping the runtime by hand into some folder themselves.
+      # Best-effort: a WiX authoring mistake must never block the zip
+      # release UpdateService's self-update depends on. continue-on-error
+      # keeps the job's own conclusion green either way -- check this
+      # step's own outcome (not just the run's) when verifying a release
+      # that's expected to carry a new/changed installer.
+      - name: Install WiX
+        if: steps.check.outputs.skip == 'false'
+        continue-on-error: true
+        run: dotnet tool install --global wix --version 5.0.2
+
+      - name: Build installer
+        if: steps.check.outputs.skip == 'false'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $publishDir = (Resolve-Path publish).Path
+          dotnet build Installer\Installer.wixproj -c Release -p:PublishDir="$publishDir" -p:ProductVersion=${{ steps.version.outputs.version }} -o installer-out
+
       - name: Create tag and GitHub Release
         if: steps.check.outputs.skip == 'false'
         env:
@@ -81,4 +104,8 @@ jobs:
         shell: pwsh
         run: |
           $tag = "v${{ steps.version.outputs.version }}"
-          gh release create $tag KubaToolKit.zip --title $tag --generate-notes
+          $assets = @("KubaToolKit.zip")
+          if (Test-Path "installer-out\KubaToolKit.msi") {
+            $assets += "installer-out\KubaToolKit.msi"
+          }
+          gh release create $tag @assets --title $tag --generate-notes

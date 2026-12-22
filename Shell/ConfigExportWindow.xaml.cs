@@ -10,6 +10,15 @@ public partial class ConfigExportWindow
 {
     private readonly ConfigExportService _service = new();
 
+    // The views that show this imported data (Atlassian Library, API
+    // Client collections/environments...) were already constructed at app
+    // startup and loaded their own in-memory copy once -- importing here
+    // writes straight to disk underneath them, so without this, a colleague
+    // doing a fresh import would see nothing change until they restarted
+    // the app. MainWindow checks this after the dialog closes and reloads
+    // the affected views from disk.
+    public bool ImportedSomething { get; private set; }
+
     public ConfigExportWindow()
     {
         InitializeComponent();
@@ -68,6 +77,8 @@ public partial class ConfigExportWindow
         try
         {
             var summary = _service.Import(dialog.FileName, ConfirmOverwriteCollection);
+
+            ImportedSomething = true;
 
             AppMessageBox.Show(summary.ToDisplayText(), "Import configuration");
         }
