@@ -530,13 +530,12 @@ ClearSearchRoot(
     // load at once (no more "Load more"), the instant, no-AWS-call filter
     // below already covers searching by name, and "Search content..."
     // covers going beyond this one folder when that's genuinely needed.
+    // No message box here on purpose: it read as "search is broken"
+    // rather than "search moved" -- jumping straight into the filter box
+    // is the whole redirect, nothing to interrupt it for.
     public void
     RedirectToLocalFilter()
     {
-        AppMessageBox.Show(
-            "Use the filter box below the toolbar to search within this folder's files.",
-            "Search in S3 Explorer");
-
         S3FilterTextBox.Focus();
 
         S3FilterTextBox.SelectAll();

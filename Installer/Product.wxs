@@ -4,7 +4,7 @@
     Per-user install (no admin elevation): KubaToolKit's own UpdateService
     already overwrites its install directory in place via robocopy with no
     elevation, so the install location has to be user-writable without
-    admin rights -- %LocalAppData%\KubaToolKit matches that assumption.
+    admin rights, so %LocalAppData%\KubaToolKit matches that assumption.
 
     UpgradeCode below is fixed forever: changing it would make Windows
     treat every future version as an unrelated product instead of an
