@@ -130,7 +130,8 @@ public static class ArchitectureData
         ["general"] = "udmanager",
         ["udm"] = "udm_ecs",
         ["nexum"] = "ni_valproc",
-        ["sil"] = "sil2_session"
+        ["sil"] = "sil2_session",
+        ["kubapay"] = "kp_webhook"
     };
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
@@ -158,7 +159,7 @@ public static class ArchitectureData
             new() { Id = "pipeline_lgt", X = 1390, Y = 150, W = 150, H = 80, Cat = ArchCategory.Pipeline, Label = "Logitran (LGT)", Detail = "sil", DetailSelect = "lgt_session" },
             new() { Id = "analytic", X = 990, Y = 235, W = 260, H = 80, Cat = ArchCategory.Report, Label = "Analytic → Redshift\n→ QuickSight" },
             new() { Id = "fraud", X = 990, Y = 320, W = 260, H = 80, Cat = ArchCategory.Fraud, Label = "Fraud" },
-            new() { Id = "kubapay", X = 330, Y = 460, W = 420, H = 110, Cat = ArchCategory.KubaPay, Label = "KubaPay\nContract · Finance · WebHook · Titan · CCH · Compensation" }
+            new() { Id = "kubapay", X = 330, Y = 460, W = 420, H = 110, Cat = ArchCategory.KubaPay, Label = "KubaPay\nContract · Finance · WebHook · Titan · CCH · Compensation", Detail = "kubapay", DetailSelect = "kp_webhook" }
         },
         Edges = new List<ArchEdge>
         {
@@ -406,12 +407,44 @@ public static class ArchitectureData
         };
     }
 
+    // KubaPay's own back-office pipeline, picking up where the general
+    // view's "udmanager -> fraud: SNS" edge leaves off: once a consolidated
+    // UD is distributed by that SNS topic, the Financial branch stores it
+    // and raises the business events (Finance: order.received; Contract:
+    // validation.received) that WebHook then redistributes to its
+    // subscribers. Sourced directly from Confluence pages documenting this
+    // exact pipeline (DynamoDB table names, the CchIntegration Lambda, the
+    // S3 financialdomain bucket layout), not reconstructed from memory.
+    private static ArchDiagram BuildKubapay() => new()
+    {
+        Key = "kubapay",
+        Title = "KubaPay — back-office",
+        W = 940,
+        H = 420,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "kp_financial", X = 20, Y = 160, W = 240, H = 130, Cat = ArchCategory.Integration, Label = "S3 financialdomain\nOrder / Validation" },
+            new() { Id = "kp_webhook", X = 320, Y = 160, W = 260, H = 130, Cat = ArchCategory.Hub, Label = "WebHook\nDynamoDB Webhook-Event / -Subscription" },
+            new() { Id = "kp_cch", X = 660, Y = 20, W = 260, H = 100, Cat = ArchCategory.Report, Label = "CCH" },
+            new() { Id = "kp_titan", X = 660, Y = 160, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Titan" },
+            new() { Id = "kp_compensation", X = 660, Y = 300, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Compensation" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "kp_financial", To = "kp_webhook", Points = Pts((260,225),(320,225)), Label = "order.received / validation.received", LabelX = 290, LabelY = 205 },
+            new() { From = "kp_webhook", To = "kp_cch", Points = Pts((580,195),(620,195),(620,70),(660,70)), Label = "CchIntegration (Lambda)", LabelX = 620, LabelY = 150 },
+            new() { From = "kp_webhook", To = "kp_titan", Points = Pts((580,225),(660,225)), Label = "Titan vente", LabelX = 605, LabelY = 245 },
+            new() { From = "kp_webhook", To = "kp_compensation", Points = Pts((580,255),(620,255),(620,350),(660,350)) }
+        }
+    };
+
     public static readonly IReadOnlyDictionary<string, ArchDiagram> Views = new Dictionary<string, ArchDiagram>
     {
         ["general"] = BuildGeneral(),
         ["udm"] = BuildUdm(),
         ["nexum"] = BuildNexum(),
-        ["sil"] = BuildSil()
+        ["sil"] = BuildSil(),
+        ["kubapay"] = BuildKubapay()
     };
 
     public static readonly IReadOnlyDictionary<string, ArchDescription> Descriptions = new Dictionary<string, ArchDescription>
@@ -425,8 +458,8 @@ public static class ArchitectureData
         ["pipeline_sil"] = new() { Cat = ArchCategory.Pipeline, Title = "SIL", Detail = "sil", DetailSelect = "sil2_session", Text = "Reconstruit la session complète à partir des tables brutes : T_SILR1 → T_SILR2 (table tampon) → T_SILA (session validée, prête pour LGT). Le mapping exact (quelle table source alimente quelle table de session) est visible dans le détail AWS." },
         ["pipeline_lgt"] = new() { Cat = ArchCategory.Pipeline, Title = "Logitran (LGT)", Detail = "sil", DetailSelect = "lgt_session", Text = "Tables finales T_(LGT) : la session reconstruite par SIL, complète et unique, prête à être lue -- notamment par KubaPay." },
         ["analytic"] = new() { Cat = ArchCategory.Report, Title = "Analytic → Redshift → QuickSight", Text = "Extraction en flux continu (Kinesis Firehose, un flux par type d'UD) de chaque UD consolidée vers des tables temporaires puis finales dans Redshift, exploitées ensuite dans QuickSight. Les comptes mono-tenant alimentent les mêmes flux Firehose partagés. (Architecture cible documentée \"Next Architecture\" — à confirmer si pleinement en production.)" },
-        ["fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude." },
-        ["kubapay"] = new() { Cat = ArchCategory.KubaPay, Title = "KubaPay", Text = "Le back-office produit : Contract et Finance génèrent des commandes qui transitent par un WebHook interne vers Titan (ticketing), CCH (intégration comptable) et Compensation. Dialogue aussi avec Nexum pour la distribution, les clients et les médias." },
+        ["fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude. Titan traite séparément les PV et images de contrôle (relais Concentrateur public ↔ Serveur Flow ↔ S3 ↔ Titan), voir le détail KubaPay." },
+        ["kubapay"] = new() { Cat = ArchCategory.KubaPay, Title = "KubaPay", Detail = "kubapay", DetailSelect = "kp_webhook", Text = "Le back-office produit : une fois l'UD distribuée par la Queue SNS, le domaine Financial l'archive et déclenche les événements métier (Finance : order.received ; Contract : validation.received). Un WebHook interne redistribue ensuite ces événements vers Titan (ventes), CCH (répartition des recettes) et Compensation." },
 
         ["udm_sources"] = new() { Cat = ArchCategory.Source, Title = "Sources", Text = "Terminaux, Nexum (côté NexumIntegration) et WS Vente appellent chacun leur propre API Gateway." },
         ["udm_apigw"] = new() { Cat = ArchCategory.Integration, Title = "API Gateway", Text = "DataIntegration-API (terminaux, WS Vente) et DataIntegrationPrivate-API (Nexum, eO) : un point d'entrée HTTP par type de source. Remplace une architecture plus ancienne (URI vers SQS directement) depuis simplifiée." },
@@ -447,6 +480,12 @@ public static class ArchitectureData
         ["ni_relay"] = new() { Cat = ArchCategory.Integration, Title = "Relais S3 → SQS (sending)", Text = "Même mécanisme que côté réception, cette fois pour préparer l'envoi vers UD Manager." },
         ["ni_valsend"] = new() { Cat = ArchCategory.Integration, Title = "Lambda Valid.Sending", Text = "Envoie la validation consolidée à UD Manager. Succès → Out/OK, échec → Out/KO." },
         ["ni_udm"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "La validation Nexum devient une UD comme une autre : dédoublonnée et consolidée avec le reste." },
+
+        ["kp_financial"] = new() { Cat = ArchCategory.Integration, Title = "S3 financialdomain", Text = "Une fois l'UD consolidée distribuée par la Queue SNS, la branche Financial l'archive ici : dossier Order pour un achat de titre/média, dossier Validation pour l'usage sur un équipement embarqué, classés par année/mois/jour. Ce dépôt déclenche les événements métier du domaine Finance (order.received) et du domaine Contract (validation.received)." },
+        ["kp_webhook"] = new() { Cat = ArchCategory.Hub, Title = "WebHook", Text = "Reçoit les événements métier (Finance : order.received ; Contract : validation.received, à terme distribution.received et StatusChanged ; Fraud : inspection.received à terme) et les redistribue aux abonnés listés dans la table Webhook-Subscription. Abonnés internes déjà en place : CCH, Titan, Compensation. Des abonnés externes (applications M-Ticket, Transway...) sont prévus, avec abonnement authentifié par OAuth2 et chaque message signé (HMAC, en-tête X-Signature-Key)." },
+        ["kp_cch"] = new() { Cat = ArchCategory.Report, Title = "CCH", Text = "Répartition des recettes entre opérateurs/exploitants, dans son propre compte AWS (CloudWatch, portail web « Suivi / Commandes »). Reçoit les événements de vente et de validation via WebHook, par l'intermédiaire de la Lambda CchIntegration." },
+        ["kp_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Text = "Deux rôles distincts : reçoit les ventes via WebHook (« Titan vente ») ; et traite séparément, pour la fraude, les PV et images de contrôle via un relais Concentrateur public ↔ Serveur Flow ↔ S3 ↔ Titan (imports : images PV, fichier fraudeurs, PV à régler ; exports : PV émis/réglés, inspections, base fraudeurs)." },
+        ["kp_compensation"] = new() { Cat = ArchCategory.KubaPay, Title = "Compensation", Text = "Abonné interne du WebHook, au même titre que CCH et Titan. Pas de détail fonctionnel documenté à ce jour." },
 
         ["sil_bulk"] = new() { Cat = ArchCategory.Pipeline, Title = "Bulk", Text = "Télécharge les fichiers XML extraits par UD Manager (datalake/ExtractionXML), puis insère leur contenu dans les 7 tables T_SILR1. Succès → ArchiveFolder, échec → ErrorFolder. Pour les UD de vente/validation/contrôle, tout vient de UD Manager : plus rien n'arrive directement de Prepare+." },
         ["sil_service"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_SERVICE", Text = "Données brutes de fin de service (début/fin, véhicule, agent). Alimente la reconstruction de la session." },

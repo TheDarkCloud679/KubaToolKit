@@ -1009,7 +1009,7 @@ public partial class ArchitectureView
                         Terms = new List<ModuleHelpTerm>
                         {
                             new() { Term = "Vue libre", Description = "Cliquer sur n'importe quel bloc affiche son rôle dans le panneau de droite." },
-                            new() { Term = "Détail AWS", Description = "UD Manager et NexumIntegration ouvrent un second niveau montrant leur architecture AWS (API Gateway, Lambda, S3, SQS...)." },
+                            new() { Term = "Détail AWS", Description = "UD Manager, NexumIntegration, Bulk/SIL/Logitran et KubaPay ouvrent un second niveau montrant leur architecture AWS (API Gateway, Lambda, S3, SQS, DynamoDB...)." },
                             new() { Term = "Parcours guidé", Description = "Choisir un point de départ, puis avancer étape par étape (Suivant / Précédent) dans le cheminement réel d'une donnée." },
                             new() { Term = "Texte des cartes, des flèches et des descriptifs", Description = "Le bouton crayon ouvre un fichier JSON pour changer le texte affiché sur les cartes, les flèches, le titre (clé \"identifiant:title\") et le descriptif (clé \"identifiant:description\") du panneau de droite, sans recompiler. Le bouton refresh recharge la vue pour voir le changement." }
                         }

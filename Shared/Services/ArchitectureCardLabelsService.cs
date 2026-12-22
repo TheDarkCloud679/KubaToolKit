@@ -261,8 +261,9 @@ public class ArchitectureCardLabelsService
         }
     }
 
-    // One entry per card id, across all three diagrams (general, udm,
-    // nexum). "\n" marks a manual line break. Keep these in sync with
+    // One entry per card id, across the general, udm, nexum and kubapay
+    // diagrams (sil's are deliberately left unseeded -- see below).
+    // "\n" marks a manual line break. Keep these in sync with
     // ArchitectureData's own compiled-in defaults -- this seed only fills
     // in what a user's file is missing, so the defaults still apply
     // immediately on a fresh install even before this file is read.
@@ -299,6 +300,11 @@ public class ArchitectureCardLabelsService
           "ni_relay": "Relais S3 → SQS\n(sending)",
           "ni_valsend": "Lambda\nValid.Sending",
           "ni_udm": "UD Manager",
+          "kp_financial": "S3 financialdomain\nOrder / Validation",
+          "kp_webhook": "WebHook\nDynamoDB Webhook-Event / -Subscription",
+          "kp_cch": "CCH",
+          "kp_titan": "Titan",
+          "kp_compensation": "Compensation",
           "terminaux->udmanager": "Ventes / validations / contrôles",
           "wsvente->udmanager": "Flux legacy (JSON/XML)",
           "nexum->nexumint": "Webhook",
@@ -312,7 +318,10 @@ public class ArchitectureCardLabelsService
           "udm_ecs->udm_error": "KO",
           "udm_ecs->udm_archive": "OK",
           "ni_valproc->ni_ko": "KO",
-          "ni_valproc->ni_relay": "OK"
+          "ni_valproc->ni_relay": "OK",
+          "kp_financial->kp_webhook": "order.received / validation.received",
+          "kp_webhook->kp_cch": "CchIntegration (Lambda)",
+          "kp_webhook->kp_titan": "Titan vente"
         }
         """;
 }
