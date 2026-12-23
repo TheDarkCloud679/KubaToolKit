@@ -420,7 +420,7 @@ public class ArchitectureCardLabelsService
           "kp_financial->kp_webhook": "order.received / validation.received",
           "kp_webhook->kp_cch": "CchIntegration (Lambda)",
           "kp_webhook->kp_titan": "Titan vente",
-          "kp_mticket->kp_interopbroker": "notifications (vente/validation)",
+          "kp_mticket->kp_interopbroker": "vente / validation",
           "kp_interopbroker->kp_mticket": "diffusion (webhook)",
           "kp_mticket->kp_cch": "connexion directe (recettes)",
           "ni_push_generator->ni_push_gtfssync": "topologie",

@@ -483,8 +483,8 @@ public static class ArchitectureData
     {
         Key = "kubapay",
         Title = "KubaPay — back-office",
-        W = 1200,
-        H = 820,
+        W = 1300,
+        H = 850,
         Nodes = new List<ArchNode>
         {
             new() { Id = "kp_financial", X = 20, Y = 160, W = 240, H = 130, Cat = ArchCategory.Integration, Label = "S3 financialdomain\nOrder / Validation" },
@@ -497,9 +497,9 @@ public static class ArchitectureData
             new() { Id = "kp_titan_flow", X = 380, Y = 450, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "Serveur\nFLOW" },
             new() { Id = "kp_titan_s3", X = 560, Y = 450, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "S3\nintégration" },
             new() { Id = "kp_titan_lambda", X = 740, Y = 450, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Lambda\nFraudDomain-StartImportExport" },
-            new() { Id = "kp_interopbroker", X = 320, Y = 610, W = 260, H = 90, Cat = ArchCategory.Hub, Label = "interopBroker\n(ABT)" },
-            new() { Id = "kp_mticket", X = 660, Y = 600, W = 200, H = 70, Cat = ArchCategory.Partner, Label = "M-Ticket\n(MobeePass)" },
-            new() { Id = "kp_ubi", X = 660, Y = 690, W = 200, H = 70, Cat = ArchCategory.Partner, Label = "UBI" }
+            new() { Id = "kp_interopbroker", X = 320, Y = 610, W = 260, H = 180, Cat = ArchCategory.Hub, Label = "interopBroker\n(ABT)" },
+            new() { Id = "kp_mticket", X = 780, Y = 610, W = 220, H = 80, Cat = ArchCategory.Partner, Label = "M-Ticket\n(MobeePass)" },
+            new() { Id = "kp_ubi", X = 780, Y = 710, W = 220, H = 80, Cat = ArchCategory.Partner, Label = "UBI" }
         },
         Edges = new List<ArchEdge>
         {
@@ -512,11 +512,11 @@ public static class ArchitectureData
             new() { From = "kp_titan_flow", To = "kp_titan_s3", Points = Pts((530,495),(560,495)) },
             new() { From = "kp_titan_s3", To = "kp_titan_lambda", Points = Pts((710,495),(740,495)) },
             new() { From = "kp_titan_lambda", To = "kp_titan", Points = Pts((940,450),(940,210),(920,210)) },
-            new() { From = "kp_mticket", To = "kp_interopbroker", Points = Pts((660,620),(600,620),(600,640),(580,640)), Label = "notifications (vente/validation)", LabelX = 610, LabelY = 558, PinLabel = true },
-            new() { From = "kp_interopbroker", To = "kp_mticket", Points = Pts((580,670),(600,670),(600,650),(660,650)), Label = "diffusion (webhook)", LabelX = 610, LabelY = 584, PinLabel = true },
-            new() { From = "kp_ubi", To = "kp_interopbroker", Points = Pts((660,715),(640,715),(640,700),(620,700)) },
-            new() { From = "kp_interopbroker", To = "kp_ubi", Points = Pts((600,700),(600,735),(660,735)) },
-            new() { From = "kp_mticket", To = "kp_cch", Points = Pts((860,635),(1000,635),(1000,70),(920,70)), Dashed = true, Label = "connexion directe (recettes)", LabelX = 1045, LabelY = 352, PinLabel = true }
+            new() { From = "kp_mticket", To = "kp_interopbroker", Points = Pts((780,635),(580,635)), Label = "vente / validation", LabelX = 680, LabelY = 635, PinLabel = true },
+            new() { From = "kp_interopbroker", To = "kp_mticket", Points = Pts((580,675),(780,675)), Label = "diffusion (webhook)", LabelX = 680, LabelY = 675, PinLabel = true },
+            new() { From = "kp_ubi", To = "kp_interopbroker", Points = Pts((780,730),(580,730)) },
+            new() { From = "kp_interopbroker", To = "kp_ubi", Points = Pts((580,770),(780,770)) },
+            new() { From = "kp_mticket", To = "kp_cch", Points = Pts((1000,625),(1060,625),(1060,70),(920,70)), Dashed = true, Label = "connexion directe (recettes)", LabelX = 1090, LabelY = 350, PinLabel = true }
         }
     };
 
