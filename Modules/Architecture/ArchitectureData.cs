@@ -170,6 +170,7 @@ public static class ArchitectureData
         ["wscustomer"] = "wsc_ws",
         ["wsmedia"] = "wsm_ws",
         ["wsauth"] = "wsa_ga",
+        ["wspublicapi"] = "wpa_api",
         ["pdc"] = "pdc_device",
         ["eo"] = "eo_embarque",
         ["dat"] = "dat_front"
@@ -198,7 +199,8 @@ public static class ArchitectureData
         new() { Label = "GDS", Detail = "gds" },
         new() { Label = "Customer", Detail = "wscustomer" },
         new() { Label = "Media", Detail = "wsmedia" },
-        new() { Label = "Authentification", Detail = "wsauth" }
+        new() { Label = "Authentification", Detail = "wsauth" },
+        new() { Label = "PublicAPI", Detail = "wspublicapi" }
     };
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
@@ -799,6 +801,44 @@ public static class ArchitectureData
         }
     };
 
+    // PublicAPI : encore un webservice legacy colocalisé en IIS sur le
+    // serveur COM (confirmé dans la même capture IIS que WS Vente/Customer/
+    // Media). Contrairement à ceux-ci, c'est une façade REST, sécurisée par
+    // OAuth2 (jeton via api-key + Bearer JWT, droits numérotés par
+    // opération) -- son propre code source la place dans un dossier
+    // "APIGateway" du socle partagé, et elle embarque des clients REST
+    // typés vers plusieurs autres webservices legacy : Customer (fiche
+    // client), Media (carte -- y compris mise en liste noire et jeton de
+    // CB pour un rechargement à distance sans présence de la carte, un
+    // peu comme la VPC déjà documentée côté WS Vente, sans confirmation
+    // que ce soit le même mécanisme), RemoteSale (rechargement à distance
+    // : liste des ventes en attente par média, historique, cycle demande
+    // d'encodage puis accusé), Voucher/Order (achat en libre-service) et
+    // FareCalculation (FCA : check-in/check-out/frais d'accès). Sourcée
+    // depuis la documentation technique partagée du socle Vix/eBrio (projet
+    // régional Afrique du Sud) -- contrairement à WS Vente/Customer/Media/
+    // GA, aucun usage France/Kuba confirmé n'a été trouvé pour ce webservice
+    // ; seule sa présence sur le serveur COM est confirmée pour ce
+    // déploiement.
+    private static ArchDiagram BuildWsPublicApi() => new()
+    {
+        Key = "wspublicapi",
+        Title = "PublicAPI (legacy) — détail",
+        W = 1400,
+        H = 360,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "wpa_client", X = 20, Y = 140, W = 220, H = 160, Cat = ArchCategory.Source, Label = "Client externe\n(remote top-up)" },
+            new() { Id = "wpa_api", X = 560, Y = 140, W = 260, H = 160, Cat = ArchCategory.Pipeline, Label = "WS PublicAPI\n(webservice IIS, COM, REST)" },
+            new() { Id = "wpa_backend", X = 1120, Y = 140, W = 260, H = 160, Cat = ArchCategory.Pipeline, Label = "Webservices legacy\n(Customer, Media, FCA...)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "wpa_client", To = "wpa_api", Points = Pts((240,220),(560,220)), Label = "OAuth2 (token + appels REST)", LabelX = 400, LabelY = 220, PinLabel = true },
+            new() { From = "wpa_api", To = "wpa_backend", Points = Pts((820,220),(1120,220)), Label = "Customer, Media, FCA (REST)", LabelX = 970, LabelY = 220, PinLabel = true }
+        }
+    };
+
     // The PDC (Portable de Contrôle, a PAX in control mode) feeds two
     // completely independent chains -- confirmed via the WS Vente/Prepare+
     // research (control stats) and the Titan integration pages (raw PV
@@ -980,6 +1020,7 @@ public static class ArchitectureData
         ["wscustomer"] = BuildWsCustomer(),
         ["wsmedia"] = BuildWsMedia(),
         ["wsauth"] = BuildWsAuth(),
+        ["wspublicapi"] = BuildWsPublicApi(),
         ["pdc"] = BuildPdc(),
         ["eo"] = BuildEo(),
         ["dat"] = BuildDat()
@@ -989,7 +1030,7 @@ public static class ArchitectureData
     {
         ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", DetailOptions = TerminauxDetailOptions, Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager, via l'API Sales (voir ci-contre). En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée : DAT (architecture interne, prise comme exemple), TPV (chemin legacy WS Vente / SDD, pour les TPV antérieurs à KP1.2 2303), EMV (tap EMV sur eO / LittlePay), PDC (Portable de Contrôle : statistiques de contrôle vers Fraud, et PV bruts vers Titan, deux chemins indépendants). PAX et EMB n'ont pas (encore) leur propre vue détaillée. Les webservices legacy eux-mêmes (GDS, Customer...) ont leur propre nœud WebServices, ci-contre." },
         ["api_sales"] = new() { Cat = ArchCategory.Integration, Title = "API Sales", Text = "Point d'entrée réel des ventes modernes (PAX, EMB, TPV depuis KP1.2 2303, DAT, eBoutique...) : création du panier, ajout des produits, paiement, puis commande -- plusieurs appels successifs qui partagent un contexte (id du panier, etc). C'est elle qui crée le contrat, et non l'API Contract elle-même (voir le domaine Contract dans le détail KubaPay). Gère aussi l'après-vente : remboursement partiel ou total (avec ou sans frais selon la flexibilité du produit), libération sans frais pendant le délai de rétractation, annulation de titres déjà émis, et échange contre un autre produit." },
-        ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WebServices (legacy)", DetailOptions = WebServiceDetailOptions, Text = "Famille de webservices et exécutables legacy, héritée du socle d'origine (VIX/eBrio, pré-Kuba), colocalisée en IIS sur les serveurs on-premise COM et APP : WS Vente (vente elle-même, jusqu'à KP1.2 2303, serveur COM) et son compagnon SDD (un exécutable, pas un webservice, sur le Serveur FLOW), GDS (gestion des stocks, serveur APP), WS Customer (recherche et fiche client, serveur COM), WS Media (porteur, attribution, création de carte, serveur COM) et WS GA (authentification, « Gestion des Accès », serveur COM) -- au moins. Le moteur de vente (WSSales) appelle d'ailleurs directement la plupart de ces webservices (Customer, Media, Fraud, GDS, DirectDebit...) lors d'une vente, en plus des TPV qui les appellent via l'API Gateway. Seul WS Vente alimente UD Manager (voir ci-contre, « Flux legacy ») ; les autres sont des services CRUD indépendants, appelés directement par les TPV via l'API Gateway. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée." },
+        ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WebServices (legacy)", DetailOptions = WebServiceDetailOptions, Text = "Famille de webservices et exécutables legacy, héritée du socle d'origine (VIX/eBrio, pré-Kuba), colocalisée en IIS sur les serveurs on-premise COM et APP : WS Vente (vente elle-même, jusqu'à KP1.2 2303, serveur COM) et son compagnon SDD (un exécutable, pas un webservice, sur le Serveur FLOW), GDS (gestion des stocks, serveur APP), WS Customer (recherche et fiche client, serveur COM), WS Media (porteur, attribution, création de carte, serveur COM), WS GA (authentification, « Gestion des Accès », serveur COM) et PublicAPI (façade REST/OAuth2 vers plusieurs de ces mêmes webservices, serveur COM) -- au moins. Le moteur de vente (WSSales) appelle d'ailleurs directement la plupart de ces webservices (Customer, Media, Fraud, GDS, DirectDebit...) lors d'une vente, en plus des TPV qui les appellent via l'API Gateway. Seul WS Vente alimente UD Manager (voir ci-contre, « Flux legacy ») ; les autres sont des services CRUD indépendants, appelés directement par les TPV via l'API Gateway. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée." },
         ["wv_wsvente"] = new() { Cat = ArchCategory.Pipeline, Title = "WS Vente", Text = "Webservice legacy (VIX_Sale) hébergé en IIS sur le serveur on-premise COM -- distinct de SDD, un exécutable qui tourne sur le Serveur FLOW. Reçoit du TPV la vente elle-même (jusqu'à KP1.2 2303) et la transmet à Prepare+ au format XML ; une option (NewUdManager) permet aussi un envoi direct à UD Manager au format JSON, sans passer par Prepare+. Colocalisé sur la même instance IIS que WS Customer, WS Media et un service d'authentification (famille VIX, héritage du socle d'origine, pré-Kuba)." },
         ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Terminal Point de Vente (legacy, routier). Envoie la vente elle-même (jusqu'à KP1.2 2303) par webservice à WS Vente (serveur COM). Envoie séparément à SDD (exécutable sur le Serveur FLOW, via SyncBackPro, relais SFTP SFTPGo) ses accusés de réception, l'image carte et les alarmes ; reçoit en retour la gamme tarifaire, le paramétrage et les VPC en attente. Peut aussi initier une VPC (vente par correspondance) : rechargement à distance d'un contrat, sans présence de la carte, exécuté ensuite par les équipements embarqués ou le TPV lui-même." },
         ["wv_sdd"] = new() { Cat = ArchCategory.Pipeline, Title = "SDD", Text = "Exécutable (pas un webservice) tournant sur le Serveur FLOW -- distinct du serveur COM qui porte WS Vente. Transforme les flux sortant du TPV (accusés, image carte, alarmes) en fichiers XML, lus par Prepare+ pour être transformés, bulkés et intégrés. Pousse aussi vers le TPV, par SyncBackPro/SFTP, la gamme tarifaire, le paramétrage et un envoi quotidien distinct des fichiers VPC en attente. Les accusés de réception (carte, liste noire, VPC) suivent ce même chemin -- confirmé par la spécification VPC : ils rejoignent eux aussi Prepare+ (voir ci-contre). Gérait aussi, jusqu'à KP1.2 2303, la création des dossiers de prélèvement ; leur suivi des impayés reste aujourd'hui sur un service dédié, hors de ce schéma." },
@@ -1013,6 +1054,10 @@ public static class ArchitectureData
         ["wsa_ga"] = new() { Cat = ArchCategory.Pipeline, Title = "WS GA", Text = "Webservice legacy (« Gestion des Accès ») hébergé en IIS sur le serveur on-premise COM -- colocalisé avec WS Vente, WS Customer et WS Media (voir leurs détails). Une première méthode vérifie le couple login/mot de passe en base (pas dans l'annuaire) et ouvre une session en mémoire (6h par défaut) ; une seconde lit ensuite les rôles de l'utilisateur en base puis les fait correspondre, via l'annuaire LDAP, aux web méthodes autorisées. Fournit aussi aux autres webservices legacy leurs informations de connexion base centrale et LDAP (rôle de configuration partagée)." },
         ["wsa_sbi"] = new() { Cat = ArchCategory.Pipeline, Title = "SBI", Detail = "kubapay", DetailSelect = "kp_sbi", Text = "Le couple login/mot de passe de l'utilisateur, ainsi que ses rôles, sont vérifiés en base -- voir le détail KubaPay pour le reste du rôle de SBI." },
         ["wsa_ldap"] = new() { Cat = ArchCategory.Pipeline, Title = "Annuaire LDAP", Text = "Annuaire (partition dédiée) qui fait correspondre les rôles d'un utilisateur, une fois lus en base, aux web méthodes auxquelles ils donnent accès. Les comptes qu'il référence sont les comptes applicatifs legacy -- ceux que Keycloak vise aujourd'hui à fédérer progressivement pour les nouvelles applications." },
+        ["wspublicapi"] = new() { Cat = ArchCategory.Source, Title = "PublicAPI (legacy)", Detail = "wspublicapi", DetailSelect = "wpa_api", Text = "Encore un webservice legacy colocalisé en IIS sur le serveur COM (confirmé par la même capture IIS que WS Vente/Customer/Media). Contrairement à ceux-ci, c'est une façade REST sécurisée par OAuth2, qui embarque des clients REST typés vers plusieurs autres webservices legacy : Customer, Media (y compris liste noire et jeton de carte bancaire pour un rechargement à distance), RemoteSale (cycle de rechargement à distance : demande d'encodage puis accusé) et FareCalculation. Sourcé depuis la documentation technique partagée du socle Vix/eBrio (projet régional Afrique du Sud) -- aucun usage France/Kuba confirmé n'a été trouvé pour ce webservice ; seule sa présence sur le serveur COM est confirmée pour ce déploiement." },
+        ["wpa_client"] = new() { Cat = ArchCategory.Source, Title = "Client externe", Text = "Client distant (hors TPV/Boutique) consommant l'API REST de PublicAPI -- confirmé par la documentation partagée : rechargement à distance d'un média par jeton de carte bancaire (PAN tokenisé), achat en libre-service de bons/vouchers." },
+        ["wpa_api"] = new() { Cat = ArchCategory.Pipeline, Title = "WS PublicAPI", Text = "Webservice legacy hébergé en IIS sur le serveur on-premise COM -- colocalisé avec WS Vente, Customer et Media (voir leurs détails). Façade REST sécurisée par OAuth2 (jeton via clé d'API + jeton Bearer, droits numérotés par opération), qui embarque des clients REST typés vers plusieurs autres webservices legacy pour exposer leurs fonctions en REST plutôt qu'en SOAP." },
+        ["wpa_backend"] = new() { Cat = ArchCategory.Pipeline, Title = "Webservices legacy", Text = "Ensemble de webservices legacy que PublicAPI expose en REST : Customer (fiche client), Media (carte, liste noire, jeton de carte bancaire), RemoteSale (rechargement à distance) et FareCalculation (FCA : passage, sortie, frais d'accès) -- voir leurs propres détails pour leur rôle complet." },
         ["pdc_device"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle). Deux flux distincts et indépendants : les statistiques de contrôle (PV, infractions) remontent vers Prepare+ puis UD Manager sous forme d'« UD Control » (voir le détail WS Vente pour le contexte SDD/TPV) ; le PV brut lui-même (la preuve du contrôle) part séparément vers Titan, sans passer par UD Manager ni WebHook." },
         ["pdc_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Composant on-premise, pas AWS. Reçoit ici les statistiques de contrôle (PV, infractions) du PDC et les transmet à UD Manager sous forme d'« UD Control », distincte de l'« UD vente » -- voir le détail WS Vente pour les autres rôles de Prepare+ (ventes TPV, VPC)." },
         ["pdc_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Reçoit ici l'« UD Control » (PV, infractions) du PDC via Prepare+, puis notifie le domaine Fraud par SNS pour chaque UD consolidée pertinente -- voir le détail UD Manager pour le pipeline complet." },
