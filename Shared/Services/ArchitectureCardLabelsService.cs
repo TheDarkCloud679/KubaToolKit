@@ -358,6 +358,7 @@ public class ArchitectureCardLabelsService
           "ni_relay": "Relais S3 → SQS\n(sending)",
           "ni_valsend": "Lambda\nValid.Sending",
           "ni_udm": "UD Manager",
+          "ni_topo_import": "Import topologie\n(HASTUS → BRIO)",
           "ni_push_kubacache": "Kubacache\n(régénération)",
           "ni_push_gtfsexport": "StepFunction\nGtfsExport-Generator",
           "ni_push_generator": "StepFunction\nNexumIntegration-Generator",

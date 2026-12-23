@@ -262,6 +262,7 @@ public static class ArchitectureData
             new() { Id = "ni_valsend", X = 1420, Y = 110, W = 210, H = 100, Cat = ArchCategory.Integration, Label = "Lambda\nValid.Sending" },
             new() { Id = "ni_udm", X = 1650, Y = 110, W = 200, H = 100, Cat = ArchCategory.Hub, Label = "UD Manager" },
 
+            new() { Id = "ni_topo_import", X = 190, Y = 10, W = 360, H = 80, Cat = ArchCategory.Integration, Label = "Import topologie\n(HASTUS → BRIO)" },
             new() { Id = "ni_push_kubacache", X = 20, Y = 270, W = 180, H = 90, Cat = ArchCategory.Integration, Label = "Kubacache\n(régénération)" },
             new() { Id = "ni_push_gtfsexport", X = 240, Y = 270, W = 200, H = 90, Cat = ArchCategory.Integration, Label = "StepFunction\nGtfsExport-Generator" },
             new() { Id = "ni_push_generator", X = 480, Y = 270, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "StepFunction\nNexumIntegration-Generator" },
@@ -283,6 +284,7 @@ public static class ArchitectureData
             new() { From = "ni_relay", To = "ni_valsend", Points = Pts((1400,160),(1420,160)) },
             new() { From = "ni_valsend", To = "ni_udm", Points = Pts((1630,160),(1650,160)) },
 
+            new() { From = "ni_topo_import", To = "ni_push_kubacache", Points = Pts((250,90),(250,100),(180,100),(180,220),(110,220),(110,270)) },
             new() { From = "ni_push_kubacache", To = "ni_push_gtfsexport", Points = Pts((200,315),(240,315)) },
             new() { From = "ni_push_gtfsexport", To = "ni_push_generator", Points = Pts((440,315),(480,315)) },
             new() { From = "ni_push_generator", To = "ni_push_gtfssync", Points = Pts((700,280),(760,280),(760,285),(1050,285)), Label = "topologie", LabelX = 905, LabelY = 285, PinLabel = true },
@@ -712,6 +714,7 @@ public static class ArchitectureData
         ["ni_relay"] = new() { Cat = ArchCategory.Integration, Title = "Relais S3 → SQS (sending)", Text = "Même mécanisme que côté réception, cette fois pour préparer l'envoi vers UD Manager." },
         ["ni_valsend"] = new() { Cat = ArchCategory.Integration, Title = "Lambda Valid.Sending", Text = "Envoie la validation consolidée à UD Manager. Succès → Out/OK, échec → Out/KO." },
         ["ni_udm"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "La validation Nexum devient une UD comme une autre : dédoublonnée et consolidée avec le reste." },
+        ["ni_topo_import"] = new() { Cat = ArchCategory.Integration, Title = "Import topologie (HASTUS)", Text = "Upload d'un fichier GTFS via le portail KubaPay (module BRIO) -- que la source soit interne (IHM) ou un fournisseur externe de topologie, le mécanisme d'import ne change pas. Configuration par société dans AppConfig (import-topology) : bucket S3 settingsdomain dédié, et un indicateur ItsProcessing qui, si la société utilise un SAEIV, copie aussi le fichier importé avec succès vers le S3 du SAEIV. Une fois importé avec succès, la topologie devient la nouvelle version appliquée -- qui régénère le kubacache." },
         ["ni_push_kubacache"] = new() { Cat = ArchCategory.Integration, Title = "Kubacache (régénération)", Text = "Régénéré à chaque nouvelle version appliquée (peu importe la société), ou lors d'un Envoi de Paramétrage (manuel, ou automatique tous les matins à 3h en prod). Un envoi de paramétrage régénère tout le cache ; une nouvelle version n'en régénère que la partie impactée." },
         ["ni_push_gtfsexport"] = new() { Cat = ArchCategory.Integration, Title = "StepFunction GtfsExport-Generator", Text = "Génère, à partir du kubacache, un fichier GTFS par version (topologie uniquement : sociétés, calendriers, arrêts, courses, lignes -- la gamme tarifaire est à part), une Lambda par élément (gtfsExport-Export-{}). Déposé dans S3 settingsdomain (Topology/ExportDataSuccess/Archives/...) ; seul le fichier de la version appliquée sera utilisé." },
         ["ni_push_generator"] = new() { Cat = ArchCategory.Integration, Title = "StepFunction NexumIntegration-Generator", Text = "Orchestre la synchronisation vers Nexum à partir du dernier fichier GTFS généré pour la version appliquée, en 4 lambdas indépendantes : topologie, zones, gamme tarifaire, débrayage. Envoie un rapport d'erreur à l'équipe uniquement en cas d'échec." },
