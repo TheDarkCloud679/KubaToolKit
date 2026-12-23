@@ -331,7 +331,7 @@ public class ArchitectureCardLabelsService
           "_comment": "Texte affiché sur chaque carte et chaque flèche du module Architecture. Clé = identifiant de la carte, \"origine->destination\" pour une flèche, \"identifiant:title\" pour remplacer le titre du panneau de droite, ou \"identifiant:description\" pour remplacer son paragraphe explicatif (ex. \"udmanager:title\", \"udmanager:description\"). Valeur = texte (utiliser \n pour un retour à la ligne). Modifier et enregistrer suffit, pas besoin de recompiler (bouton refresh). Cette clé _comment est ignorée.",
           "terminaux": "Terminaux\nPAX, EMB, TPV, EMV",
           "api_sales": "API Sales\n(panier, vente)",
-          "wsvente": "WS Vente",
+          "wsvente": "WebServices (legacy)\nVente, GDS, Customer...",
           "nexum": "Nexum",
           "nexumint": "NexumIntegration\n(AWS)",
           "udmanager": "UD Manager",
