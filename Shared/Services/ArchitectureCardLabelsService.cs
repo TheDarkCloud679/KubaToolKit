@@ -389,7 +389,7 @@ public class ArchitectureCardLabelsService
           "an_cgm": "T_SOCIETE_VISU\n→ cloisonnement CGM",
           "an_glue": "AWS Glue\nparquet2redshift_domain / _order_domain",
           "an_redshift": "Redshift <env>-redshift-reporting\nschéma analytics",
-          "an_quicksight": "QuickSight\n16 tableaux de bord",
+          "an_quicksight": "QuickSight\n(catalogue de tableaux de bord)",
           "an_kubaview_etl": "Intégration Zero-ETL\n(KubaView.ETL)",
           "an_kubaview_redshift": "Redshift <env>-redshift-reporting\nbase kubaview",
           "an_kubaview_quicksight": "QuickSight\nKubaView (rapports sur mesure)",
