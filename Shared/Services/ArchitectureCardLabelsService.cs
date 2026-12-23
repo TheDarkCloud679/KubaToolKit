@@ -417,7 +417,7 @@ public class ArchitectureCardLabelsService
           "wsa_tpv": "TPV",
           "wsa_ga": "WS GA\n(webservice IIS, COM)",
           "wsa_sbi": "SBI\n(login, mot de passe)",
-          "wsa_ldap": "Annuaire LDAP\n(PartitionAnnuaireGUA)",
+          "wsa_ldap": "Annuaire LDAP\n(partition dédiée)",
           "pdc_device": "PDC\n(contrôle)",
           "pdc_prepare": "Prepare+",
           "pdc_udmanager": "UD Manager",

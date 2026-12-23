@@ -765,20 +765,19 @@ public static class ArchitectureData
     // Authentification (WS GA, "Gestion des Accès") : le service
     // d'authentification legacy déjà mentionné dans le détail WS Vente,
     // colocalisé en IIS sur le serveur COM -- confirmé par sa propre doc
-    // technique. AuthenticateUtilisateur vérifie le couple login/mot de
-    // passe en base (pas dans l'annuaire), ouvre une session GA (en mémoire,
-    // 6h par défaut) ; CheckDroit lit ensuite les rôles de l'utilisateur en
-    // base puis les fait correspondre, via l'annuaire LDAP (partition
-    // "PartitionAnnuaireGUA"), aux web méthodes autorisées. Rôle annexe,
-    // confirmé par ses méthodes GetInfosInitialisation(LDAP) : WS GA sert
-    // aussi de point de configuration partagé, fournissant aux autres
-    // webservices legacy (Vente, Customer, Media, GDS...) leurs propres
-    // informations de connexion base centrale et annuaire LDAP. "GUA"
-    // (Gestion des Utilisateurs Applicatifs) est aussi, aujourd'hui, le nom
-    // des comptes legacy que la page d'introduction Keycloak Kuba confirme
-    // vouloir progressivement fédérer (SSO, JWT) pour les nouvelles
-    // applications (CB2D, SDH, TPV Web) -- WS GA reste la référence
-    // pour les applications legacy qui ne sont pas encore migrées.
+    // technique. Une première méthode vérifie le couple login/mot de passe
+    // en base (pas dans l'annuaire) et ouvre une session en mémoire (6h par
+    // défaut) ; une seconde lit ensuite les rôles de l'utilisateur en base
+    // puis les fait correspondre, via un annuaire LDAP dédié, aux web
+    // méthodes autorisées. Rôle annexe, confirmé par d'autres méthodes du
+    // même webservice : WS GA sert aussi de point de configuration
+    // partagé, fournissant aux autres webservices legacy (Vente, Customer,
+    // Media, GDS...) leurs propres informations de connexion base centrale
+    // et annuaire LDAP. Les comptes qu'il gère sont aussi, aujourd'hui, ceux
+    // que la page d'introduction Keycloak Kuba confirme vouloir
+    // progressivement fédérer (SSO, JWT) pour les nouvelles applications
+    // (CB2D, SDH, TPV Web) -- WS GA reste la référence pour les
+    // applications legacy qui ne sont pas encore migrées.
     private static ArchDiagram BuildWsAuth() => new()
     {
         Key = "wsauth",
@@ -790,7 +789,7 @@ public static class ArchitectureData
             new() { Id = "wsa_tpv", X = 20, Y = 140, W = 180, H = 160, Cat = ArchCategory.Source, Label = "TPV" },
             new() { Id = "wsa_ga", X = 460, Y = 140, W = 260, H = 160, Cat = ArchCategory.Pipeline, Label = "WS GA\n(webservice IIS, COM)" },
             new() { Id = "wsa_sbi", X = 1000, Y = 20, W = 300, H = 160, Cat = ArchCategory.Pipeline, Label = "SBI\n(login, mot de passe)", Detail = "kubapay", DetailSelect = "kp_sbi" },
-            new() { Id = "wsa_ldap", X = 1000, Y = 300, W = 300, H = 160, Cat = ArchCategory.Pipeline, Label = "Annuaire LDAP\n(PartitionAnnuaireGUA)" }
+            new() { Id = "wsa_ldap", X = 1000, Y = 300, W = 300, H = 160, Cat = ArchCategory.Pipeline, Label = "Annuaire LDAP\n(partition dédiée)" }
         },
         Edges = new List<ArchEdge>
         {
@@ -1011,9 +1010,9 @@ public static class ArchitectureData
         ["wsm_sbi"] = new() { Cat = ArchCategory.Pipeline, Title = "SBI", Detail = "kubapay", DetailSelect = "kp_sbi", Text = "Les cartes et leurs zones (environnement, porteur, contrat, compteur...) sont stockées dans SBI : tables CRD et CRDCZONE ; les mises en liste noire dans LISTENOIRE -- voir le détail KubaPay pour le reste du rôle de SBI." },
         ["wsauth"] = new() { Cat = ArchCategory.Source, Title = "Authentification (legacy)", Detail = "wsauth", DetailSelect = "wsa_ga", Text = "WS GA (« Gestion des Accès »), le service d'authentification legacy déjà mentionné dans le détail WS Vente -- colocalisé en IIS avec WS Vente, Customer et Media sur le serveur COM. Vérifie le couple login/mot de passe en base (pas dans l'annuaire), ouvre une session en mémoire, puis fait correspondre les rôles de l'utilisateur, via un annuaire LDAP, aux web méthodes autorisées. Sert aussi de point de configuration partagé : les autres webservices legacy lui demandent leurs propres informations de connexion base centrale et LDAP. Les comptes qu'il gère sont les mêmes comptes « GUA » que la page d'introduction Keycloak Kuba confirme vouloir progressivement fédérer (SSO, JWT) pour les nouvelles applications (CB2D, SDH, TPV Web) -- WS GA reste la référence pour les applications legacy non encore migrées." },
         ["wsa_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Authentifie son utilisateur auprès de WS GA avec un login et un mot de passe, pour ouvrir une session et charger ses droits." },
-        ["wsa_ga"] = new() { Cat = ArchCategory.Pipeline, Title = "WS GA", Text = "Webservice legacy (« Gestion des Accès ») hébergé en IIS sur le serveur on-premise COM -- colocalisé avec WS Vente, WS Customer et WS Media (voir leurs détails). AuthenticateUtilisateur vérifie le couple login/mot de passe en base (pas dans l'annuaire) et ouvre une session en mémoire (6h par défaut) ; CheckDroit lit ensuite les rôles de l'utilisateur en base puis les fait correspondre, via l'annuaire LDAP, aux web méthodes autorisées. Fournit aussi aux autres webservices legacy leurs informations de connexion base centrale et LDAP (rôle de configuration partagée)." },
+        ["wsa_ga"] = new() { Cat = ArchCategory.Pipeline, Title = "WS GA", Text = "Webservice legacy (« Gestion des Accès ») hébergé en IIS sur le serveur on-premise COM -- colocalisé avec WS Vente, WS Customer et WS Media (voir leurs détails). Une première méthode vérifie le couple login/mot de passe en base (pas dans l'annuaire) et ouvre une session en mémoire (6h par défaut) ; une seconde lit ensuite les rôles de l'utilisateur en base puis les fait correspondre, via l'annuaire LDAP, aux web méthodes autorisées. Fournit aussi aux autres webservices legacy leurs informations de connexion base centrale et LDAP (rôle de configuration partagée)." },
         ["wsa_sbi"] = new() { Cat = ArchCategory.Pipeline, Title = "SBI", Detail = "kubapay", DetailSelect = "kp_sbi", Text = "Le couple login/mot de passe de l'utilisateur, ainsi que ses rôles, sont vérifiés en base -- voir le détail KubaPay pour le reste du rôle de SBI." },
-        ["wsa_ldap"] = new() { Cat = ArchCategory.Pipeline, Title = "Annuaire LDAP", Text = "Annuaire (partition « PartitionAnnuaireGUA ») qui fait correspondre les rôles d'un utilisateur, une fois lus en base, aux web méthodes auxquelles ils donnent accès. Les comptes qu'il référence sont les comptes « GUA » -- ceux que Keycloak vise aujourd'hui à fédérer progressivement pour les nouvelles applications." },
+        ["wsa_ldap"] = new() { Cat = ArchCategory.Pipeline, Title = "Annuaire LDAP", Text = "Annuaire (partition dédiée) qui fait correspondre les rôles d'un utilisateur, une fois lus en base, aux web méthodes auxquelles ils donnent accès. Les comptes qu'il référence sont les comptes applicatifs legacy -- ceux que Keycloak vise aujourd'hui à fédérer progressivement pour les nouvelles applications." },
         ["pdc_device"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle). Deux flux distincts et indépendants : les statistiques de contrôle (PV, infractions) remontent vers Prepare+ puis UD Manager sous forme d'« UD Control » (voir le détail WS Vente pour le contexte SDD/TPV) ; le PV brut lui-même (la preuve du contrôle) part séparément vers Titan, sans passer par UD Manager ni WebHook." },
         ["pdc_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Composant on-premise, pas AWS. Reçoit ici les statistiques de contrôle (PV, infractions) du PDC et les transmet à UD Manager sous forme d'« UD Control », distincte de l'« UD vente » -- voir le détail WS Vente pour les autres rôles de Prepare+ (ventes TPV, VPC)." },
         ["pdc_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Reçoit ici l'« UD Control » (PV, infractions) du PDC via Prepare+, puis notifie le domaine Fraud par SNS pour chaque UD consolidée pertinente -- voir le détail UD Manager pour le pipeline complet." },
