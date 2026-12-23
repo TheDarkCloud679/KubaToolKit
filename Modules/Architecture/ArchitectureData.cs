@@ -674,17 +674,22 @@ public static class ArchitectureData
     // Kinesis Firehose converts each UD type's stream to Parquet on S3;
     // AWS Glue jobs ("parquet2redshift_domain" / "_order_domain") load it
     // into Redshift daily (J+1), alongside the CGM visualization rights
-    // from T_SOCIETE_VISU; QuickSight then reads the result. CCH and
-    // KubaView have their own, separate Redshift pipelines -- not part of
-    // this flow, noted in the descriptions only to avoid confusing them
-    // with it. Sourced from Confluence pages on QuickSight's architecture
-    // and the Glue reintegration runbooks, not reconstructed from memory.
+    // from T_SOCIETE_VISU; QuickSight then reads the result. CCH has its
+    // own full detail view (its own AWS account for Aurora/Glue/Redshift/
+    // QuickSight) -- not repeated here. KubaView, below, shares this same
+    // physical Redshift cluster (a separate database, not a separate
+    // cluster) but is otherwise a fully independent pipeline: Zero-ETL
+    // instead of Firehose/Glue, no standard dashboard catalog, each report
+    // built to order. Sourced from Confluence pages on QuickSight's
+    // architecture, the Glue reintegration runbooks, and the reporting
+    // cluster's own database/schema inventory, not reconstructed from
+    // memory.
     private static ArchDiagram BuildAnalytic() => new()
     {
         Key = "analytic",
         Title = "Analytic — détail AWS",
         W = 1500,
-        H = 320,
+        H = 360,
         Nodes = new List<ArchNode>
         {
             new() { Id = "an_firehose", X = 20, Y = 110, W = 220, H = 100, Cat = ArchCategory.Integration, Label = "Kinesis Firehose\n(un flux par type d'UD)" },
@@ -692,7 +697,10 @@ public static class ArchitectureData
             new() { Id = "an_cgm", X = 520, Y = 10, W = 240, H = 70, Cat = ArchCategory.Report, Label = "T_SOCIETE_VISU\n→ cloisonnement CGM" },
             new() { Id = "an_glue", X = 520, Y = 110, W = 240, H = 100, Cat = ArchCategory.Integration, Label = "AWS Glue\nparquet2redshift_domain / _order_domain" },
             new() { Id = "an_redshift", X = 800, Y = 110, W = 260, H = 100, Cat = ArchCategory.Report, Label = "Redshift <env>-redshift-reporting\nschéma analytics" },
-            new() { Id = "an_quicksight", X = 1100, Y = 110, W = 240, H = 100, Cat = ArchCategory.Report, Label = "QuickSight\n16 tableaux de bord" }
+            new() { Id = "an_quicksight", X = 1100, Y = 110, W = 240, H = 100, Cat = ArchCategory.Report, Label = "QuickSight\n16 tableaux de bord" },
+            new() { Id = "an_kubaview_etl", X = 520, Y = 250, W = 240, H = 70, Cat = ArchCategory.Integration, Label = "Intégration Zero-ETL\n(KubaView.ETL)" },
+            new() { Id = "an_kubaview_redshift", X = 800, Y = 250, W = 260, H = 70, Cat = ArchCategory.Report, Label = "Redshift <env>-redshift-reporting\nbase kubaview" },
+            new() { Id = "an_kubaview_quicksight", X = 1100, Y = 250, W = 240, H = 70, Cat = ArchCategory.Report, Label = "QuickSight\nKubaView (rapports sur mesure)" }
         },
         Edges = new List<ArchEdge>
         {
@@ -700,7 +708,9 @@ public static class ArchitectureData
             new() { From = "an_s3", To = "an_glue", Points = Pts((480,160),(520,160)) },
             new() { From = "an_cgm", To = "an_glue", Points = Pts((640,80),(640,110)) },
             new() { From = "an_glue", To = "an_redshift", Points = Pts((760,160),(800,160)), Label = "J+1", LabelX = 780, LabelY = 180 },
-            new() { From = "an_redshift", To = "an_quicksight", Points = Pts((1060,160),(1100,160)) }
+            new() { From = "an_redshift", To = "an_quicksight", Points = Pts((1060,160),(1100,160)) },
+            new() { From = "an_kubaview_etl", To = "an_kubaview_redshift", Points = Pts((760,285),(800,285)), Dashed = true, Label = "0-ETL", LabelX = 780, LabelY = 305 },
+            new() { From = "an_kubaview_redshift", To = "an_kubaview_quicksight", Points = Pts((1060,285),(1100,285)) }
         }
     };
 
@@ -771,7 +781,7 @@ public static class ArchitectureData
         ["cch_aurora"] = new() { Cat = ArchCategory.Integration, Title = "Aurora PostgreSQL", Text = "Base de calcul propre à CCH (compte AWS CCH_Production), distincte de la base UD Manager et du kubacache. Reçoit les événements WebHook (vente, validation, paiement) et y calcule la répartition entre bénéficiaires." },
         ["cch_ezyness"] = new() { Cat = ArchCategory.Partner, Title = "eZyness (Banque Postale)", Text = "Partenaire bancaire qui héberge les comptes recevant les encaissements. Seuls les paiements bancaires (CB, OpenPaiement) y transitent et y sont ventilés (versement réel) ; les paiements numéraires n'y passent jamais. Même partenaire que pour le règlement final des taps EMV (Open Payment) via LittlePay." },
         ["cch_glue"] = new() { Cat = ArchCategory.Integration, Title = "AWS Glue", Text = "Jobs ETL (cch_dimensions, cch_distributions_facts, cch_external_movements_sequences_facts, ezyness_fees...) qui chargent la répartition calculée dans Redshift, compte AWS de reporting séparé (Kubapay_Prod_Reporting)." },
-        ["cch_redshift"] = new() { Cat = ArchCategory.Report, Title = "Redshift (reporting CCH)", Text = "Schéma cch_prod_reporting du cluster kp-prd-redshift-reporting -- distinct du schéma analytics alimenté par Analytic, même si le cluster physique peut être partagé." },
+        ["cch_redshift"] = new() { Cat = ArchCategory.Report, Title = "Redshift (reporting CCH)", Text = "Schéma cch_prod_reporting du cluster kp-prd-redshift-reporting -- confirmé partagé avec le schéma analytics d'Analytic et la base kubaview de KubaView (bases/schémas distincts, même cluster physique). Une partie des données CCH (schéma public) y arrive aussi par une intégration Zero-ETL directe, en plus de ce schéma alimenté par Glue." },
         ["cch_quicksight"] = new() { Cat = ArchCategory.Report, Title = "QuickSight (rapports CCH)", Text = "Tableaux de bord et jeux de données propres à CCH (répartition de recette par tenant, frais bancaires, transactions sans commande...), hébergés sur le compte QuickSight « kuba-reporting »." },
         ["kp_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Text = "Deux rôles distincts : reçoit les ventes via WebHook (« Titan vente ») ; et sert d'interface fraude externe pour centraliser et valoriser les PV -- voir le cheminement PDC → Concentrateur → FLOW → S3 → Lambda ci-dessous. Titan n'est qu'un exemple : l'interface fraude est un composant backoffice externe interchangeable selon le projet (Oskar et Tigre en sont d'autres), et certains projets n'en utilisent aucune, se contentant d'exploiter les exports CSV manuellement (Excel, Sheet, outils maison...). Avec une interface, un PV doit être passé par elle (export puis réimport) avant de devenir réglable en billettique (TPV, eBoutique, DAT) ; sans interface, il est réglable dès son export, sans jamais être réimporté. Depuis l'itération CDK 2502, ce traitement est orchestré côté AWS (le composant historique « WS fraud » n'existe plus) ; flux couverts : exports Inspections / Fines / SettledFines, imports Fines / OffenderBase (base fraudeurs)." },
         ["kp_titan_pdc"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle) : émet le PV lors d'un contrôle. Point de départ du cheminement fraude, distinct du flux UD classique (pas de passage par UD Manager ni WebHook)." },
@@ -790,8 +800,11 @@ public static class ArchitectureData
         ["an_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 (fichiers Parquet)", Text = "Fichiers Parquet déposés par tenant. Un job Glue distinct (« Jobs Glue JSON to Redshift ») existe aussi pour des fichiers JSON, pour d'autres cas d'intégration." },
         ["an_cgm"] = new() { Cat = ArchCategory.Report, Title = "T_SOCIETE_VISU", Text = "Droits de visualisation CGM (une société peut voir les données d'une autre société) et des lignes déléguées. Intégrés dans Redshift via les jobs Glue ; chaque société habilitée obtient une entité company_visualise (ex. OrleansProd_12) utilisée pour le cloisonnement des rapports." },
         ["an_glue"] = new() { Cat = ArchCategory.Integration, Title = "AWS Glue", Text = "Jobs « parquet » (blocs ETL parquet2redshift_domain et parquet2redshift_order_domain) : chargent les fichiers Parquet et les données de cloisonnement dans Redshift. Rejouable sans créer de doublon (réintégration manuelle possible via une GitHub Action)." },
-        ["an_redshift"] = new() { Cat = ArchCategory.Report, Title = "Redshift — schéma analytics", Text = "Cluster <env>-redshift-reporting, schéma analytics, alimenté quotidiennement à J+1. Le même cluster porte aussi le schéma cch (intégration CCH) ; KubaView utilise un cluster Redshift totalement séparé pour son reporting sur mesure." },
+        ["an_redshift"] = new() { Cat = ArchCategory.Report, Title = "Redshift — schéma analytics", Text = "Cluster <env>-redshift-reporting, schéma analytics, alimenté quotidiennement à J+1. Le même cluster physique héberge aussi CCH (base cch, schémas cch et public) et KubaView (base kubaview, voir ci-dessous) -- des bases distinctes sur un même cluster, pas des clusters séparés." },
         ["an_quicksight"] = new() { Cat = ArchCategory.Report, Title = "QuickSight", Text = "16 tableaux de bord standards (ventes, fréquentation, contrôles, visualisation), hébergés en eu-west-3. Comptes mutualisés (Multi, ex. kuba-reporting) ou dédiés à un projet (Single, ex. oise-prod pour l'Oise)." },
+        ["an_kubaview_etl"] = new() { Cat = ArchCategory.Integration, Title = "KubaView.ETL (intégration Zero-ETL)", Text = "Alimente KubaView sans job ETL classique : une intégration Zero-ETL réplique directement les données sources dans Redshift. Pipeline totalement indépendant de celui d'Analytic ci-dessus (pas de Kinesis Firehose ni de jobs Glue parquet2redshift)." },
+        ["an_kubaview_redshift"] = new() { Cat = ArchCategory.Report, Title = "Redshift — base kubaview", Text = "Même cluster physique <env>-redshift-reporting qu'Analytic et CCH, mais une base dédiée (kubaview, schéma reporting) -- pas un cluster séparé. Une seconde base, kubaview_reporting, expose en plus des tables miroir en lecture directe aux clients qui le souhaitent, au-delà du seul accès QuickSight." },
+        ["an_kubaview_quicksight"] = new() { Cat = ArchCategory.Report, Title = "QuickSight — KubaView", Text = "Rapports sur mesure, construits au cas par cas sur devis, sans catalogue standard contrairement à Analytic. Accès cloisonné par projet, rôle READER (consultation) ou AUTHOR (création/personnalisation, ex. Rouen) -- un accès Analytics ne donne pas accès à KubaView." },
 
         ["sil_bulk"] = new() { Cat = ArchCategory.Pipeline, Title = "Bulk", Text = "Télécharge les fichiers XML extraits par UD Manager (datalake/ExtractionXML), puis insère leur contenu dans les 7 tables T_SILR1. Succès → ArchiveFolder, échec → ErrorFolder. Pour les UD de vente/validation/contrôle, tout vient de UD Manager : plus rien n'arrive directement de Prepare+." },
         ["sil_service"] = new() { Cat = ArchCategory.Pipeline, Title = "T_SILR_SERVICE", Text = "Données brutes de fin de service (début/fin, véhicule, agent). Alimente la reconstruction de la session." },
