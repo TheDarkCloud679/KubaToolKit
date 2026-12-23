@@ -434,6 +434,7 @@ public class ArchitectureCardLabelsService
           "kp_contract->kp_financial": "ID contrat (sync vente ↔ contrat)",
           "kp_contract->kp_sbi": "référentiel (médias, CBT routier)",
           "kp_contract->kp_sdh": "référentiel ferré",
+          "kp_sdh->kp_financial": "vente Ferré (webhook SDH)",
           "kp_webhook->kp_cch": "CchIntegration (Lambda)",
           "kp_webhook->kp_titan": "Titan vente",
           "kp_mticket->kp_interopbroker": "vente / validation",
