@@ -172,6 +172,7 @@ public static class ArchitectureData
         ["wsauth"] = "wsa_ga",
         ["wspublicapi"] = "wpa_api",
         ["wsqrv"] = "wq_qrv",
+        ["prepare"] = "pp_prepare",
         ["pdc"] = "pdc_device",
         ["eo"] = "eo_embarque",
         ["dat"] = "dat_front"
@@ -651,7 +652,7 @@ public static class ArchitectureData
             new() { Id = "wv_wsvente", X = 440, Y = 0, W = 220, H = 140, Cat = ArchCategory.Pipeline, Label = "WS Vente\n(webservice IIS, COM)" },
             new() { Id = "wv_tpv", X = 20, Y = 260, W = 160, H = 200, Cat = ArchCategory.Source, Label = "TPV" },
             new() { Id = "wv_sdd", X = 440, Y = 220, W = 220, H = 280, Cat = ArchCategory.Pipeline, Label = "SDD\n(exécutable, Flow Server)" },
-            new() { Id = "wv_prepare", X = 900, Y = 220, W = 200, H = 280, Cat = ArchCategory.Pipeline, Label = "Prepare+" },
+            new() { Id = "wv_prepare", X = 900, Y = 220, W = 200, H = 280, Cat = ArchCategory.Pipeline, Label = "Prepare+", Detail = "prepare", DetailSelect = "pp_prepare" },
             new() { Id = "wv_udmanager", X = 1340, Y = 260, W = 200, H = 200, Cat = ArchCategory.Hub, Label = "UD Manager" },
             new() { Id = "wv_pdc", X = 900, Y = 580, W = 200, H = 100, Cat = ArchCategory.Source, Label = "PDC\n(contrôle)" }
         },
@@ -878,6 +879,44 @@ public static class ArchitectureData
         }
     };
 
+    // Prepare+ : détail confirmé par le Lucidchart de référence (page
+    // "Prepare+") sur le cycle de vie d'une UD. Deux dossiers d'entrée
+    // distincts : DATA_IN\TPV et DATA_IN\EMB -- Prepare+ reçoit donc aussi
+    // des fichiers directement des équipements embarqués, pas seulement de
+    // WS Vente/SDD (voir le détail WS Vente pour cette chaîne). En sortie,
+    // deux chemins confirmés, distincts : des fichiers "flat" (Val, Vte,
+    // Ctl, Stop, Service) déposés directement dans le même bucket S3
+    // datalake/In que la chaîne moderne (voir le détail UD Manager) --
+    // c'est donc là qu'atterrit la chaîne legacy XML, en parallèle de
+    // l'ingestion Lambda actuelle ; et un flux distinct (sigle "IC" non
+    // confirmé, postpaiement, supervision) vers Bulk -- des données
+    // administratives/de supervision, pas des UD de vente/validation/
+    // contrôle, qui elles ne passent plus que par UD Manager aujourd'hui
+    // (confirmé côté Bulk/SIL : "plus rien n'arrive directement de
+    // Prepare+").
+    private static ArchDiagram BuildPrepare() => new()
+    {
+        Key = "prepare",
+        Title = "Prepare+ — détail",
+        W = 1400,
+        H = 480,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "pp_tpv", X = 20, Y = 20, W = 200, H = 160, Cat = ArchCategory.Source, Label = "TPV" },
+            new() { Id = "pp_emb", X = 20, Y = 300, W = 200, H = 160, Cat = ArchCategory.Source, Label = "EMB\n(embarqué)" },
+            new() { Id = "pp_prepare", X = 520, Y = 140, W = 320, H = 200, Cat = ArchCategory.Pipeline, Label = "Prepare+\n(DATA_IN\\TPV, DATA_IN\\EMB)" },
+            new() { Id = "pp_udm_s3", X = 1080, Y = 20, W = 300, H = 160, Cat = ArchCategory.Integration, Label = "S3 UD Manager\ndatalake/In", Detail = "udm", DetailSelect = "udm_s3in" },
+            new() { Id = "pp_bulk", X = 1080, Y = 300, W = 300, H = 160, Cat = ArchCategory.Pipeline, Label = "Bulk\n(IC, postpaiement, supervision)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "pp_tpv", To = "pp_prepare", Points = Pts((220,100),(370,100),(370,180),(520,180)), Label = "DATA_IN\\TPV", LabelX = 370, LabelY = 85, PinLabel = true },
+            new() { From = "pp_emb", To = "pp_prepare", Points = Pts((220,380),(370,380),(370,300),(520,300)), Label = "DATA_IN\\EMB", LabelX = 370, LabelY = 395, PinLabel = true },
+            new() { From = "pp_prepare", To = "pp_udm_s3", Points = Pts((840,180),(960,180),(960,100),(1080,100)), Label = "flat Val/Vte/Ctl/Stop/Service", LabelX = 960, LabelY = 165, PinLabel = true },
+            new() { From = "pp_prepare", To = "pp_bulk", Points = Pts((840,300),(960,300),(960,380),(1080,380)), Label = "IC, postpaiement, supervision", LabelX = 960, LabelY = 395, PinLabel = true }
+        }
+    };
+
     // The PDC (Portable de Contrôle, a PAX in control mode) feeds two
     // completely independent chains -- confirmed via the WS Vente/Prepare+
     // research (control stats) and the Titan integration pages (raw PV
@@ -897,7 +936,7 @@ public static class ArchitectureData
         Nodes = new List<ArchNode>
         {
             new() { Id = "pdc_device", X = 20, Y = 240, W = 200, H = 140, Cat = ArchCategory.Source, Label = "PDC\n(contrôle)" },
-            new() { Id = "pdc_prepare", X = 300, Y = 90, W = 190, H = 90, Cat = ArchCategory.Pipeline, Label = "Prepare+" },
+            new() { Id = "pdc_prepare", X = 300, Y = 90, W = 190, H = 90, Cat = ArchCategory.Pipeline, Label = "Prepare+", Detail = "prepare", DetailSelect = "pp_prepare" },
             new() { Id = "pdc_udmanager", X = 560, Y = 90, W = 200, H = 90, Cat = ArchCategory.Hub, Label = "UD Manager" },
             new() { Id = "pdc_fraud", X = 830, Y = 90, W = 200, H = 90, Cat = ArchCategory.Fraud, Label = "Fraud" },
             new() { Id = "pdc_fraud_export", X = 1100, Y = 90, W = 240, H = 90, Cat = ArchCategory.Fraud, Label = "S3\nreporting-export-data" },
@@ -1061,6 +1100,7 @@ public static class ArchitectureData
         ["wsauth"] = BuildWsAuth(),
         ["wspublicapi"] = BuildWsPublicApi(),
         ["wsqrv"] = BuildWsQrv(),
+        ["prepare"] = BuildPrepare(),
         ["pdc"] = BuildPdc(),
         ["eo"] = BuildEo(),
         ["dat"] = BuildDat()
@@ -1074,9 +1114,15 @@ public static class ArchitectureData
         ["wv_wsvente"] = new() { Cat = ArchCategory.Pipeline, Title = "WS Vente", Text = "Webservice legacy (VIX_Sale) hébergé en IIS sur le serveur on-premise COM -- distinct de SDD, un exécutable qui tourne sur le Serveur FLOW. Reçoit du TPV la vente elle-même (jusqu'à KP1.2 2303) et la transmet à Prepare+ au format XML ; une option (NewUdManager) permet aussi un envoi direct à UD Manager au format JSON, sans passer par Prepare+. Colocalisé sur la même instance IIS que WS Customer, WS Media et un service d'authentification (famille VIX, héritage du socle d'origine, pré-Kuba)." },
         ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Terminal Point de Vente (legacy, routier). Envoie la vente elle-même (jusqu'à KP1.2 2303) par webservice à WS Vente (serveur COM). Envoie séparément à SDD (exécutable sur le Serveur FLOW, via SyncBackPro, relais SFTP SFTPGo) ses accusés de réception, l'image carte et les alarmes ; reçoit en retour la gamme tarifaire, le paramétrage et les VPC en attente. Peut aussi initier une VPC (vente par correspondance) : rechargement à distance d'un contrat, sans présence de la carte, exécuté ensuite par les équipements embarqués ou le TPV lui-même." },
         ["wv_sdd"] = new() { Cat = ArchCategory.Pipeline, Title = "SDD", Text = "Exécutable (pas un webservice) tournant sur le Serveur FLOW -- distinct du serveur COM qui porte WS Vente. Transforme les flux sortant du TPV (accusés, image carte, alarmes) en fichiers XML, lus par Prepare+ pour être transformés, bulkés et intégrés. Pousse aussi vers le TPV, par SyncBackPro/SFTP, la gamme tarifaire, le paramétrage et un envoi quotidien distinct des fichiers VPC en attente. Les accusés de réception (carte, liste noire, VPC) suivent ce même chemin -- confirmé par la spécification VPC : ils rejoignent eux aussi Prepare+ (voir ci-contre). Gérait aussi, jusqu'à KP1.2 2303, la création des dossiers de prélèvement ; leur suivi des impayés reste aujourd'hui sur un service dédié, hors de ce schéma." },
-        ["wv_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Lit les fichiers XML déposés par WS Vente (la vente elle-même, jusqu'à KP1.2 2303) et par SDD (accusés, image carte, alarmes), pour les transformer, bulker et intégrer. Composant on-premise, pas AWS. Deuxième rôle, hors de cette chaîne : les statistiques de contrôle (PV, infractions) remontent depuis le PDC vers UD Manager en tant qu'« UD Control », distincte de l'« UD vente ». Troisième rôle : l'intégration des comptes-rendus de VPC -- Prepare en extrait les stats, génère un CSV, qu'un composant dédié range selon son statut (traité/erreur) avant de le reverser vers SDD/SBI pour mettre à jour le statut de la VPC." },
+        ["wv_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Detail = "prepare", DetailSelect = "pp_prepare", Text = "Lit les fichiers XML déposés par WS Vente (la vente elle-même, jusqu'à KP1.2 2303) et par SDD (accusés, image carte, alarmes), pour les transformer, bulker et intégrer. Composant on-premise, pas AWS. Deuxième rôle, hors de cette chaîne : les statistiques de contrôle (PV, infractions) remontent depuis le PDC vers UD Manager en tant qu'« UD Control », distincte de l'« UD vente ». Troisième rôle : l'intégration des comptes-rendus de VPC -- Prepare en extrait les stats, génère un CSV, qu'un composant dédié range selon son statut (traité/erreur) avant de le reverser vers SDD/SBI pour mettre à jour le statut de la VPC. Reçoit aussi, confirmé par le schéma de référence, des fichiers directement des équipements embarqués (EMB) -- voir le détail pour les deux dossiers d'entrée et les deux chemins de sortie." },
         ["wv_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "Jusqu'à KP1.2 2303, recevait ici la vente TPV issue de ce chemin legacy (« UD vente »), soit via Prepare+ (XML), soit directement depuis WS Vente (JSON, option NewUdManager). Depuis, la vente TPV part directement par l'API Gateway, comme PAX/EMB. Reçoit en plus, toujours via Prepare+, les statistiques de contrôle du PDC sous forme d'« UD Control »." },
         ["wv_pdc"] = new() { Cat = ArchCategory.Source, Title = "PDC (contrôle)", Text = "Portable de Contrôle (PAX en mode contrôle). Ses statistiques de contrôle (PV, infractions) remontent vers Prepare+, qui les transmet à UD Manager -- chemin distinct de l'export des PV bruts vers Titan (voir le détail PDC, qui réunit les deux)." },
+        ["prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Detail = "prepare", DetailSelect = "pp_prepare", Text = "Composant on-premise (pas AWS), confirmé par le schéma de référence du cycle de vie d'une UD : deux dossiers d'entrée distincts, DATA_IN\\TPV et DATA_IN\\EMB -- Prepare+ reçoit donc aussi directement des fichiers des équipements embarqués, pas seulement de WS Vente/SDD (voir leur détail). En sortie, deux chemins confirmés : des fichiers « flat » (Val, Vte, Ctl, Stop, Service) déposés directement dans le même bucket S3 datalake/In que la chaîne moderne (voir le détail UD Manager), et un flux distinct (IC, postpaiement, supervision) vers Bulk -- des données administratives/de supervision, pas des UD de vente/validation/contrôle, qui elles ne passent plus que par UD Manager aujourd'hui." },
+        ["pp_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Dépose ses fichiers dans le dossier DATA_IN\\TPV de Prepare+ -- voir le détail WS Vente pour le chemin complet (WS Vente/SDD)." },
+        ["pp_emb"] = new() { Cat = ArchCategory.Source, Title = "EMB (embarqué)", Text = "Dépose ses propres fichiers dans un dossier distinct, DATA_IN\\EMB -- confirmé par le schéma de référence, non représenté ailleurs dans ce module." },
+        ["pp_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Lit deux dossiers d'entrée distincts : DATA_IN\\TPV et DATA_IN\\EMB. Transforme, bulke et intègre leur contenu, puis le distribue selon deux chemins distincts : des fichiers « flat » (Val, Vte, Ctl, Stop, Service) vers le bucket S3 datalake/In d'UD Manager, et un flux administratif/de supervision (IC, postpaiement, supervision) vers Bulk -- voir le détail WS Vente pour ses autres rôles (VPC, UD Control du PDC)." },
+        ["pp_udm_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 UD Manager datalake/In", Detail = "udm", DetailSelect = "udm_s3in", Text = "Même bucket S3 que l'ingestion moderne (Lambda fn-udmanager-api) -- Prepare+ y dépose directement ses fichiers « flat » de la chaîne legacy, en parallèle. Voir le détail UD Manager pour le reste du pipeline." },
+        ["pp_bulk"] = new() { Cat = ArchCategory.Pipeline, Title = "Bulk (administratif)", Text = "Reçoit de Prepare+ un flux distinct de « IC » (sigle non confirmé), postpaiement et supervision -- des données administratives/de supervision, à ne pas confondre avec le Bulk de la pipeline SIL historique (UD de vente/validation/contrôle), qui ne reçoit plus rien directement de Prepare+ aujourd'hui (voir le détail SIL)." },
         ["gds_localisation"] = new() { Cat = ArchCategory.Source, Title = "Localisation (personne ou équipement)", Text = "Une localisation de stock GDS est soit une personne (agent), soit un équipement de vente (TPV...) : chacune a son propre niveau de stock physique (titres, cartes...), cloisonné par société. Consulte son état de stock, reçoit des approvisionnements et des affectations depuis d'autres localisations (mouvements), en attente d'acceptation avant d'être réellement transférés -- refusables en tout ou partie." },
         ["gds_ws"] = new() { Cat = ArchCategory.Pipeline, Title = "WS GDS", Text = "Webservice legacy, optionnel -- activé via le flag BILAN_STOCK côté TPV ; confirmé absent sur certains déploiements (ex. Bretagne). Suivi des stocks physiques : approvisionnement, mouvements entre localisations, inventaire (régularisation par rapport au théorique), seuils d'alerte min/max. Décrémenté aussi automatiquement, par le système central, lors de l'intégration d'une vente portant sur un produit géré en stock -- indépendamment des mouvements manuels. Hébergé en IIS sur le serveur on-premise APP -- distinct du COM qui porte WS Vente et ses autres webservices legacy (voir le détail WS Vente)." },
         ["gds_sbi"] = new() { Cat = ArchCategory.Pipeline, Title = "SBI", Detail = "kubapay", DetailSelect = "kp_sbi", Text = "Les mouvements de stock (approvisionnement, affectation, régularisation d'inventaire) sont stockés dans SBI : tables T_MOUVEMENT et T_MOUVEMENT_COMPLEXE -- voir le détail KubaPay pour le reste du rôle de SBI." },
@@ -1104,7 +1150,7 @@ public static class ArchitectureData
         ["wq_qrv"] = new() { Cat = ArchCategory.Pipeline, Title = "WS QRV", Text = "Webservice legacy (QRCodeService) hébergé en IIS sur le serveur on-premise COM. Deux temps : à la vente, crée le ticket et son statut (méthode et durée de validité en paramètre) ; plus tard, sur demande d'un tiers, calcule les dates de validité définitives et génère le QR lui-même (buffer chiffré, format JWT) -- un rejeu renvoie le même buffer sans reconstruction. Ne génère aucun évènement de validation lui-même." },
         ["wq_sbi"] = new() { Cat = ArchCategory.Pipeline, Title = "SBI", Detail = "kubapay", DetailSelect = "kp_sbi", Text = "Le ticket QR, son statut et le buffer chiffré du QR généré y sont stockés -- voir le détail KubaPay pour le reste du rôle de SBI." },
         ["pdc_device"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle). Deux flux distincts et indépendants : les statistiques de contrôle (PV, infractions) remontent vers Prepare+ puis UD Manager sous forme d'« UD Control » (voir le détail WS Vente pour le contexte SDD/TPV) ; le PV brut lui-même (la preuve du contrôle) part séparément vers Titan, sans passer par UD Manager ni WebHook." },
-        ["pdc_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Composant on-premise, pas AWS. Reçoit ici les statistiques de contrôle (PV, infractions) du PDC et les transmet à UD Manager sous forme d'« UD Control », distincte de l'« UD vente » -- voir le détail WS Vente pour les autres rôles de Prepare+ (ventes TPV, VPC)." },
+        ["pdc_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Detail = "prepare", DetailSelect = "pp_prepare", Text = "Composant on-premise, pas AWS. Reçoit ici les statistiques de contrôle (PV, infractions) du PDC et les transmet à UD Manager sous forme d'« UD Control », distincte de l'« UD vente » -- voir le détail WS Vente pour les autres rôles de Prepare+ (ventes TPV, VPC), et le détail Prepare+ pour ses dossiers d'entrée/sortie complets." },
         ["pdc_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Reçoit ici l'« UD Control » (PV, infractions) du PDC via Prepare+, puis notifie le domaine Fraud par SNS pour chaque UD consolidée pertinente -- voir le détail UD Manager pour le pipeline complet." },
         ["pdc_fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude. Exporte aussi, depuis sa propre base PostgreSQL, des flux vers S3 (dont « inspection » fait partie) -- voir ci-contre. Troisième entrée, non représentée ici : l'amende saisie directement au TPV, via API Fraud -- confirmé par la table de fonctionnalités TPV KP 1.2." },
         ["pdc_fraud_export"] = new() { Cat = ArchCategory.Fraud, Title = "S3 export (reporting)", Text = "kpm-<env>-reporting-export-data/<env>/<flux>/ -- export périodique du domaine Fraud, depuis sa base PostgreSQL, vers son propre espace de reporting S3." },
@@ -1126,7 +1172,7 @@ public static class ArchitectureData
         ["udm_sources"] = new() { Cat = ArchCategory.Source, Title = "Sources", Text = "Terminaux, Nexum (côté NexumIntegration) et WS Vente appellent chacun leur propre API Gateway." },
         ["udm_apigw"] = new() { Cat = ArchCategory.Integration, Title = "API Gateway", Text = "DataIntegration-API (terminaux, WS Vente) et DataIntegrationPrivate-API (Nexum, eO) : un point d'entrée HTTP par type de source. Remplace une architecture plus ancienne (URI vers SQS directement) depuis simplifiée." },
         ["udm_lambda"] = new() { Cat = ArchCategory.Integration, Title = "Lambda fn-udmanager-api", Text = "Convertit la requête reçue en modèle interne et la dépose dans le datalake. En cas d'échec, l'erreur part dans un bucket dédié (api-input)." },
-        ["udm_s3in"] = new() { Cat = ArchCategory.Integration, Title = "S3 datalake/In", Text = "Dépôt brut de toutes les UD, avant tout traitement." },
+        ["udm_s3in"] = new() { Cat = ArchCategory.Integration, Title = "S3 datalake/In", Text = "Dépôt brut de toutes les UD, avant tout traitement. Confirmé par le schéma de référence : Prepare+ y dépose aussi directement ses fichiers « flat » (chaîne legacy), en parallèle de l'ingestion Lambda ci-contre -- voir le détail Prepare+." },
         ["udm_sqs"] = new() { Cat = ArchCategory.Integration, Title = "SQS sqs-udmanager-in", Text = "File d'attente qui déclenche la consolidation, avec jusqu'à plusieurs instances en parallèle." },
         ["udm_ecs"] = new() { Cat = ArchCategory.Hub, Title = "ECS ecs-udmanager", Text = "Service de consolidation, dans l'ordre -- confirmé par le schéma de référence du cycle de vie d'une UD : validations technique puis fonctionnelle ; dédoublonnage (technique, fonctionnel, hash -- DynamoDB dbtable-UDManager-DuplicateToCatalog, un doublon détecté part en DLQ puis vers un outil de correction/réinjection manuel, selon un schéma d'architecture vu sur un projet, à confirmer ailleurs) ; puis consolidation du modèle en s'appuyant sur KubaCache (Redis, cluster ElastiCache « redis-kubacache ») pour les données de référence. Pour un modèle de vente, la consolidation applique 5 passes successives, dans l'ordre : Agent (si l'agent est connu mais sans société, elle est reprise depuis l'appareil), OperationCodeType (le code d'opération et son type se déduisent l'un de l'autre selon ce qui est déjà renseigné ; une absence de correspondance part en exception), Balance (si le solde « avant » manque alors que « après » et l'écart sont connus, il est recalculé à partir de ces deux valeurs), puis ItemInconsistency et TicketingInformation." },
         ["udm_error"] = new() { Cat = ArchCategory.Fraud, Title = "S3 error (automatic / manual)", Text = "UD en échec. Un planificateur EventBridge relance automatiquement le traitement toutes les 6 heures via une Lambda de retry, jusqu'à 5 tentatives par UD ; au-delà, ou pour les erreurs « manual » d'emblée, une intervention est nécessaire. Une interface plus avancée (connexion, dashboard, templates de correctifs à appliquer) a été envisagée mais n'a pas été retenue à ce jour. Attention lors d'un rejeu manuel depuis ce bucket : si le fichier source n'est pas aussi supprimé, l'UD peut repartir en doublon." },
