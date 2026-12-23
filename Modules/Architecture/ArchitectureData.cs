@@ -169,6 +169,7 @@ public static class ArchitectureData
         ["gds"] = "gds_ws",
         ["wscustomer"] = "wsc_ws",
         ["wsmedia"] = "wsm_ws",
+        ["wsauth"] = "wsa_ga",
         ["pdc"] = "pdc_device",
         ["eo"] = "eo_embarque",
         ["dat"] = "dat_front"
@@ -196,7 +197,8 @@ public static class ArchitectureData
         new() { Label = "WS Vente", Detail = "wsvente" },
         new() { Label = "GDS", Detail = "gds" },
         new() { Label = "Customer", Detail = "wscustomer" },
-        new() { Label = "Media", Detail = "wsmedia" }
+        new() { Label = "Media", Detail = "wsmedia" },
+        new() { Label = "Authentification", Detail = "wsauth" }
     };
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
@@ -760,6 +762,44 @@ public static class ArchitectureData
         }
     };
 
+    // Authentification (WS GA, "Gestion des Accès") : le service
+    // d'authentification legacy déjà mentionné dans le détail WS Vente,
+    // colocalisé en IIS sur le serveur COM -- confirmé par sa propre doc
+    // technique. AuthenticateUtilisateur vérifie le couple login/mot de
+    // passe en base (pas dans l'annuaire), ouvre une session GA (en mémoire,
+    // 6h par défaut) ; CheckDroit lit ensuite les rôles de l'utilisateur en
+    // base puis les fait correspondre, via l'annuaire LDAP (partition
+    // "PartitionAnnuaireGUA"), aux web méthodes autorisées. Rôle annexe,
+    // confirmé par ses méthodes GetInfosInitialisation(LDAP) : WS GA sert
+    // aussi de point de configuration partagé, fournissant aux autres
+    // webservices legacy (Vente, Customer, Media, GDS...) leurs propres
+    // informations de connexion base centrale et annuaire LDAP. "GUA"
+    // (Gestion des Utilisateurs Applicatifs) est aussi, aujourd'hui, le nom
+    // des comptes legacy que la page d'introduction Keycloak Kuba confirme
+    // vouloir progressivement fédérer (SSO, JWT) pour les nouvelles
+    // applications (CB2D, SDH, TPV Web) -- WS GA reste la référence
+    // pour les applications legacy qui ne sont pas encore migrées.
+    private static ArchDiagram BuildWsAuth() => new()
+    {
+        Key = "wsauth",
+        Title = "Authentification (legacy) — détail",
+        W = 1400,
+        H = 480,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "wsa_tpv", X = 20, Y = 140, W = 180, H = 160, Cat = ArchCategory.Source, Label = "TPV" },
+            new() { Id = "wsa_ga", X = 460, Y = 140, W = 260, H = 160, Cat = ArchCategory.Pipeline, Label = "WS GA\n(webservice IIS, COM)" },
+            new() { Id = "wsa_sbi", X = 1000, Y = 20, W = 300, H = 160, Cat = ArchCategory.Pipeline, Label = "SBI\n(login, mot de passe)", Detail = "kubapay", DetailSelect = "kp_sbi" },
+            new() { Id = "wsa_ldap", X = 1000, Y = 300, W = 300, H = 160, Cat = ArchCategory.Pipeline, Label = "Annuaire LDAP\n(PartitionAnnuaireGUA)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "wsa_tpv", To = "wsa_ga", Points = Pts((200,220),(460,220)), Label = "login, mot de passe", LabelX = 330, LabelY = 220, PinLabel = true },
+            new() { From = "wsa_ga", To = "wsa_sbi", Points = Pts((720,180),(860,180),(860,100),(1000,100)), Label = "vérification login/mot de passe", LabelX = 860, LabelY = 165, PinLabel = true },
+            new() { From = "wsa_ga", To = "wsa_ldap", Points = Pts((720,260),(860,260),(860,380),(1000,380)), Label = "rôles → droits (web méthodes)", LabelX = 860, LabelY = 395, PinLabel = true }
+        }
+    };
+
     // The PDC (Portable de Contrôle, a PAX in control mode) feeds two
     // completely independent chains -- confirmed via the WS Vente/Prepare+
     // research (control stats) and the Titan integration pages (raw PV
@@ -940,6 +980,7 @@ public static class ArchitectureData
         ["gds"] = BuildGds(),
         ["wscustomer"] = BuildWsCustomer(),
         ["wsmedia"] = BuildWsMedia(),
+        ["wsauth"] = BuildWsAuth(),
         ["pdc"] = BuildPdc(),
         ["eo"] = BuildEo(),
         ["dat"] = BuildDat()
@@ -949,7 +990,7 @@ public static class ArchitectureData
     {
         ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", DetailOptions = TerminauxDetailOptions, Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager, via l'API Sales (voir ci-contre). En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée : DAT (architecture interne, prise comme exemple), TPV (chemin legacy WS Vente / SDD, pour les TPV antérieurs à KP1.2 2303), EMV (tap EMV sur eO / LittlePay), PDC (Portable de Contrôle : statistiques de contrôle vers Fraud, et PV bruts vers Titan, deux chemins indépendants). PAX et EMB n'ont pas (encore) leur propre vue détaillée. Les webservices legacy eux-mêmes (GDS, Customer...) ont leur propre nœud WebServices, ci-contre." },
         ["api_sales"] = new() { Cat = ArchCategory.Integration, Title = "API Sales", Text = "Point d'entrée réel des ventes modernes (PAX, EMB, TPV depuis KP1.2 2303, DAT, eBoutique...) : création du panier, ajout des produits, paiement, puis commande -- plusieurs appels successifs qui partagent un contexte (id du panier, etc). C'est elle qui crée le contrat, et non l'API Contract elle-même (voir le domaine Contract dans le détail KubaPay). Gère aussi l'après-vente : remboursement partiel ou total (avec ou sans frais selon la flexibilité du produit), libération sans frais pendant le délai de rétractation, annulation de titres déjà émis, et échange contre un autre produit." },
-        ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WebServices (legacy)", DetailOptions = WebServiceDetailOptions, Text = "Famille de webservices et exécutables legacy, héritée du socle d'origine (VIX/eBrio, pré-Kuba), colocalisée en IIS sur les serveurs on-premise COM et APP : WS Vente (vente elle-même, jusqu'à KP1.2 2303, serveur COM) et son compagnon SDD (un exécutable, pas un webservice, sur le Serveur FLOW), GDS (gestion des stocks, serveur APP), WS Customer (recherche et fiche client, serveur COM) et WS Media (porteur, attribution, création de carte, serveur COM) -- au moins. Le moteur de vente (WSSales) appelle d'ailleurs directement la plupart de ces webservices (Customer, Media, Fraud, GDS, DirectDebit...) lors d'une vente, en plus des TPV qui les appellent via l'API Gateway. Seul WS Vente alimente UD Manager (voir ci-contre, « Flux legacy ») ; les autres sont des services CRUD indépendants, appelés directement par les TPV via l'API Gateway. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée." },
+        ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WebServices (legacy)", DetailOptions = WebServiceDetailOptions, Text = "Famille de webservices et exécutables legacy, héritée du socle d'origine (VIX/eBrio, pré-Kuba), colocalisée en IIS sur les serveurs on-premise COM et APP : WS Vente (vente elle-même, jusqu'à KP1.2 2303, serveur COM) et son compagnon SDD (un exécutable, pas un webservice, sur le Serveur FLOW), GDS (gestion des stocks, serveur APP), WS Customer (recherche et fiche client, serveur COM), WS Media (porteur, attribution, création de carte, serveur COM) et WS GA (authentification, « Gestion des Accès », serveur COM) -- au moins. Le moteur de vente (WSSales) appelle d'ailleurs directement la plupart de ces webservices (Customer, Media, Fraud, GDS, DirectDebit...) lors d'une vente, en plus des TPV qui les appellent via l'API Gateway. Seul WS Vente alimente UD Manager (voir ci-contre, « Flux legacy ») ; les autres sont des services CRUD indépendants, appelés directement par les TPV via l'API Gateway. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée." },
         ["wv_wsvente"] = new() { Cat = ArchCategory.Pipeline, Title = "WS Vente", Text = "Webservice legacy (VIX_Sale) hébergé en IIS sur le serveur on-premise COM -- distinct de SDD, un exécutable qui tourne sur le Serveur FLOW. Reçoit du TPV la vente elle-même (jusqu'à KP1.2 2303) et la transmet à Prepare+ au format XML ; une option (NewUdManager) permet aussi un envoi direct à UD Manager au format JSON, sans passer par Prepare+. Colocalisé sur la même instance IIS que WS Customer, WS Media et un service d'authentification (famille VIX, héritage du socle d'origine, pré-Kuba)." },
         ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Terminal Point de Vente (legacy, routier). Envoie la vente elle-même (jusqu'à KP1.2 2303) par webservice à WS Vente (serveur COM). Envoie séparément à SDD (exécutable sur le Serveur FLOW, via SyncBackPro, relais SFTP SFTPGo) ses accusés de réception, l'image carte et les alarmes ; reçoit en retour la gamme tarifaire, le paramétrage et les VPC en attente. Peut aussi initier une VPC (vente par correspondance) : rechargement à distance d'un contrat, sans présence de la carte, exécuté ensuite par les équipements embarqués ou le TPV lui-même." },
         ["wv_sdd"] = new() { Cat = ArchCategory.Pipeline, Title = "SDD", Text = "Exécutable (pas un webservice) tournant sur le Serveur FLOW -- distinct du serveur COM qui porte WS Vente. Transforme les flux sortant du TPV (accusés, image carte, alarmes) en fichiers XML, lus par Prepare+ pour être transformés, bulkés et intégrés. Pousse aussi vers le TPV, par SyncBackPro/SFTP, la gamme tarifaire, le paramétrage et un envoi quotidien distinct des fichiers VPC en attente. Les accusés de réception (carte, liste noire, VPC) suivent ce même chemin -- confirmé par la spécification VPC : ils rejoignent eux aussi Prepare+ (voir ci-contre). Gérait aussi, jusqu'à KP1.2 2303, la création des dossiers de prélèvement ; leur suivi des impayés reste aujourd'hui sur un service dédié, hors de ce schéma." },
@@ -968,6 +1009,11 @@ public static class ArchitectureData
         ["wsm_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Pour un média (carte), passe par l'API Gateway vers WS Media : récupération du porteur, attribution, création (doublée d'un accès direct à la base centrale) et demande de mise en liste noire. L'acquittement de la création et de la mise en liste noire, ainsi que la liste des supports à invalider, passent par SDD -- voir le détail WS Vente." },
         ["wsm_ws"] = new() { Cat = ArchCategory.Pipeline, Title = "WS Media", Text = "Webservice legacy hébergé en IIS sur le serveur on-premise COM -- colocalisé avec WS Vente et WS Customer (voir leurs détails). Gère le porteur d'une carte, son attribution, sa création et les demandes de mise en liste noire, pour le compte du TPV (via l'API Gateway) et aussi du moteur de vente WSSales, qui l'appelle en direct (serveur à serveur) lors d'une vente créant ou attribuant un média." },
         ["wsm_sbi"] = new() { Cat = ArchCategory.Pipeline, Title = "SBI", Detail = "kubapay", DetailSelect = "kp_sbi", Text = "Les cartes et leurs zones (environnement, porteur, contrat, compteur...) sont stockées dans SBI : tables CRD et CRDCZONE ; les mises en liste noire dans LISTENOIRE -- voir le détail KubaPay pour le reste du rôle de SBI." },
+        ["wsauth"] = new() { Cat = ArchCategory.Source, Title = "Authentification (legacy)", Detail = "wsauth", DetailSelect = "wsa_ga", Text = "WS GA (« Gestion des Accès »), le service d'authentification legacy déjà mentionné dans le détail WS Vente -- colocalisé en IIS avec WS Vente, Customer et Media sur le serveur COM. Vérifie le couple login/mot de passe en base (pas dans l'annuaire), ouvre une session en mémoire, puis fait correspondre les rôles de l'utilisateur, via un annuaire LDAP, aux web méthodes autorisées. Sert aussi de point de configuration partagé : les autres webservices legacy lui demandent leurs propres informations de connexion base centrale et LDAP. Les comptes qu'il gère sont les mêmes comptes « GUA » que la page d'introduction Keycloak Kuba confirme vouloir progressivement fédérer (SSO, JWT) pour les nouvelles applications (CB2D, SDH, TPV Web) -- WS GA reste la référence pour les applications legacy non encore migrées." },
+        ["wsa_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Authentifie son utilisateur auprès de WS GA avec un login et un mot de passe, pour ouvrir une session et charger ses droits." },
+        ["wsa_ga"] = new() { Cat = ArchCategory.Pipeline, Title = "WS GA", Text = "Webservice legacy (« Gestion des Accès ») hébergé en IIS sur le serveur on-premise COM -- colocalisé avec WS Vente, WS Customer et WS Media (voir leurs détails). AuthenticateUtilisateur vérifie le couple login/mot de passe en base (pas dans l'annuaire) et ouvre une session en mémoire (6h par défaut) ; CheckDroit lit ensuite les rôles de l'utilisateur en base puis les fait correspondre, via l'annuaire LDAP, aux web méthodes autorisées. Fournit aussi aux autres webservices legacy leurs informations de connexion base centrale et LDAP (rôle de configuration partagée)." },
+        ["wsa_sbi"] = new() { Cat = ArchCategory.Pipeline, Title = "SBI", Detail = "kubapay", DetailSelect = "kp_sbi", Text = "Le couple login/mot de passe de l'utilisateur, ainsi que ses rôles, sont vérifiés en base -- voir le détail KubaPay pour le reste du rôle de SBI." },
+        ["wsa_ldap"] = new() { Cat = ArchCategory.Pipeline, Title = "Annuaire LDAP", Text = "Annuaire (partition « PartitionAnnuaireGUA ») qui fait correspondre les rôles d'un utilisateur, une fois lus en base, aux web méthodes auxquelles ils donnent accès. Les comptes qu'il référence sont les comptes « GUA » -- ceux que Keycloak vise aujourd'hui à fédérer progressivement pour les nouvelles applications." },
         ["pdc_device"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle). Deux flux distincts et indépendants : les statistiques de contrôle (PV, infractions) remontent vers Prepare+ puis UD Manager sous forme d'« UD Control » (voir le détail WS Vente pour le contexte SDD/TPV) ; le PV brut lui-même (la preuve du contrôle) part séparément vers Titan, sans passer par UD Manager ni WebHook." },
         ["pdc_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Composant on-premise, pas AWS. Reçoit ici les statistiques de contrôle (PV, infractions) du PDC et les transmet à UD Manager sous forme d'« UD Control », distincte de l'« UD vente » -- voir le détail WS Vente pour les autres rôles de Prepare+ (ventes TPV, VPC)." },
         ["pdc_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Reçoit ici l'« UD Control » (PV, infractions) du PDC via Prepare+, puis notifie le domaine Fraud par SNS pour chaque UD consolidée pertinente -- voir le détail UD Manager pour le pipeline complet." },
