@@ -621,28 +621,28 @@ public static class ArchitectureData
     {
         Key = "wsvente",
         Title = "WS Vente (legacy) — détail",
-        W = 1300,
-        H = 750,
+        W = 1620,
+        H = 720,
         Nodes = new List<ArchNode>
         {
-            new() { Id = "wv_wsvente", X = 360, Y = 0, W = 220, H = 140, Cat = ArchCategory.Pipeline, Label = "WS Vente\n(webservice IIS, COM)" },
+            new() { Id = "wv_wsvente", X = 440, Y = 0, W = 220, H = 140, Cat = ArchCategory.Pipeline, Label = "WS Vente\n(webservice IIS, COM)" },
             new() { Id = "wv_tpv", X = 20, Y = 260, W = 160, H = 200, Cat = ArchCategory.Source, Label = "TPV" },
-            new() { Id = "wv_sdd", X = 360, Y = 220, W = 220, H = 280, Cat = ArchCategory.Pipeline, Label = "SDD\n(exécutable, Flow Server)" },
-            new() { Id = "wv_prepare", X = 700, Y = 220, W = 200, H = 280, Cat = ArchCategory.Pipeline, Label = "Prepare+" },
-            new() { Id = "wv_udmanager", X = 1000, Y = 260, W = 200, H = 200, Cat = ArchCategory.Hub, Label = "UD Manager" },
-            new() { Id = "wv_pdc", X = 700, Y = 580, W = 200, H = 100, Cat = ArchCategory.Source, Label = "PDC\n(contrôle)" }
+            new() { Id = "wv_sdd", X = 440, Y = 220, W = 220, H = 280, Cat = ArchCategory.Pipeline, Label = "SDD\n(exécutable, Flow Server)" },
+            new() { Id = "wv_prepare", X = 900, Y = 220, W = 200, H = 280, Cat = ArchCategory.Pipeline, Label = "Prepare+" },
+            new() { Id = "wv_udmanager", X = 1340, Y = 260, W = 200, H = 200, Cat = ArchCategory.Hub, Label = "UD Manager" },
+            new() { Id = "wv_pdc", X = 900, Y = 580, W = 200, H = 100, Cat = ArchCategory.Source, Label = "PDC\n(contrôle)" }
         },
         Edges = new List<ArchEdge>
         {
-            new() { From = "wv_tpv", To = "wv_wsvente", Points = Pts((100,260),(100,180),(470,180),(470,140)), Label = "vente (≤2303)", LabelX = 285, LabelY = 165, PinLabel = true },
-            new() { From = "wv_wsvente", To = "wv_prepare", Points = Pts((520,140),(520,180),(800,180),(800,220)), Label = "XML", LabelX = 660, LabelY = 165, PinLabel = true },
-            new() { From = "wv_wsvente", To = "wv_udmanager", Points = Pts((580,100),(1100,100),(1100,260)), Label = "JSON (option NewUdManager)", LabelX = 840, LabelY = 100, PinLabel = true },
-            new() { From = "wv_tpv", To = "wv_sdd", Points = Pts((180,320),(360,320)), Label = "accusés (carte, liste noire, VPC), image carte, alarmes", LabelX = 200, LabelY = 520, PinLabel = true },
-            new() { From = "wv_sdd", To = "wv_tpv", Points = Pts((360,400),(180,400)), Label = "gamme tarifaire, paramétrage, VPC (quotidien)", LabelX = 270, LabelY = 195, PinLabel = true },
-            new() { From = "wv_sdd", To = "wv_prepare", Points = Pts((580,280),(700,280)), Label = "XML (image carte, alarmes)", LabelX = 640, LabelY = 520, PinLabel = true },
-            new() { From = "wv_prepare", To = "wv_sdd", Points = Pts((700,440),(580,440)), Label = "VPC (CSV, intégration dédiée)", LabelX = 640, LabelY = 555, PinLabel = true },
-            new() { From = "wv_prepare", To = "wv_udmanager", Points = Pts((900,360),(1000,360)), Label = "UD vente / UD Control (PV, infractions)", LabelX = 1100, LabelY = 555, PinLabel = true },
-            new() { From = "wv_pdc", To = "wv_prepare", Points = Pts((800,580),(800,500)), Label = "stats de contrôle", LabelX = 800, LabelY = 705, PinLabel = true }
+            new() { From = "wv_tpv", To = "wv_wsvente", Points = Pts((100,260),(100,180),(550,180),(550,140)), Label = "vente (≤2303)", LabelX = 325, LabelY = 165, PinLabel = true },
+            new() { From = "wv_wsvente", To = "wv_prepare", Points = Pts((600,140),(600,180),(1000,180),(1000,220)), Label = "XML", LabelX = 800, LabelY = 165, PinLabel = true },
+            new() { From = "wv_wsvente", To = "wv_udmanager", Points = Pts((660,100),(1440,100),(1440,260)), Label = "JSON (option NewUdManager)", LabelX = 1050, LabelY = 85, PinLabel = true },
+            new() { From = "wv_tpv", To = "wv_sdd", Points = Pts((180,320),(440,320)), Label = "accusés, image carte, alarmes", LabelX = 310, LabelY = 300, PinLabel = true },
+            new() { From = "wv_sdd", To = "wv_tpv", Points = Pts((440,400),(180,400)), Label = "gamme tarifaire, paramétrage", LabelX = 310, LabelY = 420, PinLabel = true },
+            new() { From = "wv_sdd", To = "wv_prepare", Points = Pts((660,280),(900,280)), Label = "XML (image carte, alarmes)", LabelX = 780, LabelY = 260, PinLabel = true },
+            new() { From = "wv_prepare", To = "wv_sdd", Points = Pts((900,440),(660,440)), Label = "VPC (CSV, intégration dédiée)", LabelX = 780, LabelY = 460, PinLabel = true },
+            new() { From = "wv_prepare", To = "wv_udmanager", Points = Pts((1100,360),(1340,360)), Label = "UD vente / UD Control", LabelX = 1220, LabelY = 340, PinLabel = true },
+            new() { From = "wv_pdc", To = "wv_prepare", Points = Pts((1000,580),(1000,500)), Label = "stats de contrôle", LabelX = 1000, LabelY = 540, PinLabel = true }
         }
     };
 
