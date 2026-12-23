@@ -330,6 +330,7 @@ public class ArchitectureCardLabelsService
         {
           "_comment": "Texte affiché sur chaque carte et chaque flèche du module Architecture. Clé = identifiant de la carte, \"origine->destination\" pour une flèche, \"identifiant:title\" pour remplacer le titre du panneau de droite, ou \"identifiant:description\" pour remplacer son paragraphe explicatif (ex. \"udmanager:title\", \"udmanager:description\"). Valeur = texte (utiliser \n pour un retour à la ligne). Modifier et enregistrer suffit, pas besoin de recompiler (bouton refresh). Cette clé _comment est ignorée.",
           "terminaux": "Terminaux\nPAX, EMB, TPV, EMV",
+          "api_sales": "API Sales\n(panier, vente)",
           "wsvente": "WS Vente",
           "nexum": "Nexum",
           "nexumint": "NexumIntegration\n(AWS)",
@@ -416,7 +417,7 @@ public class ArchitectureCardLabelsService
           "dat_sale_api": "Kuba API Sale\n(CreateOrder)",
           "dat_device_api": "Kuba.Tvm.Device.Api\n(local)",
           "dat_peripherals": "Périphériques\n(SDK Sigma + lecteur direct)",
-          "terminaux->udmanager": "Ventes / validations / contrôles",
+          "terminaux->api_sales": "Ventes / validations / contrôles",
           "wsvente->udmanager": "Flux legacy (JSON/XML)",
           "nexum->nexumint": "Webhook",
           "nexumint->nexum": "Topologie / tarifs / zones / débrayage",
