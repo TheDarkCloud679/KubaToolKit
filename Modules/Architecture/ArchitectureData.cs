@@ -483,8 +483,8 @@ public static class ArchitectureData
     {
         Key = "kubapay",
         Title = "KubaPay — back-office",
-        W = 980,
-        H = 560,
+        W = 1200,
+        H = 820,
         Nodes = new List<ArchNode>
         {
             new() { Id = "kp_financial", X = 20, Y = 160, W = 240, H = 130, Cat = ArchCategory.Integration, Label = "S3 financialdomain\nOrder / Validation" },
@@ -496,7 +496,10 @@ public static class ArchitectureData
             new() { Id = "kp_titan_concentrateur", X = 200, Y = 450, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "Concentrateur\npublic" },
             new() { Id = "kp_titan_flow", X = 380, Y = 450, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "Serveur\nFLOW" },
             new() { Id = "kp_titan_s3", X = 560, Y = 450, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "S3\nintégration" },
-            new() { Id = "kp_titan_lambda", X = 740, Y = 450, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Lambda\nFraudDomain-StartImportExport" }
+            new() { Id = "kp_titan_lambda", X = 740, Y = 450, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Lambda\nFraudDomain-StartImportExport" },
+            new() { Id = "kp_interopbroker", X = 320, Y = 610, W = 260, H = 90, Cat = ArchCategory.Hub, Label = "interopBroker\n(ABT)" },
+            new() { Id = "kp_mticket", X = 660, Y = 600, W = 200, H = 70, Cat = ArchCategory.Partner, Label = "M-Ticket\n(MobeePass)" },
+            new() { Id = "kp_ubi", X = 660, Y = 690, W = 200, H = 70, Cat = ArchCategory.Partner, Label = "UBI" }
         },
         Edges = new List<ArchEdge>
         {
@@ -508,7 +511,12 @@ public static class ArchitectureData
             new() { From = "kp_titan_concentrateur", To = "kp_titan_flow", Points = Pts((350,495),(380,495)) },
             new() { From = "kp_titan_flow", To = "kp_titan_s3", Points = Pts((530,495),(560,495)) },
             new() { From = "kp_titan_s3", To = "kp_titan_lambda", Points = Pts((710,495),(740,495)) },
-            new() { From = "kp_titan_lambda", To = "kp_titan", Points = Pts((940,450),(940,210),(920,210)) }
+            new() { From = "kp_titan_lambda", To = "kp_titan", Points = Pts((940,450),(940,210),(920,210)) },
+            new() { From = "kp_mticket", To = "kp_interopbroker", Points = Pts((660,620),(600,620),(600,640),(580,640)), Label = "notifications (vente/validation)", LabelX = 610, LabelY = 558, PinLabel = true },
+            new() { From = "kp_interopbroker", To = "kp_mticket", Points = Pts((580,670),(600,670),(600,650),(660,650)), Label = "diffusion (webhook)", LabelX = 610, LabelY = 584, PinLabel = true },
+            new() { From = "kp_ubi", To = "kp_interopbroker", Points = Pts((660,715),(640,715),(640,700),(620,700)) },
+            new() { From = "kp_interopbroker", To = "kp_ubi", Points = Pts((600,700),(600,735),(660,735)) },
+            new() { From = "kp_mticket", To = "kp_cch", Points = Pts((860,635),(1000,635),(1000,70),(920,70)), Dashed = true, Label = "connexion directe (recettes)", LabelX = 1045, LabelY = 352, PinLabel = true }
         }
     };
 
@@ -714,7 +722,7 @@ public static class ArchitectureData
         ["ni_push_nexum"] = new() { Cat = ArchCategory.Nexum, Title = "Nexum", Text = "Importe la topologie, les zones, la gamme tarifaire et les dates de débrayage reçus de NexumIntegration, afin de reproduire les comportements attendus côté CBT." },
 
         ["kp_financial"] = new() { Cat = ArchCategory.Integration, Title = "S3 financialdomain", Text = "Une fois l'UD consolidée distribuée par la Queue SNS, la branche Financial l'archive ici : dossier Order pour un achat de titre/média, dossier Validation pour l'usage sur un équipement embarqué, classés par année/mois/jour. Ce dépôt déclenche les événements métier du domaine Finance (order.received) et du domaine Contract (validation.received). Le domaine Contract n'est pour l'instant qu'un référentiel partiel : il extrait des bribes de contrat depuis les stats de vente/validation, moins complètes que les vrais référentiels (Nexum pour l'ABT, base SBI pour le CBT routier, SDH pour le CBT ferré) -- devenir le référentiel central est un chantier en cours, pas encore achevé." },
-        ["kp_webhook"] = new() { Cat = ArchCategory.Hub, Title = "WebHook", Text = "Reçoit les événements métier (Finance : order.received ; Contract : validation.received, à terme distribution.received et StatusChanged ; Fraud : inspection.received à terme) et les redistribue aux abonnés listés dans la table Webhook-Subscription. Abonnés internes déjà en place : CCH, Titan, Compensation. D'autres abonnés externes à ce même WebHook sont prévus (authentification OAuth2, message signé HMAC, en-tête X-Signature-Key) -- mais les partenaires de billettique tierce de type ABT (M-Ticket/MobeePass, UBI...) passent en réalité par un composant dédié et distinct, l'« interopBroker » (interBob ABT) : il diffuse ses propres événements (vente, distribution, validation) à ses abonnés sans alimenter le reporting Kuba ; pour la répartition des recettes, ces partenaires se connectent alors directement à CCH plutôt que via ce WebHook." },
+        ["kp_webhook"] = new() { Cat = ArchCategory.Hub, Title = "WebHook", Text = "Reçoit les événements métier (Finance : order.received ; Contract : validation.received, à terme distribution.received et StatusChanged ; Fraud : inspection.received à terme) et les redistribue aux abonnés listés dans la table Webhook-Subscription. Abonnés internes déjà en place : CCH, Titan, Compensation. D'autres abonnés externes à ce même WebHook sont prévus, avec abonnement authentifié par OAuth2 et chaque message signé (HMAC, en-tête X-Signature-Key). Les partenaires de billettique tierce ABT (M-Ticket, UBI...) passent eux par un composant séparé -- voir interopBroker ci-dessous." },
         ["kp_cch"] = new() { Cat = ArchCategory.Report, Title = "CCH", Detail = "cch", DetailSelect = "cch_aurora", Text = "Calcule la répartition des recettes entre bénéficiaires (règles par tenant : à la distribution, à l'usage/primo-validation, à la ligne de vente...) et, pour les paiements bancaires, la ventilation (versement réel) via eZyness (Banque Postale) -- les paiements numéraires ne sont eux que calculés, la redistribution restant manuelle côté client. Reçoit les événements de vente et de validation via WebHook, par l'intermédiaire de la Lambda CchIntegration -- voir le détail pour son propre compte AWS." },
         ["cch_aurora"] = new() { Cat = ArchCategory.Integration, Title = "Aurora PostgreSQL", Text = "Base de calcul propre à CCH (compte AWS CCH_Production), distincte de la base UD Manager et du kubacache. Reçoit les événements WebHook (vente, validation, paiement) et y calcule la répartition entre bénéficiaires." },
         ["cch_ezyness"] = new() { Cat = ArchCategory.Partner, Title = "eZyness (Banque Postale)", Text = "Partenaire bancaire qui héberge les comptes recevant les encaissements. Seuls les paiements bancaires (CB, OpenPaiement) y transitent et y sont ventilés (versement réel) ; les paiements numéraires n'y passent jamais. Même partenaire que pour le règlement final des taps EMV (Open Payment) via LittlePay." },
@@ -728,6 +736,9 @@ public static class ArchitectureData
         ["kp_titan_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 intégration", Text = "Dépôt des fichiers PV, structuré par flux (ex. integration/export|import/...). Son dépôt déclenche la Lambda FraudDomain." },
         ["kp_titan_lambda"] = new() { Cat = ArchCategory.Integration, Title = "Lambda FraudDomain-StartImportExport", Text = "Orchestre l'import/export des flux fraude vers/depuis Titan (exports Inspections/Fines/SettledFines, imports Fines/OffenderBase). Depuis l'itération CDK 2502, ce traitement est entièrement côté AWS -- le composant historique « WS fraud » n'existe plus." },
         ["kp_compensation"] = new() { Cat = ArchCategory.KubaPay, Title = "Compensation", Text = "Abonné interne du WebHook, au même titre que CCH et Titan, via sa propre intégration API Gateway (CompensationIntegration) : s'abonne à order.received (endpoint /compensation/orders) et validation.received (endpoint /compensation/usages), avec filtrage possible par code produit. Calcule les sommes à reverser entre opérateurs/exploitants pour des rapports mensuels ; la seule documentation disponible sur le calcul lui-même (2017, VIX/eBrio) décrit une implémentation antérieure à cette intégration WebHook." },
+        ["kp_interopbroker"] = new() { Cat = ArchCategory.Hub, Title = "interopBroker (interBob ABT)", Text = "Hub billettique dédié aux partenaires tiers de billettique ABT (M-Ticket, UBI...), séparé de ce WebHook interne : chaque partenaire notifie ses propres événements (vente, distribution, validation) via une API, et s'abonne en retour aux événements Kuba via son propre webhook. Ne fait aucune intégration de données -- ce qui transite ici n'alimente ni le reporting Kuba ni UD Manager." },
+        ["kp_mticket"] = new() { Cat = ArchCategory.Partner, Title = "M-Ticket (MobeePass)", Text = "Système billettique tiers indépendant, avec son propre moteur de vente/distribution/validation. Notifie l'interopBroker de ses actions pour que les dernières transactions apparaissent côté Kuba (fiche client), et se connecte directement à CCH pour la répartition des recettes -- sans passer par ce WebHook." },
+        ["kp_ubi"] = new() { Cat = ArchCategory.Partner, Title = "UBI", Text = "Autre système billettique tiers indépendant, fonctionnant comme M-Ticket vis-à-vis de l'interopBroker (ses propres ventes/distributions/validations, remontées pour la fiche client). Contrairement à MobeePass, UBI n'est pas connecté directement à CCH." },
 
         ["an_firehose"] = new() { Cat = ArchCategory.Integration, Title = "Kinesis Firehose", Text = "Un flux par type d'UD (Service, Stop, Validation, Inspection, Order...), alimenté en continu depuis l'archive UD Manager. Convertit les données en Parquet et les dépose sur S3." },
         ["an_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 (fichiers Parquet)", Text = "Fichiers Parquet déposés par tenant. Un job Glue distinct (« Jobs Glue JSON to Redshift ») existe aussi pour des fichiers JSON, pour d'autres cas d'intégration." },
