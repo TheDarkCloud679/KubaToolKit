@@ -376,7 +376,9 @@ public partial class ArchitectureView
                 FontWeight = FontWeights.SemiBold,
                 Foreground = _textSecondaryBrush,
                 TextAlignment = TextAlignment.Center,
-                TextWrapping = TextWrapping.NoWrap
+                TextWrapping = TextWrapping.NoWrap,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
             };
 
         text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
