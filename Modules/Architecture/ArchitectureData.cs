@@ -165,7 +165,7 @@ public static class ArchitectureData
         ["kubapay"] = "kp_webhook",
         ["analytic"] = "an_glue",
         ["cch"] = "cch_aurora",
-        ["wsvente"] = "wv_sdd",
+        ["wsvente"] = "wv_wsvente",
         ["pdc"] = "pdc_device",
         ["eo"] = "eo_embarque",
         ["dat"] = "dat_front"
@@ -593,47 +593,56 @@ public static class ArchitectureData
         }
     };
 
-    // SDD sits on the Flow Server, synchronized with the TPV over SFTP by
-    // SyncBackPro (flows literally named "SDD vers TPV<n>" / "TPV vers
-    // SDD" in the ops runbooks). Confirmed outputs to Prepare+: XML for
-    // "UD de vente" (up to KP1.2 2303 only), "Image carte" and "Alarme et
-    // attribut" (the TPV's own connection matrix), plus -- confirmed by
-    // the full VPC technical spec (section "Intégration par Prepare") --
-    // the VPC (vente par correspondance) acknowledgements riding on that
-    // same "accusés" stream: Prepare extracts the VPC-specific entries
-    // from the stats file, generates a CSV, and a dedicated DLL
-    // (a dedicated VPC integration component) files it as treated/error
-    // before it loops back
-    // towards SDD/SBI to update the VPC's status. Separately, PDC control
-    // stats (PV, infractions) reach Prepare+ directly and become their
-    // own "UD Control", alongside "UD vente" -- two distinct hand-offs to
-    // UD Manager, drawn below as a single merged edge (ArchitectureView's
-    // EdgeLabelKey assumes no two edges share the same From/To, so a
-    // second Prepare+ -> UD Manager edge couldn't carry its own custom
-    // label). Same reason the SDD -> TPV edge's label folds in the VPC
-    // file push alongside gamme tarifaire/paramétrage.
+    // WS Vente and SDD are two separate legacy components, not two names
+    // for the same thing -- confirmed by the user directly, and matching
+    // the reference Lucidchart ("Cycle de vie d'une UD Vente_Validation_
+    // Contrôle"): WS Vente (VIX_Sale) is an IIS webservice on the COM
+    // server, called by the TPV for the sale itself (up to KP1.2 2303) --
+    // forwarded to Prepare+ as XML, or straight to UD Manager as JSON when
+    // the NewUdManager option is set (the Lucidchart draws both). SDD is a
+    // separate executable on the Flow Server (not a webservice) that
+    // turns the TPV's other outgoing flows (accusés, image carte, alarmes)
+    // into XML for Prepare+ to transform, bulk and integrate, and pushes
+    // the gamme tarifaire/paramétrage/VPC batch back to the TPV over
+    // SyncBackPro/SFTP (flows literally named "SDD vers TPV<n>" / "TPV
+    // vers SDD" in the ops runbooks). The VPC (vente par correspondance)
+    // acknowledgements ride on that same SDD "accusés" stream -- confirmed
+    // by the full VPC technical spec (section "Intégration par Prepare"):
+    // Prepare extracts the VPC-specific entries from the stats file,
+    // generates a CSV, and a dedicated integration component files it as
+    // treated/error before looping back towards SDD/SBI to update the
+    // VPC's status. Separately, PDC control stats (PV, infractions) reach
+    // Prepare+ directly and become their own "UD Control", alongside "UD
+    // vente" -- two distinct hand-offs to UD Manager, drawn below as a
+    // single merged edge (ArchitectureView's EdgeLabelKey assumes no two
+    // edges share the same From/To, so a second Prepare+ -> UD Manager
+    // edge couldn't carry its own custom label).
     private static ArchDiagram BuildWsVente() => new()
     {
         Key = "wsvente",
         Title = "WS Vente (legacy) — détail",
-        W = 1240,
-        H = 580,
+        W = 1300,
+        H = 750,
         Nodes = new List<ArchNode>
         {
-            new() { Id = "wv_tpv", X = 20, Y = 140, W = 200, H = 200, Cat = ArchCategory.Source, Label = "TPV" },
-            new() { Id = "wv_sdd", X = 360, Y = 100, W = 220, H = 280, Cat = ArchCategory.Pipeline, Label = "SDD\n(Flow Server)" },
-            new() { Id = "wv_prepare", X = 700, Y = 100, W = 200, H = 280, Cat = ArchCategory.Pipeline, Label = "Prepare+" },
-            new() { Id = "wv_udmanager", X = 1000, Y = 140, W = 200, H = 200, Cat = ArchCategory.Hub, Label = "UD Manager" },
-            new() { Id = "wv_pdc", X = 700, Y = 440, W = 200, H = 100, Cat = ArchCategory.Source, Label = "PDC\n(contrôle)" }
+            new() { Id = "wv_wsvente", X = 360, Y = 0, W = 220, H = 140, Cat = ArchCategory.Pipeline, Label = "WS Vente\n(webservice IIS, COM)" },
+            new() { Id = "wv_tpv", X = 20, Y = 260, W = 160, H = 200, Cat = ArchCategory.Source, Label = "TPV" },
+            new() { Id = "wv_sdd", X = 360, Y = 220, W = 220, H = 280, Cat = ArchCategory.Pipeline, Label = "SDD\n(exécutable, Flow Server)" },
+            new() { Id = "wv_prepare", X = 700, Y = 220, W = 200, H = 280, Cat = ArchCategory.Pipeline, Label = "Prepare+" },
+            new() { Id = "wv_udmanager", X = 1000, Y = 260, W = 200, H = 200, Cat = ArchCategory.Hub, Label = "UD Manager" },
+            new() { Id = "wv_pdc", X = 700, Y = 580, W = 200, H = 100, Cat = ArchCategory.Source, Label = "PDC\n(contrôle)" }
         },
         Edges = new List<ArchEdge>
         {
-            new() { From = "wv_tpv", To = "wv_sdd", Points = Pts((220,160),(360,160)), Label = "ventes (≤2303), accusés, alarmes", LabelX = 290, LabelY = 30, PinLabel = true },
-            new() { From = "wv_sdd", To = "wv_tpv", Points = Pts((360,230),(220,230)), Label = "gamme tarifaire, paramétrage, VPC (quotidien)", LabelX = 290, LabelY = 70, PinLabel = true },
-            new() { From = "wv_sdd", To = "wv_prepare", Points = Pts((580,160),(700,160)), Label = "XML (ventes, image carte, alarmes)", LabelX = 640, LabelY = 30, PinLabel = true },
-            new() { From = "wv_prepare", To = "wv_sdd", Points = Pts((700,300),(580,300)), Label = "VPC (CSV, intégration dédiée)", LabelX = 640, LabelY = 400, PinLabel = true },
-            new() { From = "wv_prepare", To = "wv_udmanager", Points = Pts((900,230),(1000,230)), Label = "UD vente / UD Control (PV, infractions)", LabelX = 950, LabelY = 400, PinLabel = true },
-            new() { From = "wv_pdc", To = "wv_prepare", Points = Pts((800,440),(800,380)), Label = "stats de contrôle", LabelX = 800, LabelY = 425, PinLabel = true }
+            new() { From = "wv_tpv", To = "wv_wsvente", Points = Pts((100,260),(100,180),(470,180),(470,140)), Label = "vente (≤2303)", LabelX = 285, LabelY = 165, PinLabel = true },
+            new() { From = "wv_wsvente", To = "wv_prepare", Points = Pts((520,140),(520,180),(800,180),(800,220)), Label = "XML", LabelX = 660, LabelY = 165, PinLabel = true },
+            new() { From = "wv_wsvente", To = "wv_udmanager", Points = Pts((580,100),(1100,100),(1100,260)), Label = "JSON (option NewUdManager)", LabelX = 840, LabelY = 100, PinLabel = true },
+            new() { From = "wv_tpv", To = "wv_sdd", Points = Pts((180,320),(360,320)), Label = "accusés (carte, liste noire, VPC), image carte, alarmes", LabelX = 200, LabelY = 520, PinLabel = true },
+            new() { From = "wv_sdd", To = "wv_tpv", Points = Pts((360,400),(180,400)), Label = "gamme tarifaire, paramétrage, VPC (quotidien)", LabelX = 270, LabelY = 195, PinLabel = true },
+            new() { From = "wv_sdd", To = "wv_prepare", Points = Pts((580,280),(700,280)), Label = "XML (image carte, alarmes)", LabelX = 640, LabelY = 520, PinLabel = true },
+            new() { From = "wv_prepare", To = "wv_sdd", Points = Pts((700,440),(580,440)), Label = "VPC (CSV, intégration dédiée)", LabelX = 640, LabelY = 555, PinLabel = true },
+            new() { From = "wv_prepare", To = "wv_udmanager", Points = Pts((900,360),(1000,360)), Label = "UD vente / UD Control (PV, infractions)", LabelX = 1100, LabelY = 555, PinLabel = true },
+            new() { From = "wv_pdc", To = "wv_prepare", Points = Pts((800,580),(800,500)), Label = "stats de contrôle", LabelX = 800, LabelY = 705, PinLabel = true }
         }
     };
 
@@ -823,11 +832,12 @@ public static class ArchitectureData
     {
         ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", DetailOptions = TerminauxDetailOptions, Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager, via l'API Sales (voir ci-contre). En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée : DAT (architecture interne, prise comme exemple), TPV (chemin legacy WS Vente / SDD, pour les TPV antérieurs à KP1.2 2303), EMV (tap EMV sur eO / LittlePay) ou PDC (Portable de Contrôle : statistiques de contrôle vers Fraud, et PV bruts vers Titan, deux chemins indépendants). PAX et EMB n'ont pas (encore) leur propre vue détaillée." },
         ["api_sales"] = new() { Cat = ArchCategory.Integration, Title = "API Sales", Text = "Point d'entrée réel des ventes modernes (PAX, EMB, TPV depuis KP1.2 2303, DAT, eBoutique...) : création du panier, ajout des produits, paiement, puis commande -- plusieurs appels successifs qui partagent un contexte (id du panier, etc). C'est elle qui crée le contrat, et non l'API Contract elle-même (voir le domaine Contract dans le détail KubaPay). Gère aussi l'après-vente : remboursement partiel ou total (avec ou sans frais selon la flexibilité du produit), libération sans frais pendant le délai de rétractation, annulation de titres déjà émis, et échange contre un autre produit." },
-        ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WS Vente (legacy)", Detail = "wsvente", DetailSelect = "wv_sdd", Text = "Ancien webservice de vente, encore utilisé sur certains déploiements historiques pour les TPV antérieurs à KP1.2 2303. Le TPV échange avec SDD (middleware côté Flow Server) pour la vente (legacy), la gamme tarifaire/paramétrage et plusieurs accusés de réception -- voir le détail pour les deux chaînes complètes. Hébergé (IIS) sur le serveur on-premise COM -- distinct du Serveur FLOW -- aux côtés de plusieurs autres webservices legacy de la même famille VIX (héritage du socle d'origine, pré-Kuba), dont au moins WS Customer et WS Media (voir le domaine Contract) et un service d'authentification." },
-        ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Terminal Point de Vente (legacy, routier). Synchronise ses flux avec SDD par SyncBackPro, via un relais SFTP (SFTPGo) avec le Serveur FLOW. Peut aussi initier une VPC (vente par correspondance) : rechargement à distance d'un contrat, sans présence de la carte, exécuté ensuite par les équipements embarqués ou le TPV lui-même." },
-        ["wv_sdd"] = new() { Cat = ArchCategory.Pipeline, Title = "SDD", Text = "Middleware côté Flow Server (on-premise, pas AWS). Jusqu'à KP1.2 2303, générait les XML de vente lus par Prepare+ ; depuis, la vente TPV part directement par l'API Gateway, comme PAX/EMB. Reste actif aujourd'hui pour l'image carte et les alarmes (XML pour Prepare), la gamme tarifaire et le paramétrage poussés vers le TPV, et un envoi quotidien distinct des fichiers VPC en attente. Les accusés de réception (carte, liste noire, VPC) remontés par le TPV suivent le même chemin -- confirmé par la spécification VPC : ils rejoignent eux aussi Prepare+ (voir ci-contre). Gérait aussi, jusqu'à KP1.2 2303, la création des dossiers de prélèvement ; leur suivi des impayés reste aujourd'hui sur un service dédié, hors de ce schéma." },
-        ["wv_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Lit les fichiers XML déposés par SDD (ventes jusqu'à KP1.2 2303, image carte, alarmes) et les transmet pour traitement. Composant on-premise, pas AWS. Deuxième rôle, hors de cette chaîne SDD : les statistiques de contrôle (PV, infractions) remontent depuis le PDC vers UD Manager en tant qu'« UD Control », distincte de l'« UD vente ». Troisième rôle : l'intégration des comptes-rendus de VPC -- Prepare en extrait les stats, génère un CSV, qu'un composant dédié range selon son statut (traité/erreur) avant de le reverser vers SDD/SBI pour mettre à jour le statut de la VPC." },
-        ["wv_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "Jusqu'à KP1.2 2303, recevait ici la vente TPV issue de ce chemin legacy (« UD vente »). Depuis, la vente TPV part directement par l'API Gateway, comme PAX/EMB. Reçoit en plus, toujours via Prepare+, les statistiques de contrôle du PDC sous forme d'« UD Control »." },
+        ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WS Vente (legacy)", Detail = "wsvente", DetailSelect = "wv_wsvente", Text = "Ancien webservice de vente (VIX_Sale), hébergé en IIS sur le serveur on-premise COM, encore utilisé par certains TPV antérieurs à KP1.2 2303 pour la vente elle-même -- transmise à Prepare+ (XML) ou, avec l'option NewUdManager, directement à UD Manager (JSON). SDD, un exécutable séparé tournant sur le Serveur FLOW (pas un webservice), gère en parallèle les autres flux du TPV (accusés, image carte, alarmes, gamme tarifaire...) -- voir le détail pour les deux chaînes complètes. WS Vente est colocalisé en IIS avec plusieurs autres webservices legacy de la même famille VIX (héritage du socle d'origine, pré-Kuba), dont au moins WS Customer et WS Media (voir le domaine Contract) et un service d'authentification." },
+        ["wv_wsvente"] = new() { Cat = ArchCategory.Pipeline, Title = "WS Vente", Text = "Webservice legacy (VIX_Sale) hébergé en IIS sur le serveur on-premise COM -- distinct de SDD, un exécutable qui tourne sur le Serveur FLOW. Reçoit du TPV la vente elle-même (jusqu'à KP1.2 2303) et la transmet à Prepare+ au format XML ; une option (NewUdManager) permet aussi un envoi direct à UD Manager au format JSON, sans passer par Prepare+. Colocalisé sur la même instance IIS que WS Customer, WS Media et un service d'authentification (famille VIX, héritage du socle d'origine, pré-Kuba)." },
+        ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Terminal Point de Vente (legacy, routier). Envoie la vente elle-même (jusqu'à KP1.2 2303) par webservice à WS Vente (serveur COM). Envoie séparément à SDD (exécutable sur le Serveur FLOW, via SyncBackPro, relais SFTP SFTPGo) ses accusés de réception, l'image carte et les alarmes ; reçoit en retour la gamme tarifaire, le paramétrage et les VPC en attente. Peut aussi initier une VPC (vente par correspondance) : rechargement à distance d'un contrat, sans présence de la carte, exécuté ensuite par les équipements embarqués ou le TPV lui-même." },
+        ["wv_sdd"] = new() { Cat = ArchCategory.Pipeline, Title = "SDD", Text = "Exécutable (pas un webservice) tournant sur le Serveur FLOW -- distinct du serveur COM qui porte WS Vente. Transforme les flux sortant du TPV (accusés, image carte, alarmes) en fichiers XML, lus par Prepare+ pour être transformés, bulkés et intégrés. Pousse aussi vers le TPV, par SyncBackPro/SFTP, la gamme tarifaire, le paramétrage et un envoi quotidien distinct des fichiers VPC en attente. Les accusés de réception (carte, liste noire, VPC) suivent ce même chemin -- confirmé par la spécification VPC : ils rejoignent eux aussi Prepare+ (voir ci-contre). Gérait aussi, jusqu'à KP1.2 2303, la création des dossiers de prélèvement ; leur suivi des impayés reste aujourd'hui sur un service dédié, hors de ce schéma." },
+        ["wv_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Lit les fichiers XML déposés par WS Vente (la vente elle-même, jusqu'à KP1.2 2303) et par SDD (accusés, image carte, alarmes), pour les transformer, bulker et intégrer. Composant on-premise, pas AWS. Deuxième rôle, hors de cette chaîne : les statistiques de contrôle (PV, infractions) remontent depuis le PDC vers UD Manager en tant qu'« UD Control », distincte de l'« UD vente ». Troisième rôle : l'intégration des comptes-rendus de VPC -- Prepare en extrait les stats, génère un CSV, qu'un composant dédié range selon son statut (traité/erreur) avant de le reverser vers SDD/SBI pour mettre à jour le statut de la VPC." },
+        ["wv_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "Jusqu'à KP1.2 2303, recevait ici la vente TPV issue de ce chemin legacy (« UD vente »), soit via Prepare+ (XML), soit directement depuis WS Vente (JSON, option NewUdManager). Depuis, la vente TPV part directement par l'API Gateway, comme PAX/EMB. Reçoit en plus, toujours via Prepare+, les statistiques de contrôle du PDC sous forme d'« UD Control »." },
         ["wv_pdc"] = new() { Cat = ArchCategory.Source, Title = "PDC (contrôle)", Text = "Portable de Contrôle (PAX en mode contrôle). Ses statistiques de contrôle (PV, infractions) remontent vers Prepare+, qui les transmet à UD Manager -- chemin distinct de l'export des PV bruts vers Titan (voir le détail PDC, qui réunit les deux)." },
         ["pdc_device"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle). Deux flux distincts et indépendants : les statistiques de contrôle (PV, infractions) remontent vers Prepare+ puis UD Manager sous forme d'« UD Control » (voir le détail WS Vente pour le contexte SDD/TPV) ; le PV brut lui-même (la preuve du contrôle) part séparément vers Titan, sans passer par UD Manager ni WebHook." },
         ["pdc_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Composant on-premise, pas AWS. Reçoit ici les statistiques de contrôle (PV, infractions) du PDC et les transmet à UD Manager sous forme d'« UD Control », distincte de l'« UD vente » -- voir le détail WS Vente pour les autres rôles de Prepare+ (ventes TPV, VPC)." },
@@ -1105,24 +1115,24 @@ public static class ArchitectureData
 
         ["brique_prepare"] = new()
         {
-            Title = "Prepare : SDD → Prepare+ → UD Manager (legacy)",
+            Title = "Prepare : WS Vente → Prepare+ → UD Manager (legacy)",
             Steps = new List<ArchJourneyStep>
             {
                 new() { View = "general", NodeId = "wsvente" },
-                new() { View = "wsvente", NodeId = "wv_sdd", Via = "(entrée dans le détail WS Vente / SDD)" },
-                new() { View = "wsvente", NodeId = "wv_prepare", Via = "XML (ventes ≤2303, image carte, alarmes)" },
+                new() { View = "wsvente", NodeId = "wv_wsvente", Via = "(entrée dans le détail WS Vente / SDD)" },
+                new() { View = "wsvente", NodeId = "wv_prepare", Via = "XML (vente ≤2303)" },
                 new() { View = "wsvente", NodeId = "wv_udmanager", Via = "UD vente (legacy)" }
             }
         },
 
         ["brique_sdd"] = new()
         {
-            Title = "SDD : TPV → SDD → Prepare+",
+            Title = "SDD : TPV → SDD → Prepare+ (legacy)",
             Steps = new List<ArchJourneyStep>
             {
                 new() { View = "general", NodeId = "wsvente" },
                 new() { View = "wsvente", NodeId = "wv_tpv", Via = "(entrée dans le détail WS Vente / SDD)" },
-                new() { View = "wsvente", NodeId = "wv_sdd", Via = "ventes (≤2303), accusés, alarmes / gamme tarifaire, paramétrage" },
+                new() { View = "wsvente", NodeId = "wv_sdd", Via = "accusés, image carte, alarmes / gamme tarifaire, paramétrage" },
                 new() { View = "wsvente", NodeId = "wv_prepare", Via = "XML" }
             }
         },
@@ -1166,14 +1176,13 @@ public static class ArchitectureData
 
         ["fichiersdd"] = new()
         {
-            Title = "Fichier SDD : TPV → SDD → Prepare+ → UD Manager (legacy)",
+            Title = "Fichier SDD : TPV → SDD → Prepare+ (legacy)",
             Steps = new List<ArchJourneyStep>
             {
                 new() { View = "general", NodeId = "wsvente" },
                 new() { View = "wsvente", NodeId = "wv_tpv", Via = "(entrée dans le détail WS Vente / SDD)" },
                 new() { View = "wsvente", NodeId = "wv_sdd", Via = "SyncBackPro / SFTP" },
-                new() { View = "wsvente", NodeId = "wv_prepare", Via = "XML (ventes ≤2303, image carte, alarmes)" },
-                new() { View = "wsvente", NodeId = "wv_udmanager", Via = "UD vente (legacy)" }
+                new() { View = "wsvente", NodeId = "wv_prepare", Via = "XML (image carte, alarmes)" }
             }
         },
 
