@@ -166,6 +166,7 @@ public static class ArchitectureData
         ["analytic"] = "an_glue",
         ["cch"] = "cch_aurora",
         ["wsvente"] = "wv_wsvente",
+        ["gds"] = "gds_ws",
         ["pdc"] = "pdc_device",
         ["eo"] = "eo_embarque",
         ["dat"] = "dat_front"
@@ -179,7 +180,8 @@ public static class ArchitectureData
         new() { Label = "DAT", Detail = "dat" },
         new() { Label = "TPV", Detail = "wsvente", DetailSelect = "wv_tpv" },
         new() { Label = "EMV", Detail = "eo" },
-        new() { Label = "PDC", Detail = "pdc" }
+        new() { Label = "PDC", Detail = "pdc" },
+        new() { Label = "GDS", Detail = "gds" }
     };
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
@@ -646,6 +648,38 @@ public static class ArchitectureData
         }
     };
 
+    // GDS (Gestion des stocks) : webservice legacy optionnel (activé via le
+    // flag BILAN_STOCK côté TPV, confirmé absent sur certains déploiements
+    // comme Bretagne) pour le suivi des stocks physiques (titres, cartes...)
+    // par localisation -- une personne ou un équipement de vente. Confirmé
+    // hébergé sur le serveur on-premise APP -- distinct du COM qui porte WS
+    // Vente et ses autres webservices legacy -- par l'utilisateur
+    // directement. Ses mouvements de stock sont stockés dans SBI (tables
+    // T_MOUVEMENT / T_MOUVEMENT_COMPLEXE, confirmées par la liste des
+    // tables SBI), et la décrémentation est aussi automatique, déclenchée
+    // par le système central lors de l'intégration d'une vente portant sur
+    // un produit géré en stock -- indépendamment des mouvements manuels
+    // décrits ici.
+    private static ArchDiagram BuildGds() => new()
+    {
+        Key = "gds",
+        Title = "GDS (gestion des stocks) — détail",
+        W = 1400,
+        H = 360,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "gds_localisation", X = 20, Y = 140, W = 220, H = 160, Cat = ArchCategory.Source, Label = "Localisation\n(personne ou équipement)" },
+            new() { Id = "gds_ws", X = 560, Y = 140, W = 240, H = 160, Cat = ArchCategory.Pipeline, Label = "WS GDS\n(webservice IIS, serveur APP)" },
+            new() { Id = "gds_sbi", X = 1080, Y = 140, W = 300, H = 160, Cat = ArchCategory.Pipeline, Label = "SBI\n(T_MOUVEMENT, T_MOUVEMENT_COMPLEXE)", Detail = "kubapay", DetailSelect = "kp_sbi" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "gds_localisation", To = "gds_ws", Points = Pts((240,200),(560,200)), Label = "approvisionnement, mouvement, inventaire", LabelX = 400, LabelY = 200, PinLabel = true },
+            new() { From = "gds_ws", To = "gds_localisation", Points = Pts((560,260),(240,260)), Label = "état des stocks, bordereau", LabelX = 400, LabelY = 260, PinLabel = true },
+            new() { From = "gds_ws", To = "gds_sbi", Points = Pts((800,220),(1080,220)), Label = "T_MOUVEMENT, T_MOUVEMENT_COMPLEXE", LabelX = 940, LabelY = 220, PinLabel = true }
+        }
+    };
+
     // The PDC (Portable de Contrôle, a PAX in control mode) feeds two
     // completely independent chains -- confirmed via the WS Vente/Prepare+
     // research (control stats) and the Titan integration pages (raw PV
@@ -823,6 +857,7 @@ public static class ArchitectureData
         ["analytic"] = BuildAnalytic(),
         ["cch"] = BuildCch(),
         ["wsvente"] = BuildWsVente(),
+        ["gds"] = BuildGds(),
         ["pdc"] = BuildPdc(),
         ["eo"] = BuildEo(),
         ["dat"] = BuildDat()
@@ -830,7 +865,7 @@ public static class ArchitectureData
 
     public static readonly IReadOnlyDictionary<string, ArchDescription> Descriptions = new Dictionary<string, ArchDescription>
     {
-        ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", DetailOptions = TerminauxDetailOptions, Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager, via l'API Sales (voir ci-contre). En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée : DAT (architecture interne, prise comme exemple), TPV (chemin legacy WS Vente / SDD, pour les TPV antérieurs à KP1.2 2303), EMV (tap EMV sur eO / LittlePay) ou PDC (Portable de Contrôle : statistiques de contrôle vers Fraud, et PV bruts vers Titan, deux chemins indépendants). PAX et EMB n'ont pas (encore) leur propre vue détaillée." },
+        ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", DetailOptions = TerminauxDetailOptions, Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager, via l'API Sales (voir ci-contre). En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée : DAT (architecture interne, prise comme exemple), TPV (chemin legacy WS Vente / SDD, pour les TPV antérieurs à KP1.2 2303), EMV (tap EMV sur eO / LittlePay), PDC (Portable de Contrôle : statistiques de contrôle vers Fraud, et PV bruts vers Titan, deux chemins indépendants) ou GDS (gestion des stocks physiques -- titres, cartes -- d'une personne ou d'un équipement, module legacy optionnel). PAX et EMB n'ont pas (encore) leur propre vue détaillée." },
         ["api_sales"] = new() { Cat = ArchCategory.Integration, Title = "API Sales", Text = "Point d'entrée réel des ventes modernes (PAX, EMB, TPV depuis KP1.2 2303, DAT, eBoutique...) : création du panier, ajout des produits, paiement, puis commande -- plusieurs appels successifs qui partagent un contexte (id du panier, etc). C'est elle qui crée le contrat, et non l'API Contract elle-même (voir le domaine Contract dans le détail KubaPay). Gère aussi l'après-vente : remboursement partiel ou total (avec ou sans frais selon la flexibilité du produit), libération sans frais pendant le délai de rétractation, annulation de titres déjà émis, et échange contre un autre produit." },
         ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WS Vente (legacy)", Detail = "wsvente", DetailSelect = "wv_wsvente", Text = "Ancien webservice de vente (VIX_Sale), hébergé en IIS sur le serveur on-premise COM, encore utilisé par certains TPV antérieurs à KP1.2 2303 pour la vente elle-même -- transmise à Prepare+ (XML) ou, avec l'option NewUdManager, directement à UD Manager (JSON). SDD, un exécutable séparé tournant sur le Serveur FLOW (pas un webservice), gère en parallèle les autres flux du TPV (accusés, image carte, alarmes, gamme tarifaire...) -- voir le détail pour les deux chaînes complètes. WS Vente est colocalisé en IIS avec plusieurs autres webservices legacy de la même famille VIX (héritage du socle d'origine, pré-Kuba), dont au moins WS Customer et WS Media (voir le domaine Contract) et un service d'authentification." },
         ["wv_wsvente"] = new() { Cat = ArchCategory.Pipeline, Title = "WS Vente", Text = "Webservice legacy (VIX_Sale) hébergé en IIS sur le serveur on-premise COM -- distinct de SDD, un exécutable qui tourne sur le Serveur FLOW. Reçoit du TPV la vente elle-même (jusqu'à KP1.2 2303) et la transmet à Prepare+ au format XML ; une option (NewUdManager) permet aussi un envoi direct à UD Manager au format JSON, sans passer par Prepare+. Colocalisé sur la même instance IIS que WS Customer, WS Media et un service d'authentification (famille VIX, héritage du socle d'origine, pré-Kuba)." },
@@ -839,6 +874,9 @@ public static class ArchitectureData
         ["wv_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Lit les fichiers XML déposés par WS Vente (la vente elle-même, jusqu'à KP1.2 2303) et par SDD (accusés, image carte, alarmes), pour les transformer, bulker et intégrer. Composant on-premise, pas AWS. Deuxième rôle, hors de cette chaîne : les statistiques de contrôle (PV, infractions) remontent depuis le PDC vers UD Manager en tant qu'« UD Control », distincte de l'« UD vente ». Troisième rôle : l'intégration des comptes-rendus de VPC -- Prepare en extrait les stats, génère un CSV, qu'un composant dédié range selon son statut (traité/erreur) avant de le reverser vers SDD/SBI pour mettre à jour le statut de la VPC." },
         ["wv_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "Jusqu'à KP1.2 2303, recevait ici la vente TPV issue de ce chemin legacy (« UD vente »), soit via Prepare+ (XML), soit directement depuis WS Vente (JSON, option NewUdManager). Depuis, la vente TPV part directement par l'API Gateway, comme PAX/EMB. Reçoit en plus, toujours via Prepare+, les statistiques de contrôle du PDC sous forme d'« UD Control »." },
         ["wv_pdc"] = new() { Cat = ArchCategory.Source, Title = "PDC (contrôle)", Text = "Portable de Contrôle (PAX en mode contrôle). Ses statistiques de contrôle (PV, infractions) remontent vers Prepare+, qui les transmet à UD Manager -- chemin distinct de l'export des PV bruts vers Titan (voir le détail PDC, qui réunit les deux)." },
+        ["gds_localisation"] = new() { Cat = ArchCategory.Source, Title = "Localisation (personne ou équipement)", Text = "Une localisation de stock GDS est soit une personne (agent), soit un équipement de vente (TPV...) : chacune a son propre niveau de stock physique (titres, cartes...), cloisonné par société. Consulte son état de stock, reçoit des approvisionnements et des affectations depuis d'autres localisations (mouvements), en attente d'acceptation avant d'être réellement transférés -- refusables en tout ou partie." },
+        ["gds_ws"] = new() { Cat = ArchCategory.Pipeline, Title = "WS GDS", Text = "Webservice legacy, optionnel -- activé via le flag BILAN_STOCK côté TPV ; confirmé absent sur certains déploiements (ex. Bretagne). Suivi des stocks physiques : approvisionnement, mouvements entre localisations, inventaire (régularisation par rapport au théorique), seuils d'alerte min/max. Décrémenté aussi automatiquement, par le système central, lors de l'intégration d'une vente portant sur un produit géré en stock -- indépendamment des mouvements manuels. Hébergé en IIS sur le serveur on-premise APP -- distinct du COM qui porte WS Vente et ses autres webservices legacy (voir le détail WS Vente)." },
+        ["gds_sbi"] = new() { Cat = ArchCategory.Pipeline, Title = "SBI", Detail = "kubapay", DetailSelect = "kp_sbi", Text = "Les mouvements de stock (approvisionnement, affectation, régularisation d'inventaire) sont stockés dans SBI : tables T_MOUVEMENT et T_MOUVEMENT_COMPLEXE -- voir le détail KubaPay pour le reste du rôle de SBI." },
         ["pdc_device"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle). Deux flux distincts et indépendants : les statistiques de contrôle (PV, infractions) remontent vers Prepare+ puis UD Manager sous forme d'« UD Control » (voir le détail WS Vente pour le contexte SDD/TPV) ; le PV brut lui-même (la preuve du contrôle) part séparément vers Titan, sans passer par UD Manager ni WebHook." },
         ["pdc_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Composant on-premise, pas AWS. Reçoit ici les statistiques de contrôle (PV, infractions) du PDC et les transmet à UD Manager sous forme d'« UD Control », distincte de l'« UD vente » -- voir le détail WS Vente pour les autres rôles de Prepare+ (ventes TPV, VPC)." },
         ["pdc_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Reçoit ici l'« UD Control » (PV, infractions) du PDC via Prepare+, puis notifie le domaine Fraud par SNS pour chaque UD consolidée pertinente -- voir le détail UD Manager pour le pipeline complet." },
