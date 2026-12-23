@@ -404,6 +404,12 @@ public class ArchitectureCardLabelsService
           "eo_ksi_out": "KSI — out\n(ECS)",
           "eo_error": "SQS erreur",
           "eo_udm": "UD Manager",
+          "dat_s3_config": "S3\ndevices-project-config",
+          "dat_settings_api": "Kuba.Tvm.Settings.Api\n(local)",
+          "dat_front": "Kuba.Tvm.Front\n(Chromium + webapp Angular)",
+          "dat_sale_api": "Kuba API Sale\n(CreateOrder)",
+          "dat_device_api": "Kuba.Tvm.Device.Api\n(local)",
+          "dat_peripherals": "Périphériques\n(SDK Sigma + lecteur direct)",
           "terminaux->udmanager": "Ventes / validations / contrôles",
           "wsvente->udmanager": "Flux legacy (JSON/XML)",
           "nexum->nexumint": "Webhook",
@@ -441,7 +447,12 @@ public class ArchitectureCardLabelsService
           "eo_sqs_in->eo_core": "QueueService",
           "eo_core->eo_sqs_out": "QueueServiceOut",
           "eo_core->eo_udm": "UD validation (DataIntegrationPrivate-API)",
-          "eo_ksi_out->eo_littlepay": "tap valorisé (tarif calculé)"
+          "eo_ksi_out->eo_littlepay": "tap valorisé (tarif calculé)",
+          "dat_settings_api->dat_front": "config locale (install, multi-tenant)",
+          "dat_front->dat_sale_api": "CreateOrder (vente ABT)",
+          "dat_sale_api->dat_front": "ticket (contenu logique)",
+          "dat_front->dat_device_api": "affichage, impression",
+          "dat_peripherals->dat_front": "événements (SignalR) : tap, retrait carte…"
         }
         """;
 }

@@ -149,7 +149,8 @@ public static class ArchitectureData
         ["analytic"] = "an_glue",
         ["cch"] = "cch_aurora",
         ["wsvente"] = "wv_sdd",
-        ["eo"] = "eo_embarque"
+        ["eo"] = "eo_embarque",
+        ["dat"] = "dat_front"
     };
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
@@ -184,7 +185,7 @@ public static class ArchitectureData
         H = 600,
         Nodes = new List<ArchNode>
         {
-            new() { Id = "terminaux", X = 20, Y = 20, W = 200, H = 90, Cat = ArchCategory.Source, Label = "Terminaux\nPAX, EMB, TPV, EMV" },
+            new() { Id = "terminaux", X = 20, Y = 20, W = 200, H = 90, Cat = ArchCategory.Source, Label = "Terminaux\nPAX, EMB, TPV, EMV", Detail = "dat" },
             new() { Id = "wsvente", X = 20, Y = 130, W = 200, H = 90, Cat = ArchCategory.Source, Label = "WS Vente" },
             new() { Id = "nexum", X = 20, Y = 240, W = 200, H = 90, Cat = ArchCategory.Nexum, Label = "Nexum" },
             new() { Id = "nexumint", X = 340, Y = 230, W = 180, H = 110, Cat = ArchCategory.Integration, Label = "NexumIntegration\n(AWS)", Detail = "nexum" },
@@ -630,6 +631,41 @@ public static class ArchitectureData
         }
     };
 
+    // DAT (distributeur automatique de titres) : un exemple parmi les
+    // terminaux, pris pour détailler ce à quoi ressemble l'intérieur d'un
+    // équipement -- PAX, EMB, TPV et eO n'ont pas (encore) leur propre vue
+    // détaillée. Trois services Windows locaux, lancés dans l'ordre par un
+    // script de démarrage Sigma (Settings.Api, puis Device.Api, puis
+    // Front) ; Front affiche en plein écran (Chromium) une webapp Angular
+    // hébergée dans le cloud, qui appelle ensuite les API Sale/Device
+    // standard de Kuba comme n'importe quel autre équipement.
+    private static ArchDiagram BuildDat() => new()
+    {
+        Key = "dat",
+        Title = "DAT — architecture interne",
+        W = 1080,
+        H = 620,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "dat_s3_config", X = 20, Y = 140, W = 190, H = 90, Cat = ArchCategory.Integration, Label = "S3\ndevices-project-config" },
+            new() { Id = "dat_settings_api", X = 270, Y = 140, W = 230, H = 90, Cat = ArchCategory.Integration, Label = "Kuba.Tvm.Settings.Api\n(local)" },
+            new() { Id = "dat_front", X = 560, Y = 110, W = 220, H = 150, Cat = ArchCategory.Hub, Label = "Kuba.Tvm.Front\n(Chromium + webapp Angular)" },
+            new() { Id = "dat_sale_api", X = 840, Y = 140, W = 200, H = 90, Cat = ArchCategory.Hub, Label = "Kuba API Sale\n(CreateOrder)" },
+            new() { Id = "dat_device_api", X = 560, Y = 340, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Kuba.Tvm.Device.Api\n(local)" },
+            new() { Id = "dat_peripherals", X = 560, Y = 480, W = 240, H = 100, Cat = ArchCategory.Source, Label = "Périphériques\n(SDK Sigma + lecteur direct)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "dat_s3_config", To = "dat_settings_api", Points = Pts((210,185),(270,185)) },
+            new() { From = "dat_settings_api", To = "dat_front", Points = Pts((500,185),(560,185)), Label = "config locale (install, multi-tenant)", LabelX = 530, LabelY = 100 },
+            new() { From = "dat_front", To = "dat_sale_api", Points = Pts((780,165),(840,165)), Label = "CreateOrder (vente ABT)", LabelX = 810, LabelY = 100 },
+            new() { From = "dat_sale_api", To = "dat_front", Points = Pts((840,215),(780,215)), Label = "ticket (contenu logique)", LabelX = 910, LabelY = 270 },
+            new() { From = "dat_front", To = "dat_device_api", Points = Pts((670,260),(670,340)), Label = "affichage, impression", LabelX = 740, LabelY = 300 },
+            new() { From = "dat_device_api", To = "dat_peripherals", Points = Pts((670,430),(670,480)) },
+            new() { From = "dat_peripherals", To = "dat_front", Points = Pts((560,530),(530,530),(530,235),(560,235)), Label = "événements (SignalR) : tap, retrait carte…", LabelX = 350, LabelY = 500, PinLabel = true }
+        }
+    };
+
     // The majority path in KP1.2 (see the general view's own edge labels):
     // Kinesis Firehose converts each UD type's stream to Parquet on S3;
     // AWS Glue jobs ("parquet2redshift_domain" / "_order_domain") load it
@@ -674,12 +710,13 @@ public static class ArchitectureData
         ["analytic"] = BuildAnalytic(),
         ["cch"] = BuildCch(),
         ["wsvente"] = BuildWsVente(),
-        ["eo"] = BuildEo()
+        ["eo"] = BuildEo(),
+        ["dat"] = BuildDat()
     };
 
     public static readonly IReadOnlyDictionary<string, ArchDescription> Descriptions = new Dictionary<string, ArchDescription>
     {
-        ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager. En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI -- voir le pas-à-pas « Tap EMV »." },
+        ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", Detail = "dat", DetailSelect = "dat_front", Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager. En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI -- voir le pas-à-pas « Tap EMV ». Voir le détail pour l'architecture interne du DAT, prise comme exemple -- PAX, EMB, TPV et eO n'ont pas (encore) leur propre vue détaillée." },
         ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WS Vente (legacy)", Detail = "wsvente", DetailSelect = "wv_sdd", Text = "Ancien webservice de vente, encore utilisé sur certains déploiements historiques pour les TPV antérieurs à KP1.2 2303. Le TPV échange avec SDD (middleware côté Flow Server) pour la vente (legacy), la gamme tarifaire/paramétrage et plusieurs accusés de réception -- voir le détail pour les deux chaînes complètes." },
         ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Terminal Point de Vente (legacy, routier). Synchronise ses flux avec SDD par SyncBackPro, via un relais SFTP (SFTPGo) avec le Serveur FLOW." },
         ["wv_sdd"] = new() { Cat = ArchCategory.Pipeline, Title = "SDD", Text = "Middleware côté Flow Server (on-premise, pas AWS). Jusqu'à KP1.2 2303, générait les XML de vente lus par Prepare+ ; depuis, la vente TPV part directement par l'API Gateway, comme PAX/EMB. Reste actif aujourd'hui pour l'image carte et les alarmes (XML pour Prepare), ainsi que la gamme tarifaire et le paramétrage poussés vers le TPV, et les accusés de réception carte/liste noire/VPC remontés par le TPV -- ces derniers ne sont documentés que via SDD, pas confirmés comme passant eux aussi par Prepare+." },
@@ -802,7 +839,14 @@ public static class ArchitectureData
         ["eo_sqs_out"] = new() { Cat = ArchCategory.Integration, Title = "SQS sortie", Text = "File d'attente de sortie depuis eO (observée en prod sous des noms comme *-eo-out), alimentée une fois le tap valorisé." },
         ["eo_ksi_out"] = new() { Cat = ArchCategory.Integration, Title = "KSI — out", Text = "KSI, côté sortant : tâche ECS dédiée (ksi-out) qui envoie le tap valorisé à LittlePay par appel HTTPS." },
         ["eo_error"] = new() { Cat = ArchCategory.Fraud, Title = "SQS erreur", Text = "Tap non traité : signature HMAC invalide côté entrée, ou échec de traitement côté eO (files *-eo-error / *-ksi-error selon l'environnement). Une Lambda de rejeu existe pour relancer les erreurs de cette file." },
-        ["eo_udm"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "Comme Nexum, eO envoie aussi sa propre UD (validation) vers UD Manager, par le même point d'entrée privé (DataIntegrationPrivate-API) -- pour que le trajet apparaisse dans Analytic et les autres pipelines, en plus de son traitement tarifaire via LittlePay." }
+        ["eo_udm"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "Comme Nexum, eO envoie aussi sa propre UD (validation) vers UD Manager, par le même point d'entrée privé (DataIntegrationPrivate-API) -- pour que le trajet apparaisse dans Analytic et les autres pipelines, en plus de son traitement tarifaire via LittlePay." },
+
+        ["dat_s3_config"] = new() { Cat = ArchCategory.Integration, Title = "S3 devices-project-config", Text = "Bucket S3 dédié à la configuration par DAT, déjà référencé depuis la vue Terminaux. Au démarrage, Kuba.Tvm.Settings.Api y récupère sa configuration (identifiants multi-tenant posés à l'installation) et la met en cache local sur D:\\Kubapay\\All -- les fichiers locaux priment sur le distant, donc il faut d'abord les supprimer pour forcer la prise en compte d'une mise à jour." },
+        ["dat_settings_api"] = new() { Cat = ArchCategory.Integration, Title = "Kuba.Tvm.Settings.Api (local)", Text = "Service Windows local, lancé en premier par le script de démarrage Sigma. Fournit à la webapp (Kuba.Tvm.Front) un token et une clé API par simple appel sans paramètre -- les identifiants viennent de la configuration S3 récupérée au démarrage." },
+        ["dat_front"] = new() { Cat = ArchCategory.Hub, Title = "Kuba.Tvm.Front (Chromium + webapp Angular)", Text = "Service Windows local lancé en dernier par le script de démarrage Sigma : affiche en plein écran (Chromium) la webapp Angular hébergée dans le cloud (bucket S3 kpm-<env>-tvm-sigma). La webapp récupère son token et sa clé API auprès de Settings.Api, puis appelle les API Sale/Device standard de Kuba comme n'importe quel autre équipement. Reçoit aussi les événements de Device.Api par SignalR (ex. tap ou retrait de carte)." },
+        ["dat_sale_api"] = new() { Cat = ArchCategory.Hub, Title = "Kuba API Sale (CreateOrder)", Text = "API de vente standard, identique à celle des autres équipements. À la validation (CreateOrder), distribue immédiatement le produit ABT et génère le contenu logique du ticket, transmis en retour à la webapp pour impression (via Device.Api)." },
+        ["dat_device_api"] = new() { Cat = ArchCategory.Integration, Title = "Kuba.Tvm.Device.Api (local)", Text = "Service Windows local, lancé en second par le script de démarrage Sigma. Pilote directement le lecteur de carte sans contact (pas encore d'écriture de carte) ; pilote le reste (imprimante de ticket, terminal de paiement, distributeur CCS, bouton d'accessibilité) via le SDK Sigma." },
+        ["dat_peripherals"] = new() { Cat = ArchCategory.Source, Title = "Périphériques", Text = "Lecteur de carte sans contact (piloté directement par Device.Api) et reste du matériel du DAT (imprimante, TPE, distributeur CCS, bouton d'accessibilité), piloté via le SDK Sigma." }
     };
 
     // Builds an "element" journey: one UD type, from the terminal onward.
