@@ -166,6 +166,7 @@ public static class ArchitectureData
         ["analytic"] = "an_glue",
         ["cch"] = "cch_aurora",
         ["wsvente"] = "wv_sdd",
+        ["pdc"] = "pdc_device",
         ["eo"] = "eo_embarque",
         ["dat"] = "dat_front"
     };
@@ -176,8 +177,9 @@ public static class ArchitectureData
     private static readonly IReadOnlyList<ArchDetailOption> TerminauxDetailOptions = new List<ArchDetailOption>
     {
         new() { Label = "DAT", Detail = "dat" },
-        new() { Label = "TPV (legacy, WS Vente)", Detail = "wsvente", DetailSelect = "wv_tpv" },
-        new() { Label = "Tap EMV (eO)", Detail = "eo" }
+        new() { Label = "TPV", Detail = "wsvente", DetailSelect = "wv_tpv" },
+        new() { Label = "EMV", Detail = "eo" },
+        new() { Label = "PDC", Detail = "pdc" }
     };
 
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
@@ -635,6 +637,49 @@ public static class ArchitectureData
         }
     };
 
+    // The PDC (Portable de Contrôle, a PAX in control mode) feeds two
+    // completely independent chains -- confirmed via the WS Vente/Prepare+
+    // research (control stats) and the Titan integration pages (raw PV
+    // export), already shown split across the wsvente and kubapay views;
+    // this one puts PDC's own two paths side by side. Top: control stats
+    // (PV, infractions) -> Prepare+ -> UD Manager as "UD Control" -> SNS to
+    // Fraud, which separately exports its own PostgreSQL data to S3.
+    // Bottom: the raw PV itself, which never goes through UD Manager or a
+    // webhook -- Concentrateur public -> Serveur FLOW -> S3 -> Lambda
+    // FraudDomain-StartImportExport -> Titan (AWS-side since CDK 2502).
+    private static ArchDiagram BuildPdc() => new()
+    {
+        Key = "pdc",
+        Title = "PDC — contrôle, Fraud et PV",
+        W = 1580,
+        H = 640,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "pdc_device", X = 20, Y = 240, W = 200, H = 140, Cat = ArchCategory.Source, Label = "PDC\n(contrôle)" },
+            new() { Id = "pdc_prepare", X = 300, Y = 90, W = 190, H = 90, Cat = ArchCategory.Pipeline, Label = "Prepare+" },
+            new() { Id = "pdc_udmanager", X = 560, Y = 90, W = 200, H = 90, Cat = ArchCategory.Hub, Label = "UD Manager" },
+            new() { Id = "pdc_fraud", X = 830, Y = 90, W = 200, H = 90, Cat = ArchCategory.Fraud, Label = "Fraud" },
+            new() { Id = "pdc_fraud_export", X = 1100, Y = 90, W = 240, H = 90, Cat = ArchCategory.Fraud, Label = "S3\nreporting-export-data" },
+            new() { Id = "pdc_concentrateur", X = 300, Y = 460, W = 190, H = 90, Cat = ArchCategory.Integration, Label = "Concentrateur\npublic" },
+            new() { Id = "pdc_flow", X = 560, Y = 460, W = 170, H = 90, Cat = ArchCategory.Integration, Label = "Serveur\nFLOW" },
+            new() { Id = "pdc_s3", X = 790, Y = 460, W = 170, H = 90, Cat = ArchCategory.Integration, Label = "S3\nintégration" },
+            new() { Id = "pdc_lambda", X = 1030, Y = 460, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Lambda\nFraudDomain-StartImportExport" },
+            new() { Id = "pdc_titan", X = 1320, Y = 460, W = 200, H = 90, Cat = ArchCategory.KubaPay, Label = "Titan" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "pdc_device", To = "pdc_prepare", Points = Pts((220,280),(260,280),(260,135),(300,135)), Label = "stats de contrôle", LabelX = 260, LabelY = 40, PinLabel = true },
+            new() { From = "pdc_prepare", To = "pdc_udmanager", Points = Pts((490,135),(560,135)), Label = "UD Control (PV, infractions)", LabelX = 525, LabelY = 40, PinLabel = true },
+            new() { From = "pdc_udmanager", To = "pdc_fraud", Points = Pts((760,135),(830,135)), Label = "SNS", LabelX = 795, LabelY = 40, PinLabel = true },
+            new() { From = "pdc_fraud", To = "pdc_fraud_export", Points = Pts((1030,135),(1100,135)), Label = "export PostgreSQL → S3", LabelX = 1065, LabelY = 40, PinLabel = true },
+            new() { From = "pdc_device", To = "pdc_concentrateur", Points = Pts((220,340),(260,340),(260,505),(300,505)), Label = "PV (SFTP)", LabelX = 260, LabelY = 585, PinLabel = true },
+            new() { From = "pdc_concentrateur", To = "pdc_flow", Points = Pts((490,505),(560,505)) },
+            new() { From = "pdc_flow", To = "pdc_s3", Points = Pts((730,505),(790,505)) },
+            new() { From = "pdc_s3", To = "pdc_lambda", Points = Pts((960,505),(1030,505)), Label = "déclenche", LabelX = 995, LabelY = 585, PinLabel = true },
+            new() { From = "pdc_lambda", To = "pdc_titan", Points = Pts((1250,505),(1320,505)), Label = "StartImportExport", LabelX = 1285, LabelY = 585, PinLabel = true }
+        }
+    };
+
     // Tap EMV (Open Payment / cEMV) : un type de flux à part, distinct des
     // UD classiques. Le tap part directement de l'équipement vers
     // LittlePay (partenaire externe, paiement + tokenisation), qui notifie
@@ -769,20 +814,31 @@ public static class ArchitectureData
         ["analytic"] = BuildAnalytic(),
         ["cch"] = BuildCch(),
         ["wsvente"] = BuildWsVente(),
+        ["pdc"] = BuildPdc(),
         ["eo"] = BuildEo(),
         ["dat"] = BuildDat()
     };
 
     public static readonly IReadOnlyDictionary<string, ArchDescription> Descriptions = new Dictionary<string, ArchDescription>
     {
-        ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", DetailOptions = TerminauxDetailOptions, Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager, via l'API Sales (voir ci-contre). En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée : DAT (architecture interne, prise comme exemple), TPV (chemin legacy WS Vente / SDD, pour les TPV antérieurs à KP1.2 2303) ou Tap EMV (eO / LittlePay). PAX et EMB n'ont pas (encore) leur propre vue détaillée." },
+        ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", DetailOptions = TerminauxDetailOptions, Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager, via l'API Sales (voir ci-contre). En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée : DAT (architecture interne, prise comme exemple), TPV (chemin legacy WS Vente / SDD, pour les TPV antérieurs à KP1.2 2303), EMV (tap EMV sur eO / LittlePay) ou PDC (Portable de Contrôle : statistiques de contrôle vers Fraud, et PV bruts vers Titan, deux chemins indépendants). PAX et EMB n'ont pas (encore) leur propre vue détaillée." },
         ["api_sales"] = new() { Cat = ArchCategory.Integration, Title = "API Sales", Text = "Point d'entrée réel des ventes modernes (PAX, EMB, TPV depuis KP1.2 2303, DAT, eBoutique...) : création du panier, ajout des produits, paiement, puis commande -- plusieurs appels successifs qui partagent un contexte (id du panier, etc). C'est elle qui crée le contrat, et non l'API Contract elle-même (voir le domaine Contract dans le détail KubaPay)." },
         ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WS Vente (legacy)", Detail = "wsvente", DetailSelect = "wv_sdd", Text = "Ancien webservice de vente, encore utilisé sur certains déploiements historiques pour les TPV antérieurs à KP1.2 2303. Le TPV échange avec SDD (middleware côté Flow Server) pour la vente (legacy), la gamme tarifaire/paramétrage et plusieurs accusés de réception -- voir le détail pour les deux chaînes complètes." },
         ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Terminal Point de Vente (legacy, routier). Synchronise ses flux avec SDD par SyncBackPro, via un relais SFTP (SFTPGo) avec le Serveur FLOW. Peut aussi initier une VPC (vente par correspondance) : rechargement à distance d'un contrat, sans présence de la carte, exécuté ensuite par les équipements embarqués ou le TPV lui-même." },
         ["wv_sdd"] = new() { Cat = ArchCategory.Pipeline, Title = "SDD", Text = "Middleware côté Flow Server (on-premise, pas AWS). Jusqu'à KP1.2 2303, générait les XML de vente lus par Prepare+ ; depuis, la vente TPV part directement par l'API Gateway, comme PAX/EMB. Reste actif aujourd'hui pour l'image carte et les alarmes (XML pour Prepare), la gamme tarifaire et le paramétrage poussés vers le TPV, et un envoi quotidien distinct des fichiers VPC en attente. Les accusés de réception (carte, liste noire, VPC) remontés par le TPV suivent le même chemin -- confirmé par la spécification VPC : ils rejoignent eux aussi Prepare+ (voir ci-contre)." },
         ["wv_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Lit les fichiers XML déposés par SDD (ventes jusqu'à KP1.2 2303, image carte, alarmes) et les transmet pour traitement. Composant on-premise, pas AWS. Deuxième rôle, hors de cette chaîne SDD : les statistiques de contrôle (PV, infractions) remontent depuis le PDC vers UD Manager en tant qu'« UD Control », distincte de l'« UD vente ». Troisième rôle : l'intégration des comptes-rendus de VPC -- Prepare en extrait les stats, génère un CSV, qu'un composant dédié range selon son statut (traité/erreur) avant de le reverser vers SDD/SBI pour mettre à jour le statut de la VPC." },
         ["wv_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "Jusqu'à KP1.2 2303, recevait ici la vente TPV issue de ce chemin legacy (« UD vente »). Depuis, la vente TPV part directement par l'API Gateway, comme PAX/EMB. Reçoit en plus, toujours via Prepare+, les statistiques de contrôle du PDC sous forme d'« UD Control »." },
-        ["wv_pdc"] = new() { Cat = ArchCategory.Source, Title = "PDC (contrôle)", Text = "Portable de Contrôle (PAX en mode contrôle). Ses statistiques de contrôle (PV, infractions) remontent vers Prepare+, qui les transmet à UD Manager -- chemin distinct de l'export des PV bruts vers Titan (voir le détail KubaPay)." },
+        ["wv_pdc"] = new() { Cat = ArchCategory.Source, Title = "PDC (contrôle)", Text = "Portable de Contrôle (PAX en mode contrôle). Ses statistiques de contrôle (PV, infractions) remontent vers Prepare+, qui les transmet à UD Manager -- chemin distinct de l'export des PV bruts vers Titan (voir le détail PDC, qui réunit les deux)." },
+        ["pdc_device"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle). Deux flux distincts et indépendants : les statistiques de contrôle (PV, infractions) remontent vers Prepare+ puis UD Manager sous forme d'« UD Control » (voir le détail WS Vente pour le contexte SDD/TPV) ; le PV brut lui-même (la preuve du contrôle) part séparément vers Titan, sans passer par UD Manager ni WebHook." },
+        ["pdc_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Text = "Composant on-premise, pas AWS. Reçoit ici les statistiques de contrôle (PV, infractions) du PDC et les transmet à UD Manager sous forme d'« UD Control », distincte de l'« UD vente » -- voir le détail WS Vente pour les autres rôles de Prepare+ (ventes TPV, VPC)." },
+        ["pdc_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Reçoit ici l'« UD Control » (PV, infractions) du PDC via Prepare+, puis notifie le domaine Fraud par SNS pour chaque UD consolidée pertinente -- voir le détail UD Manager pour le pipeline complet." },
+        ["pdc_fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude. Exporte aussi, depuis sa propre base PostgreSQL, des flux vers S3 (dont « inspection » fait partie) -- voir ci-contre." },
+        ["pdc_fraud_export"] = new() { Cat = ArchCategory.Fraud, Title = "S3 export (reporting)", Text = "kpm-<env>-reporting-export-data/<env>/<flux>/ -- export périodique du domaine Fraud, depuis sa base PostgreSQL, vers son propre espace de reporting S3." },
+        ["pdc_concentrateur"] = new() { Cat = ArchCategory.Integration, Title = "Concentrateur public", Text = "Relais SFTP entre les équipements terrain (ici le PDC) et le Serveur FLOW. Comme le Serveur FLOW, ne fait aucun traitement métier -- seulement collecte/relais des fichiers (SyncBackPro)." },
+        ["pdc_flow"] = new() { Cat = ArchCategory.Integration, Title = "Serveur FLOW", Text = "Relais SyncBackPro entre le Concentrateur public et S3 : collecte, injection, récupération et publication des fichiers, sans aucun traitement métier." },
+        ["pdc_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 intégration", Text = "Dépôt des fichiers PV, structuré par flux (ex. integration/export|import/...). Son dépôt déclenche la Lambda FraudDomain." },
+        ["pdc_lambda"] = new() { Cat = ArchCategory.Integration, Title = "Lambda FraudDomain-StartImportExport", Text = "Orchestre l'import/export des flux fraude vers/depuis Titan (exports Inspections/Fines/SettledFines, imports Fines/OffenderBase). Depuis l'itération CDK 2502, ce traitement est entièrement côté AWS -- le composant historique « WS fraud » n'existe plus." },
+        ["pdc_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Text = "Traite les PV et contrôles remontés par le PDC via ce relais Concentrateur public ↔ Serveur FLOW ↔ S3 ↔ Lambda -- intégré côté AWS depuis l'itération CDK 2502. Chemin distinct de la vente Titan (webhook KubaPay) -- voir le détail KubaPay." },
         ["nexum"] = new() { Cat = ArchCategory.Nexum, Title = "Nexum", Text = "Partenaire d'interopérabilité (CBT). Reçoit de Kuba la gamme tarifaire, la topologie (GTFS), les zones et les dates de débrayage pour reproduire le comportement attendu, et remonte ses propres validations. Expose aussi des API de distribution, gestion client et médias." },
         ["nexumint"] = new() { Cat = ArchCategory.Integration, Title = "NexumIntegration (AWS)", Detail = "nexum", Text = "Brique AWS côté Kuba (pas chez Nexum) qui fait le pont dans les deux sens : récupère les validations Nexum par webhook et les consolide pour UD Manager, et synchronise vers Nexum la topologie, les zones, la gamme tarifaire et les dates de débrayage à partir du kubacache -- voir le détail pour les deux chaînes complètes." },
         ["udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Point d'entrée central de toutes les UD (ventes, validations, contrôles), quelle que soit leur source. Dédoublonne, valide et consolide chaque UD avant de la distribuer vers les pipelines en aval." },
