@@ -39,6 +39,20 @@ public sealed class ArchNode
     // land on its own table). Falls back to DefaultSelection[Detail] when
     // null.
     public string? DetailSelect { get; init; }
+
+    // When a card actually covers several distinct pieces of equipment that
+    // each have their own architecture (e.g. "Terminaux" = DAT, TPV, eO...),
+    // right-click offers one menu entry per option instead of the single
+    // Detail/DetailSelect pair above, which can only point at one place.
+    public IReadOnlyList<ArchDetailOption>? DetailOptions { get; init; }
+}
+
+// One entry in a node's or description's DetailOptions list -- see there.
+public sealed class ArchDetailOption
+{
+    public required string Label { get; init; }
+    public required string Detail { get; init; }
+    public string? DetailSelect { get; init; }
 }
 
 public sealed class ArchEdge
@@ -89,6 +103,9 @@ public sealed class ArchDescription
 
     // See ArchNode.DetailSelect.
     public string? DetailSelect { get; init; }
+
+    // See ArchNode.DetailOptions.
+    public IReadOnlyList<ArchDetailOption>? DetailOptions { get; init; }
 }
 
 // One step of a guided journey. "Via" narrates the edge/transition that
@@ -153,6 +170,16 @@ public static class ArchitectureData
         ["dat"] = "dat_front"
     };
 
+    // "Terminaux" covers several kinds of equipment that don't share one
+    // architecture -- shared between the node (right-click menu) and its
+    // Descriptions entry (panel buttons) so both offer the same choices.
+    private static readonly IReadOnlyList<ArchDetailOption> TerminauxDetailOptions = new List<ArchDetailOption>
+    {
+        new() { Label = "DAT", Detail = "dat" },
+        new() { Label = "TPV (legacy, WS Vente)", Detail = "wsvente", DetailSelect = "wv_tpv" },
+        new() { Label = "Tap EMV (eO)", Detail = "eo" }
+    };
+
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
     {
         new() { Key = "validation", Label = "UD Validation", Group = "Composant" },
@@ -185,7 +212,7 @@ public static class ArchitectureData
         H = 600,
         Nodes = new List<ArchNode>
         {
-            new() { Id = "terminaux", X = 20, Y = 20, W = 200, H = 90, Cat = ArchCategory.Source, Label = "Terminaux\nPAX, EMB, TPV, EMV", Detail = "dat" },
+            new() { Id = "terminaux", X = 20, Y = 20, W = 200, H = 90, Cat = ArchCategory.Source, Label = "Terminaux\nPAX, EMB, TPV, EMV", DetailOptions = TerminauxDetailOptions },
             new() { Id = "api_sales", X = 380, Y = 20, W = 180, H = 90, Cat = ArchCategory.Integration, Label = "API Sales\n(panier, vente)" },
             new() { Id = "wsvente", X = 20, Y = 130, W = 200, H = 90, Cat = ArchCategory.Source, Label = "WS Vente", Detail = "wsvente" },
             new() { Id = "nexum", X = 20, Y = 240, W = 200, H = 90, Cat = ArchCategory.Nexum, Label = "Nexum" },
@@ -748,7 +775,7 @@ public static class ArchitectureData
 
     public static readonly IReadOnlyDictionary<string, ArchDescription> Descriptions = new Dictionary<string, ArchDescription>
     {
-        ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", Detail = "dat", DetailSelect = "dat_front", Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager, via l'API Sales (voir ci-contre). En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI -- voir le pas-à-pas « Tap EMV ». Voir le détail pour l'architecture interne du DAT, prise comme exemple -- PAX, EMB, TPV et eO n'ont pas (encore) leur propre vue détaillée." },
+        ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", DetailOptions = TerminauxDetailOptions, Text = "PAX (PDC, TPVS, PDVV), EMB, TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager, via l'API Sales (voir ci-contre). En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée : DAT (architecture interne, prise comme exemple), TPV (chemin legacy WS Vente / SDD, pour les TPV antérieurs à KP1.2 2303) ou Tap EMV (eO / LittlePay). PAX et EMB n'ont pas (encore) leur propre vue détaillée." },
         ["api_sales"] = new() { Cat = ArchCategory.Integration, Title = "API Sales", Text = "Point d'entrée réel des ventes modernes (PAX, EMB, TPV depuis KP1.2 2303, DAT, eBoutique...) : création du panier, ajout des produits, paiement, puis commande -- plusieurs appels successifs qui partagent un contexte (id du panier, etc). C'est elle qui crée le contrat, et non l'API Contract elle-même (voir le domaine Contract dans le détail KubaPay)." },
         ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WS Vente (legacy)", Detail = "wsvente", DetailSelect = "wv_sdd", Text = "Ancien webservice de vente, encore utilisé sur certains déploiements historiques pour les TPV antérieurs à KP1.2 2303. Le TPV échange avec SDD (middleware côté Flow Server) pour la vente (legacy), la gamme tarifaire/paramétrage et plusieurs accusés de réception -- voir le détail pour les deux chaînes complètes." },
         ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Terminal Point de Vente (legacy, routier). Synchronise ses flux avec SDD par SyncBackPro, via un relais SFTP (SFTPGo) avec le Serveur FLOW. Peut aussi initier une VPC (vente par correspondance) : rechargement à distance d'un contrat, sans présence de la carte, exécuté ensuite par les équipements embarqués ou le TPV lui-même." },

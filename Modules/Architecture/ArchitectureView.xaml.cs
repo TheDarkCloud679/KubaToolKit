@@ -222,6 +222,8 @@ public partial class ArchitectureView
         grid.Children.Add(stripe);
         grid.Children.Add(content);
 
+        var hasDetail = node.DetailOptions != null || node.Detail != null;
+
         var border =
             new Border
             {
@@ -232,7 +234,9 @@ public partial class ArchitectureView
                 BorderThickness = new Thickness(1),
                 Background = Tint(CategoryColor(node.Cat), 0.10),
                 Cursor = Cursors.Hand,
-                ToolTip = node.Detail != null ? "Double-cliquer pour voir le détail AWS" : null,
+                ToolTip = node.DetailOptions != null
+                    ? "Clic droit pour choisir une vue détaillée"
+                    : node.Detail != null ? "Clic droit pour voir le détail AWS" : null,
                 ClipToBounds = true,
                 Child = grid
             };
@@ -240,31 +244,70 @@ public partial class ArchitectureView
         Canvas.SetLeft(border, node.X);
         Canvas.SetTop(border, node.Y);
 
-        // ClickCount on MouseLeftButtonUp isn't reliably 2 for a double
-        // click's second release in WPF -- MouseLeftButtonDown is where
-        // the double-click count is actually tracked.
+        // Left click just selects (shows the side panel); the detail
+        // drill-down lives on right click instead of a double click, which
+        // would otherwise be ambiguous with two quick single clicks.
         border.MouseLeftButtonDown +=
-            (_, e) =>
+            (_, _) =>
             {
                 if (_guided)
                 {
                     return;
                 }
 
-                if (e.ClickCount >= 2 && node.Detail != null)
-                {
-                    RenderView(node.Detail);
-                    Select(node.DetailSelect ?? ArchitectureData.DefaultSelection[node.Detail]);
-                }
-                else
-                {
-                    Select(node.Id);
-                }
+                Select(node.Id);
             };
+
+        if (!_guided && hasDetail)
+        {
+            border.ContextMenu = BuildDetailContextMenu(node.DetailOptions, node.Detail, node.DetailSelect);
+        }
 
         _nodeElements[node.Id] = border;
 
         return border;
+    }
+
+    // One "Voir le détail ... ->" entry per DetailOptions choice, or a
+    // single one when the node only has the plain Detail/DetailSelect pair.
+    private ContextMenu
+    BuildDetailContextMenu(IReadOnlyList<ArchDetailOption>? options, string? detail, string? detailSelect)
+    {
+        var menu = new ContextMenu();
+
+        if (options != null)
+        {
+            foreach (var option in options)
+            {
+                var item = new MenuItem { Header = $"Voir le détail {option.Label} \u2192" };
+                var optionDetail = option.Detail;
+                var optionSelect = option.DetailSelect;
+
+                item.Click +=
+                    (_, _) =>
+                    {
+                        RenderView(optionDetail);
+                        Select(optionSelect ?? ArchitectureData.DefaultSelection[optionDetail]);
+                    };
+
+                menu.Items.Add(item);
+            }
+
+            return menu;
+        }
+
+        var single = new MenuItem { Header = "Voir le détail AWS \u2192" };
+
+        single.Click +=
+            (_, _) =>
+            {
+                RenderView(detail!);
+                Select(detailSelect ?? ArchitectureData.DefaultSelection[detail!]);
+            };
+
+        menu.Items.Add(single);
+
+        return menu;
     }
 
     private void
@@ -701,7 +744,37 @@ public partial class ArchitectureView
                 Margin = new Thickness(0, 10, 0, 0)
             });
 
-        if (!_guided && description.Detail != null)
+        if (!_guided && description.DetailOptions != null)
+        {
+            var first = true;
+
+            foreach (var option in description.DetailOptions)
+            {
+                var optionButton =
+                    new Button
+                    {
+                        Content = $"Voir le détail {option.Label} \u2192",
+                        Style = (Style)FindResource("AccentButtonStyle"),
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        Margin = new Thickness(0, first ? 14 : 8, 0, 0)
+                    };
+
+                first = false;
+
+                var optionDetail = option.Detail;
+                var optionSelect = option.DetailSelect;
+
+                optionButton.Click +=
+                    (_, _) =>
+                    {
+                        RenderView(optionDetail);
+                        Select(optionSelect ?? ArchitectureData.DefaultSelection[optionDetail]);
+                    };
+
+                PanelContent.Children.Add(optionButton);
+            }
+        }
+        else if (!_guided && description.Detail != null)
         {
             var detailButton =
                 new Button
