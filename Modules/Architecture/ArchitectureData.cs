@@ -56,6 +56,14 @@ public sealed class ArchEdge
     public double LabelY { get; init; }
     public bool Dashed { get; init; }
 
+    // The default placement anchors the label at the polyline's own
+    // arc-length midpoint, which drifts along a fan-out's shared long
+    // segment when sibling edges carry different amounts of path before
+    // it (e.g. a bigger vertical detour) -- leaving labels that should
+    // read as one aligned column instead landing at different X each.
+    // Set this to pin the label at (LabelX, LabelY) itself instead.
+    public bool PinLabel { get; init; }
+
     // Hex color (e.g. "#3B48CC") for a business-meaning color-coded edge,
     // such as which raw SILR1 table feeds which SILR2 one. Null uses the
     // default muted stroke.
@@ -277,10 +285,10 @@ public static class ArchitectureData
 
             new() { From = "ni_push_kubacache", To = "ni_push_gtfsexport", Points = Pts((200,315),(240,315)) },
             new() { From = "ni_push_gtfsexport", To = "ni_push_generator", Points = Pts((440,315),(480,315)) },
-            new() { From = "ni_push_generator", To = "ni_push_gtfssync", Points = Pts((700,280),(760,280),(760,285),(1050,285)), Label = "topologie", LabelX = 905, LabelY = 285 },
-            new() { From = "ni_push_generator", To = "ni_push_areasync", Points = Pts((700,300),(760,300),(760,365),(1050,365)), Label = "zones", LabelX = 905, LabelY = 365 },
-            new() { From = "ni_push_generator", To = "ni_push_faresync", Points = Pts((700,320),(760,320),(760,445),(1050,445)), Label = "gamme tarifaire", LabelX = 905, LabelY = 445 },
-            new() { From = "ni_push_generator", To = "ni_push_disengagesync", Points = Pts((700,345),(760,345),(760,525),(1050,525)), Label = "débrayage", LabelX = 905, LabelY = 525 },
+            new() { From = "ni_push_generator", To = "ni_push_gtfssync", Points = Pts((700,280),(760,280),(760,285),(1050,285)), Label = "topologie", LabelX = 905, LabelY = 285, PinLabel = true },
+            new() { From = "ni_push_generator", To = "ni_push_areasync", Points = Pts((700,300),(760,300),(760,365),(1050,365)), Label = "zones", LabelX = 905, LabelY = 365, PinLabel = true },
+            new() { From = "ni_push_generator", To = "ni_push_faresync", Points = Pts((700,320),(760,320),(760,445),(1050,445)), Label = "gamme tarifaire", LabelX = 905, LabelY = 445, PinLabel = true },
+            new() { From = "ni_push_generator", To = "ni_push_disengagesync", Points = Pts((700,345),(760,345),(760,525),(1050,525)), Label = "débrayage", LabelX = 905, LabelY = 525, PinLabel = true },
             new() { From = "ni_push_gtfssync", To = "ni_push_nexum", Points = Pts((1270,285),(1295,285),(1295,350),(1330,350)) },
             new() { From = "ni_push_areasync", To = "ni_push_nexum", Points = Pts((1270,365),(1295,365),(1295,380),(1330,380)) },
             new() { From = "ni_push_faresync", To = "ni_push_nexum", Points = Pts((1270,445),(1295,445),(1295,410),(1330,410)) },

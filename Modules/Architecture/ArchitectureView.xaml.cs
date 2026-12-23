@@ -410,6 +410,11 @@ public partial class ArchitectureView
         double height,
         IReadOnlyList<ArchNode> nodes)
     {
+        if (edge.PinLabel)
+        {
+            return new Point(edge.LabelX, edge.LabelY);
+        }
+
         var (anchor, direction) = PathMidpoint(edge.Points);
         var perpendicular = new Vector(-direction.Y, direction.X);
 
