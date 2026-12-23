@@ -258,7 +258,11 @@
                 Background="{StaticResource SurfaceBrush}"
                 Effect="{StaticResource CardShadowEffect}"
                 Padding="16">
-                <StackPanel x:Name="PanelContent"/>
+                <ScrollViewer
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="PanelContent"/>
+                </ScrollViewer>
             </Border>
 
             <WrapPanel
