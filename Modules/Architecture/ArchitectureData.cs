@@ -299,7 +299,7 @@ public static class ArchitectureData
             new() { From = "udm_ecs", To = "udm_archive", Points = Pts((1220,290),(1220,320)), Label = "OK", LabelX = 1235, LabelY = 303 },
             new() { From = "udm_error", To = "udm_sqs", Points = Pts((1360,50),(1390,50),(1390,130),(955,130),(955,150)), Dashed = true },
             new() { From = "udm_s3in", To = "udm_lambda_s3tosqs", Points = Pts((730,250),(730,275),(780,275),(780,300)) },
-            new() { From = "udm_lambda_s3tosqs", To = "udm_sqs", Points = Pts((780,300),(780,260),(955,260),(955,250)), Label = "relecture (replay)", LabelX = 867, LabelY = 245, PinLabel = true },
+            new() { From = "udm_lambda_s3tosqs", To = "udm_sqs", Points = Pts((780,300),(780,260),(955,260),(955,250)), Label = "relecture (replay)", LabelX = 867, LabelY = 275, PinLabel = true },
             new() { From = "udm_lambda_s3tosqs", To = "udm_archive_in", Points = Pts((880,345),(900,345)) }
         }
     };
