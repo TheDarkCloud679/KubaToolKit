@@ -257,11 +257,11 @@ public static class ArchitectureData
             new() { Id = "ni_push_kubacache", X = 20, Y = 270, W = 180, H = 90, Cat = ArchCategory.Integration, Label = "Kubacache\n(régénération)" },
             new() { Id = "ni_push_gtfsexport", X = 240, Y = 270, W = 200, H = 90, Cat = ArchCategory.Integration, Label = "StepFunction\nGtfsExport-Generator" },
             new() { Id = "ni_push_generator", X = 480, Y = 270, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "StepFunction\nNexumIntegration-Generator" },
-            new() { Id = "ni_push_gtfssync", X = 820, Y = 250, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nGtfsSync-NexumIntegration" },
-            new() { Id = "ni_push_areasync", X = 820, Y = 330, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nAreaSync-NexumIntegration" },
-            new() { Id = "ni_push_faresync", X = 820, Y = 410, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nFareSettingsUpdate-NexumIntegration" },
-            new() { Id = "ni_push_disengagesync", X = 820, Y = 490, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nDisengagementSync-NexumIntegration" },
-            new() { Id = "ni_push_nexum", X = 1100, Y = 330, W = 180, H = 150, Cat = ArchCategory.Nexum, Label = "Nexum" }
+            new() { Id = "ni_push_gtfssync", X = 1050, Y = 250, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nGtfsSync-NexumIntegration" },
+            new() { Id = "ni_push_areasync", X = 1050, Y = 330, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nAreaSync-NexumIntegration" },
+            new() { Id = "ni_push_faresync", X = 1050, Y = 410, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nFareSettingsUpdate-NexumIntegration" },
+            new() { Id = "ni_push_disengagesync", X = 1050, Y = 490, W = 220, H = 70, Cat = ArchCategory.Integration, Label = "Lambda\nDisengagementSync-NexumIntegration" },
+            new() { Id = "ni_push_nexum", X = 1330, Y = 330, W = 180, H = 150, Cat = ArchCategory.Nexum, Label = "Nexum" }
         },
         Edges = new List<ArchEdge>
         {
@@ -277,14 +277,14 @@ public static class ArchitectureData
 
             new() { From = "ni_push_kubacache", To = "ni_push_gtfsexport", Points = Pts((200,315),(240,315)) },
             new() { From = "ni_push_gtfsexport", To = "ni_push_generator", Points = Pts((440,315),(480,315)) },
-            new() { From = "ni_push_generator", To = "ni_push_gtfssync", Points = Pts((700,280),(760,280),(760,285),(820,285)), Label = "topologie", LabelX = 760, LabelY = 260 },
-            new() { From = "ni_push_generator", To = "ni_push_areasync", Points = Pts((700,300),(760,300),(760,365),(820,365)), Label = "zones", LabelX = 760, LabelY = 345 },
-            new() { From = "ni_push_generator", To = "ni_push_faresync", Points = Pts((700,320),(760,320),(760,445),(820,445)), Label = "gamme tarifaire", LabelX = 760, LabelY = 425 },
-            new() { From = "ni_push_generator", To = "ni_push_disengagesync", Points = Pts((700,345),(760,345),(760,525),(820,525)), Label = "débrayage", LabelX = 760, LabelY = 505 },
-            new() { From = "ni_push_gtfssync", To = "ni_push_nexum", Points = Pts((1040,285),(1065,285),(1065,350),(1100,350)) },
-            new() { From = "ni_push_areasync", To = "ni_push_nexum", Points = Pts((1040,365),(1065,365),(1065,380),(1100,380)) },
-            new() { From = "ni_push_faresync", To = "ni_push_nexum", Points = Pts((1040,445),(1065,445),(1065,410),(1100,410)) },
-            new() { From = "ni_push_disengagesync", To = "ni_push_nexum", Points = Pts((1040,525),(1065,525),(1065,440),(1100,440)) }
+            new() { From = "ni_push_generator", To = "ni_push_gtfssync", Points = Pts((700,280),(760,280),(760,285),(1050,285)), Label = "topologie", LabelX = 905, LabelY = 265 },
+            new() { From = "ni_push_generator", To = "ni_push_areasync", Points = Pts((700,300),(760,300),(760,365),(1050,365)), Label = "zones", LabelX = 905, LabelY = 345 },
+            new() { From = "ni_push_generator", To = "ni_push_faresync", Points = Pts((700,320),(760,320),(760,445),(1050,445)), Label = "gamme tarifaire", LabelX = 905, LabelY = 425 },
+            new() { From = "ni_push_generator", To = "ni_push_disengagesync", Points = Pts((700,345),(760,345),(760,525),(1050,525)), Label = "débrayage", LabelX = 905, LabelY = 505 },
+            new() { From = "ni_push_gtfssync", To = "ni_push_nexum", Points = Pts((1270,285),(1295,285),(1295,350),(1330,350)) },
+            new() { From = "ni_push_areasync", To = "ni_push_nexum", Points = Pts((1270,365),(1295,365),(1295,380),(1330,380)) },
+            new() { From = "ni_push_faresync", To = "ni_push_nexum", Points = Pts((1270,445),(1295,445),(1295,410),(1330,410)) },
+            new() { From = "ni_push_disengagesync", To = "ni_push_nexum", Points = Pts((1270,525),(1295,525),(1295,440),(1330,440)) }
         }
     };
 
