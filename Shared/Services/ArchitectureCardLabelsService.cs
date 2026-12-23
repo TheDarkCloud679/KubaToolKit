@@ -346,7 +346,7 @@ public class ArchitectureCardLabelsService
           "udm_lambda": "Lambda\nfn-udmanager-api",
           "udm_s3in": "S3\ndatalake/In",
           "udm_sqs": "SQS\nsqs-udmanager-in",
-          "udm_ecs": "ECS ecs-udmanager\nDédoublonnage (DynamoDB) → Validations → Consolidation (+ KubaCache)",
+          "udm_ecs": "ECS ecs-udmanager\nValidations → Dédoublonnage (DynamoDB) → Consolidation (+ KubaCache)",
           "udm_error": "S3 datalake/error/{automatic|manual}",
           "udm_archive": "S3 datalake/archive/{Tenant}/{Company}/{Date}",
           "ni_src": "Nexum\n(webhook)",
