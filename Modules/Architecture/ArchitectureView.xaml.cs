@@ -11,12 +11,17 @@ using System.Windows.Threading;
 
 namespace KubaToolKit.Modules.Architecture;
 
-// Read-only, non-editable diagram of the Kuba/Nexum/AWS data flow. Two
-// modes: free exploration (click any node; UD Manager and NexumIntegration
-// drill into a more detailed AWS sub-diagram) and a guided journey (pick a
-// starting point, then Next/Previous walk a curated sequence of steps,
-// possibly crossing from the general view into a detail view and back,
-// with the current step centered and everything else dimmed).
+// Diagram of the Kuba/Nexum/AWS data flow. Two modes: free exploration
+// (click any node; UD Manager and NexumIntegration drill into a more
+// detailed AWS sub-diagram) and a guided journey (pick a starting point,
+// then Next/Previous walk a curated sequence of steps, possibly crossing
+// from the general view into a detail view and back, with the current step
+// centered and everything else dimmed). The data itself (nodes, edges,
+// descriptions) is read-only, hardcoded in ArchitectureData -- the one
+// editable thing, free-exploration mode only, is an edge endpoint's anchor
+// point: hover it to reveal a small handle, drag it to re-anchor that end
+// on a different side of its node (useful for untangling two arrows that
+// cross), persisted via ArchitectureEdgeOverridesService.
 public partial class ArchitectureView
     : UserControl
 {
@@ -34,9 +39,30 @@ public partial class ArchitectureView
         public required Brush NormalStroke { get; init; }
     }
 
+    // State for an in-progress drag of one edge endpoint (right-click isn't
+    // actually used -- a direct left-button drag on the small handle that
+    // appears at an endpoint on hover reads more naturally as "grab and
+    // move this point" than a context menu would). FixedAnchor is the
+    // OTHER end of the same edge, held constant for the duration of this
+    // one drag so the route always has two well-defined anchors to route
+    // between.
+    private sealed class EdgeDragState
+    {
+        public required ArchEdge Edge { get; init; }
+        public required bool IsFromEnd { get; init; }
+        public required Rect NodeRect { get; init; }
+        public required (ArchEdgeSide Side, Point Point) FixedAnchor { get; init; }
+        public required Path Path { get; init; }
+        public required Polygon Arrow { get; init; }
+        public required Ellipse Handle { get; init; }
+    }
+
     private readonly Dictionary<string, Border> _nodeElements = new();
     private readonly List<EdgeVisual> _edgeElements = new();
     private readonly ArchitectureCardLabelsService _cardLabelsService = new();
+    private readonly ArchitectureEdgeOverridesService _edgeOverridesService = new();
+    private Dictionary<string, ArchEdgeOverride> _edgeOverrides = new();
+    private EdgeDragState? _edgeDrag;
 
     private string _currentView = ArchitectureData.GeneralViewKey;
     private string? _currentSelection;
@@ -57,6 +83,8 @@ public partial class ArchitectureView
         InitializeComponent();
 
         CacheBrushes();
+
+        _edgeOverrides = _edgeOverridesService.Load();
 
         var journeyOptionsView = CollectionViewSource.GetDefaultView(ArchitectureData.JourneyOptions);
         journeyOptionsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ArchJourneyOption.Group)));
@@ -316,7 +344,9 @@ public partial class ArchitectureView
         IReadOnlyDictionary<string, string> labels,
         IReadOnlyList<ArchNode> nodes)
     {
-        var geometry = BuildPathGeometry(edge.Points);
+        var points = EffectiveEdgePoints(edge, nodes, out var fromAnchor, out var toAnchor);
+
+        var geometry = BuildPathGeometry(points);
 
         var normalStroke =
             edge.Color != null
@@ -336,8 +366,8 @@ public partial class ArchitectureView
             path.StrokeDashArray = new DoubleCollection { 6, 4 };
         }
 
-        var last = edge.Points[^1];
-        var prev = edge.Points[^2];
+        var last = points[^1];
+        var prev = points[^2];
 
         var arrow = BuildArrowhead(new Point(last.X, last.Y), new Point(prev.X, prev.Y));
         arrow.Fill = normalStroke;
@@ -356,7 +386,7 @@ public partial class ArchitectureView
         {
             label = BuildLabel(displayLabel!, out var width, out var height);
 
-            var position = PlaceLabel(edge, width, height, nodes);
+            var position = PlaceLabel(edge, points, width, height, nodes);
 
             Canvas.SetLeft(label, position.X - width / 2);
             Canvas.SetTop(label, position.Y - height / 2);
@@ -365,6 +395,328 @@ public partial class ArchitectureView
         }
 
         _edgeElements.Add(new EdgeVisual { From = edge.From, To = edge.To, Path = path, Arrow = arrow, Label = label, NormalStroke = normalStroke });
+
+        if (_guided)
+        {
+            return;
+        }
+
+        var fromNode = nodes.FirstOrDefault(n => n.Id == edge.From);
+        var toNode = nodes.FirstOrDefault(n => n.Id == edge.To);
+
+        if (fromNode != null)
+        {
+            Stage.Children.Add(BuildEndpointHandle(edge, isFromEnd: true, fromAnchor, toAnchor, NodeRect(fromNode), path, arrow));
+        }
+
+        if (toNode != null)
+        {
+            Stage.Children.Add(BuildEndpointHandle(edge, isFromEnd: false, toAnchor, fromAnchor, NodeRect(toNode), path, arrow));
+        }
+    }
+
+    // Which of an edge's Points to actually draw: the diagram's own
+    // hardcoded route, unless the user has dragged one of this edge's
+    // endpoints in this view before, in which case both anchors come from
+    // that override and the route between them is rebuilt fresh (never a
+    // stale points list saved at drag time -- the router is the single
+    // source of truth for turning two anchors into a polyline, at both
+    // drag time and load time).
+    private IReadOnlyList<(double X, double Y)>
+    EffectiveEdgePoints(
+        ArchEdge edge,
+        IReadOnlyList<ArchNode> nodes,
+        out (ArchEdgeSide Side, Point Point) fromAnchor,
+        out (ArchEdgeSide Side, Point Point) toAnchor)
+    {
+        if (_edgeOverrides.TryGetValue(EdgeOverrideKey(edge), out var ov))
+        {
+            fromAnchor = (ov.From.Side, new Point(ov.From.X, ov.From.Y));
+            toAnchor = (ov.To.Side, new Point(ov.To.X, ov.To.Y));
+
+            return BuildOrthogonalRoute(fromAnchor.Point, fromAnchor.Side, toAnchor.Point, toAnchor.Side);
+        }
+
+        var first = edge.Points[0];
+        var last = edge.Points[^1];
+        var fromNode = nodes.FirstOrDefault(n => n.Id == edge.From);
+        var toNode = nodes.FirstOrDefault(n => n.Id == edge.To);
+
+        fromAnchor = (
+            fromNode != null ? InferSide(NodeRect(fromNode), new Point(first.X, first.Y)) : ArchEdgeSide.Right,
+            new Point(first.X, first.Y));
+
+        toAnchor = (
+            toNode != null ? InferSide(NodeRect(toNode), new Point(last.X, last.Y)) : ArchEdgeSide.Left,
+            new Point(last.X, last.Y));
+
+        return edge.Points;
+    }
+
+    private string
+    EdgeOverrideKey(
+        ArchEdge edge) =>
+        $"{_currentView}|{EdgeLabelKey(edge)}";
+
+    private static Rect
+    NodeRect(
+        ArchNode node) =>
+        new(node.X, node.Y, node.W, node.H);
+
+    // A hand-tuned Points array always lands exactly on its node's border,
+    // so an exact (within rounding) match is the common case; the fallback
+    // is only there to stay robust if that ever isn't quite true.
+    private static ArchEdgeSide
+    InferSide(
+        Rect rect,
+        Point point)
+    {
+        const double eps = 3.0;
+
+        if (Math.Abs(point.X - rect.X) < eps)
+        {
+            return ArchEdgeSide.Left;
+        }
+
+        if (Math.Abs(point.X - (rect.X + rect.Width)) < eps)
+        {
+            return ArchEdgeSide.Right;
+        }
+
+        if (Math.Abs(point.Y - rect.Y) < eps)
+        {
+            return ArchEdgeSide.Top;
+        }
+
+        if (Math.Abs(point.Y - (rect.Y + rect.Height)) < eps)
+        {
+            return ArchEdgeSide.Bottom;
+        }
+
+        return new[]
+            {
+                (Side: ArchEdgeSide.Left, Dist: Math.Abs(point.X - rect.X)),
+                (Side: ArchEdgeSide.Right, Dist: Math.Abs(point.X - (rect.X + rect.Width))),
+                (Side: ArchEdgeSide.Top, Dist: Math.Abs(point.Y - rect.Y)),
+                (Side: ArchEdgeSide.Bottom, Dist: Math.Abs(point.Y - (rect.Y + rect.Height)))
+            }
+            .OrderBy(d => d.Dist)
+            .First()
+            .Side;
+    }
+
+    // Projects a cursor position onto whichever of the node's 4 sides it's
+    // angularly closest to (comparing against the box's own diagonals, not
+    // its center point alone, so a wide box doesn't unfairly favor
+    // left/right) -- this is what makes dragging feel like sliding the
+    // anchor freely around the whole perimeter rather than snapping between
+    // a few fixed slots.
+    private static (ArchEdgeSide Side, Point Point)
+    ClosestPerimeterPoint(
+        Rect rect,
+        Point cursor)
+    {
+        var cx = rect.X + rect.Width / 2;
+        var cy = rect.Y + rect.Height / 2;
+        var halfW = Math.Max(rect.Width / 2, 1);
+        var halfH = Math.Max(rect.Height / 2, 1);
+        var nx = (cursor.X - cx) / halfW;
+        var ny = (cursor.Y - cy) / halfH;
+
+        if (Math.Abs(nx) >= Math.Abs(ny))
+        {
+            var side = nx >= 0 ? ArchEdgeSide.Right : ArchEdgeSide.Left;
+            var y = Math.Clamp(cursor.Y, rect.Y, rect.Y + rect.Height);
+            var x = side == ArchEdgeSide.Right ? rect.X + rect.Width : rect.X;
+
+            return (side, new Point(x, y));
+        }
+
+        var vSide = ny >= 0 ? ArchEdgeSide.Bottom : ArchEdgeSide.Top;
+        var vx = Math.Clamp(cursor.X, rect.X, rect.X + rect.Width);
+        var vy = vSide == ArchEdgeSide.Bottom ? rect.Y + rect.Height : rect.Y;
+
+        return (vSide, new Point(vx, vy));
+    }
+
+    // Turns two anchors (each a point plus the side of its own node it sits
+    // on) into an orthogonal polyline, the same H/V elbow style as every
+    // hand-routed edge in ArchitectureData: a straight 2-point line when
+    // both anchors already align, an L-shaped bend when one side is
+    // horizontal and the other vertical, and a Z-shaped bend through a
+    // shared midline when both are the same orientation.
+    private static IReadOnlyList<(double X, double Y)>
+    BuildOrthogonalRoute(
+        Point from,
+        ArchEdgeSide fromSide,
+        Point to,
+        ArchEdgeSide toSide)
+    {
+        bool FromHorizontal() => fromSide is ArchEdgeSide.Left or ArchEdgeSide.Right;
+        bool ToHorizontal() => toSide is ArchEdgeSide.Left or ArchEdgeSide.Right;
+
+        var points = new List<Point> { from };
+
+        if (FromHorizontal() && ToHorizontal())
+        {
+            var midX = (from.X + to.X) / 2;
+
+            points.Add(new Point(midX, from.Y));
+            points.Add(new Point(midX, to.Y));
+        }
+        else if (!FromHorizontal() && !ToHorizontal())
+        {
+            var midY = (from.Y + to.Y) / 2;
+
+            points.Add(new Point(from.X, midY));
+            points.Add(new Point(to.X, midY));
+        }
+        else if (FromHorizontal())
+        {
+            points.Add(new Point(to.X, from.Y));
+        }
+        else
+        {
+            points.Add(new Point(from.X, to.Y));
+        }
+
+        points.Add(to);
+
+        return points.Select(p => (p.X, p.Y)).ToList();
+    }
+
+    // The small grab handle at one endpoint of one edge -- invisible
+    // (hit-testable but undrawn) until hovered, so free exploration still
+    // looks exactly as before; dragging it re-anchors that end on whichever
+    // side of its own node the cursor is currently closest to, live-updating
+    // this edge's Path/Arrow as it moves, and committing an override (both
+    // anchors, so the untouched end is pinned too) on release.
+    private Ellipse
+    BuildEndpointHandle(
+        ArchEdge edge,
+        bool isFromEnd,
+        (ArchEdgeSide Side, Point Point) anchor,
+        (ArchEdgeSide Side, Point Point) otherAnchor,
+        Rect nodeRect,
+        Path path,
+        Polygon arrow)
+    {
+        var handle =
+            new Ellipse
+            {
+                Width = 10,
+                Height = 10,
+                Fill = Brushes.Transparent,
+                Stroke = _accentBrush,
+                Opacity = 0,
+                Cursor = Cursors.SizeAll,
+                ToolTip = "Glisser pour déplacer ce point d'ancrage sur un autre côté"
+            };
+
+        Canvas.SetLeft(handle, anchor.Point.X - handle.Width / 2);
+        Canvas.SetTop(handle, anchor.Point.Y - handle.Height / 2);
+        Canvas.SetZIndex(handle, 100);
+
+        handle.MouseEnter +=
+            (_, _) =>
+            {
+                if (_edgeDrag == null)
+                {
+                    handle.Fill = _accentBrush;
+                    handle.Opacity = 1;
+                }
+            };
+
+        handle.MouseLeave +=
+            (_, _) =>
+            {
+                if (_edgeDrag == null)
+                {
+                    handle.Opacity = 0;
+                }
+            };
+
+        handle.MouseLeftButtonDown +=
+            (_, e) =>
+            {
+                _edgeDrag =
+                    new EdgeDragState
+                    {
+                        Edge = edge,
+                        IsFromEnd = isFromEnd,
+                        NodeRect = nodeRect,
+                        FixedAnchor = otherAnchor,
+                        Path = path,
+                        Arrow = arrow,
+                        Handle = handle
+                    };
+
+                handle.CaptureMouse();
+                e.Handled = true;
+            };
+
+        handle.MouseMove +=
+            (_, e) =>
+            {
+                if (_edgeDrag is not { } drag || drag.Handle != handle)
+                {
+                    return;
+                }
+
+                var (side, snapped) = ClosestPerimeterPoint(drag.NodeRect, e.GetPosition(Stage));
+
+                var route =
+                    drag.IsFromEnd
+                        ? BuildOrthogonalRoute(snapped, side, drag.FixedAnchor.Point, drag.FixedAnchor.Side)
+                        : BuildOrthogonalRoute(drag.FixedAnchor.Point, drag.FixedAnchor.Side, snapped, side);
+
+                drag.Path.Data = BuildPathGeometry(route);
+
+                var last = route[^1];
+                var prev = route[^2];
+
+                drag.Arrow.Points = BuildArrowheadPoints(new Point(last.X, last.Y), new Point(prev.X, prev.Y));
+
+                Canvas.SetLeft(handle, snapped.X - handle.Width / 2);
+                Canvas.SetTop(handle, snapped.Y - handle.Height / 2);
+
+                e.Handled = true;
+            };
+
+        handle.MouseLeftButtonUp +=
+            (_, e) =>
+            {
+                if (_edgeDrag is not { } drag || drag.Handle != handle)
+                {
+                    return;
+                }
+
+                var (side, snapped) = ClosestPerimeterPoint(drag.NodeRect, e.GetPosition(Stage));
+
+                var finalFrom = drag.IsFromEnd ? (Side: side, Point: snapped) : drag.FixedAnchor;
+                var finalTo = drag.IsFromEnd ? drag.FixedAnchor : (Side: side, Point: snapped);
+
+                var key = EdgeOverrideKey(drag.Edge);
+
+                var value =
+                    new ArchEdgeOverride
+                    {
+                        From = new ArchEdgeAnchor { Side = finalFrom.Side, X = finalFrom.Point.X, Y = finalFrom.Point.Y },
+                        To = new ArchEdgeAnchor { Side = finalTo.Side, X = finalTo.Point.X, Y = finalTo.Point.Y }
+                    };
+
+                _edgeOverridesService.SetOverride(key, value);
+                _edgeOverrides[key] = value;
+
+                handle.ReleaseMouseCapture();
+                _edgeDrag = null;
+
+                RenderView(_currentView);
+
+                e.Handled = true;
+            };
+
+        return handle;
     }
 
     private static PathGeometry
@@ -384,6 +736,12 @@ public partial class ArchitectureView
     private static Polygon
     BuildArrowhead(
         Point tip,
+        Point from) =>
+        new() { Points = BuildArrowheadPoints(tip, from) };
+
+    private static PointCollection
+    BuildArrowheadPoints(
+        Point tip,
         Point from)
     {
         var dir = tip - from;
@@ -395,7 +753,7 @@ public partial class ArchitectureView
         var p2 = tip - dir * size + perp * size * 0.55;
         var p3 = tip - dir * size - perp * size * 0.55;
 
-        return new Polygon { Points = new PointCollection { tip, p2, p3 } };
+        return new PointCollection { tip, p2, p3 };
     }
 
     // The label's box is sized from the text's own real measured width,
@@ -449,6 +807,7 @@ public partial class ArchitectureView
     private static Point
     PlaceLabel(
         ArchEdge edge,
+        IReadOnlyList<(double X, double Y)> points,
         double width,
         double height,
         IReadOnlyList<ArchNode> nodes)
@@ -458,7 +817,7 @@ public partial class ArchitectureView
             return new Point(edge.LabelX, edge.LabelY);
         }
 
-        var (anchor, direction) = PathMidpoint(edge.Points);
+        var (anchor, direction) = PathMidpoint(points);
         var perpendicular = new Vector(-direction.Y, direction.X);
 
         foreach (var offset in LabelNudgeOffsets)
