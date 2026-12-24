@@ -414,7 +414,7 @@ S3TreeView_SelectedItemChanged(
 
             UpdateSelectionState();
 
-            Dispatcher.BeginInvoke(
+            _ = Dispatcher.BeginInvoke(
                 new Action(() => DataGridSortHelper.RefreshColumnWidths(S3FilesGrid)),
                 System.Windows.Threading.DispatcherPriority.Loaded);
         }
@@ -793,7 +793,7 @@ RefreshCurrentFolder()
 
         UpdateSelectionState();
 
-        Dispatcher.BeginInvoke(
+        _ = Dispatcher.BeginInvoke(
             new Action(() => DataGridSortHelper.RefreshColumnWidths(S3FilesGrid)),
             System.Windows.Threading.DispatcherPriority.Loaded);
     }

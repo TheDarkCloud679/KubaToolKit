@@ -328,7 +328,7 @@ public partial class DashboardView
                 _ec2Metrics.Add(instance);
             }
 
-            Dispatcher.BeginInvoke(
+            _ = Dispatcher.BeginInvoke(
                 new Action(() =>
                 {
                     DataGridSortHelper.RefreshColumnWidths(RdsGrid);

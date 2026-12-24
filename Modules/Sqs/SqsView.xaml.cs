@@ -102,7 +102,7 @@ public partial class SqsView
                 _queues.Add(queue);
             }
 
-            Dispatcher.BeginInvoke(
+            _ = Dispatcher.BeginInvoke(
                 new Action(() => DataGridSortHelper.RefreshColumnWidths(QueuesGrid)),
                 System.Windows.Threading.DispatcherPriority.Loaded);
         }

@@ -71,7 +71,7 @@ public partial class StepFunctionsView
                 _stateMachines.Add(stateMachine);
             }
 
-            Dispatcher.BeginInvoke(
+            _ = Dispatcher.BeginInvoke(
                 new Action(() => DataGridSortHelper.RefreshColumnWidths(StateMachinesGrid)),
                 System.Windows.Threading.DispatcherPriority.Loaded);
         }

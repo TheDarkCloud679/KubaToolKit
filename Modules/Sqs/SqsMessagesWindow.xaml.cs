@@ -100,7 +100,7 @@ public partial class SqsMessagesWindow
                 _messages.Add(message);
             }
 
-            Dispatcher.BeginInvoke(
+            _ = Dispatcher.BeginInvoke(
                 new Action(() => DataGridSortHelper.RefreshColumnWidths(MessagesGrid)),
                 System.Windows.Threading.DispatcherPriority.Loaded);
 

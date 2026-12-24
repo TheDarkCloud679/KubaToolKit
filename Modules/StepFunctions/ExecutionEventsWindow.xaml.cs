@@ -79,7 +79,7 @@ public partial class ExecutionEventsWindow
                 _events.Add(historyEvent);
             }
 
-            Dispatcher.BeginInvoke(
+            _ = Dispatcher.BeginInvoke(
                 new Action(() => DataGridSortHelper.RefreshColumnWidths(EventsGrid)),
                 System.Windows.Threading.DispatcherPriority.Loaded);
         }
