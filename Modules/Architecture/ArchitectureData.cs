@@ -948,7 +948,7 @@ public static class ArchitectureData
             new() { Id = "pdc_device", X = 20, Y = 240, W = 200, H = 140, Cat = ArchCategory.Source, Label = "PDC\n(contrôle)" },
             new() { Id = "pdc_prepare", X = 300, Y = 90, W = 190, H = 90, Cat = ArchCategory.Pipeline, Label = "Prepare+", Detail = "prepare", DetailSelect = "pp_prepare" },
             new() { Id = "pdc_udmanager", X = 560, Y = 90, W = 200, H = 90, Cat = ArchCategory.Hub, Label = "UD Manager" },
-            new() { Id = "pdc_fraud", X = 830, Y = 90, W = 200, H = 90, Cat = ArchCategory.Fraud, Label = "Fraud" },
+            new() { Id = "pdc_fraud", X = 830, Y = 90, W = 200, H = 90, Cat = ArchCategory.Fraud, Label = "Fraud", Detail = "fraud_inspection", DetailSelect = "fi_sns" },
             new() { Id = "pdc_fraud_export", X = 1100, Y = 90, W = 240, H = 90, Cat = ArchCategory.Fraud, Label = "S3\nreporting-export-data" },
             new() { Id = "pdc_concentrateur", X = 300, Y = 460, W = 190, H = 90, Cat = ArchCategory.Integration, Label = "Concentrateur\npublic" },
             new() { Id = "pdc_flow", X = 560, Y = 460, W = 170, H = 90, Cat = ArchCategory.Integration, Label = "Serveur\nFLOW" },
@@ -967,6 +967,42 @@ public static class ArchitectureData
             new() { From = "pdc_flow", To = "pdc_s3", Points = Pts((730,505),(790,505)) },
             new() { From = "pdc_s3", To = "pdc_lambda", Points = Pts((960,505),(1030,505)), Label = "déclenche", LabelX = 995, LabelY = 585, PinLabel = true },
             new() { From = "pdc_lambda", To = "pdc_titan", Points = Pts((1250,505),(1320,505)), Label = "StartImportExport", LabelX = 1285, LabelY = 585, PinLabel = true }
+        }
+    };
+
+    // Confirmé par une state machine Step Functions fournie par
+    // l'utilisateur (domaine Fraud, type "inspection") : derrière le
+    // nœud Fraud ci-dessus ("notifié via SNS"), un Lambda Validator reçoit
+    // l'UD et fait deux choses en parallèle -- une sauvegarde brute dans
+    // S3, et une vérification de statut. Succès -> un second Lambda
+    // Consumer persiste en base Aurora (échec d'insertion -> file SQS
+    // d'erreurs, comme un statut invalide) ; statut "Survey" -> ignoré
+    // volontairement, sans persistance.
+    private static ArchDiagram BuildFraudInspection() => new()
+    {
+        Key = "fraud_inspection",
+        Title = "Fraud — Inspection (ingestion AWS)",
+        W = 1200,
+        H = 620,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "fi_sns", X = 20, Y = 180, W = 180, H = 90, Cat = ArchCategory.Source, Label = "SNS\ntopic-core-domain-inspection" },
+            new() { Id = "fi_validator", X = 260, Y = 180, W = 200, H = 90, Cat = ArchCategory.Pipeline, Label = "Lambda\nFraudDomain-UDValidator" },
+            new() { Id = "fi_s3backup", X = 560, Y = 20, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "S3\nfrauddomain-inspection\n(IncomingData)" },
+            new() { Id = "fi_consumer", X = 560, Y = 180, W = 200, H = 90, Cat = ArchCategory.Pipeline, Label = "Lambda\nFraudDomain-UDConsumer" },
+            new() { Id = "fi_survey", X = 560, Y = 340, W = 160, H = 70, Cat = ArchCategory.Fraud, Label = "Survey\n(ignoré)" },
+            new() { Id = "fi_errors", X = 560, Y = 460, W = 240, H = 90, Cat = ArchCategory.Fraud, Label = "SQS\nfrauddomain-Inspection-errors" },
+            new() { Id = "fi_aurora", X = 860, Y = 180, W = 200, H = 90, Cat = ArchCategory.Hub, Label = "Aurora\n(base Fraud)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "fi_sns", To = "fi_validator", Points = Pts((200,225),(260,225)) },
+            new() { From = "fi_validator", To = "fi_s3backup", Points = Pts((360,180),(360,65),(560,65)), Label = "copie brute (toujours)", LabelX = 460, LabelY = 50, PinLabel = true },
+            new() { From = "fi_validator", To = "fi_consumer", Points = Pts((460,225),(560,225)), Label = "Success", LabelX = 510, LabelY = 210, PinLabel = true },
+            new() { From = "fi_validator", To = "fi_survey", Points = Pts((400,270),(400,375),(560,375)), Label = "Survey", LabelX = 480, LabelY = 360, PinLabel = true },
+            new() { From = "fi_validator", To = "fi_errors", Points = Pts((420,270),(420,505),(560,505)), Label = "défaut (statut invalide)", LabelX = 460, LabelY = 490, PinLabel = true },
+            new() { From = "fi_consumer", To = "fi_aurora", Points = Pts((760,225),(860,225)), Label = "OK", LabelX = 810, LabelY = 210, PinLabel = true },
+            new() { From = "fi_consumer", To = "fi_errors", Points = Pts((740,270),(740,460)), Label = "échec Aurora", LabelX = 795, LabelY = 365, PinLabel = true }
         }
     };
 
@@ -1112,6 +1148,7 @@ public static class ArchitectureData
         ["wsqrv"] = BuildWsQrv(),
         ["prepare"] = BuildPrepare(),
         ["pdc"] = BuildPdc(),
+        ["fraud_inspection"] = BuildFraudInspection(),
         ["eo"] = BuildEo(),
         ["dat"] = BuildDat()
     };
@@ -1164,8 +1201,15 @@ public static class ArchitectureData
         ["pdc_device"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle). Deux flux distincts et indépendants : les statistiques de contrôle (PV, infractions) remontent vers Prepare+ puis UD Manager sous forme d'« UD Control » (voir le détail WS Vente pour le contexte SDD/TPV) ; le PV brut lui-même (la preuve du contrôle) part séparément vers Titan, sans passer par UD Manager ni WebHook." },
         ["pdc_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Detail = "prepare", DetailSelect = "pp_prepare", Text = "Composant on-premise, pas AWS. Reçoit ici les statistiques de contrôle (PV, infractions) du PDC et les transmet à UD Manager sous forme d'« UD Control », distincte de l'« UD vente » -- voir le détail WS Vente pour les autres rôles de Prepare+ (ventes TPV, VPC), et le détail Prepare+ pour ses dossiers d'entrée/sortie complets." },
         ["pdc_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Reçoit ici l'« UD Control » (PV, infractions) du PDC via Prepare+, puis notifie le domaine Fraud par SNS pour chaque UD consolidée pertinente -- voir le détail UD Manager pour le pipeline complet." },
-        ["pdc_fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude. Exporte aussi, depuis sa propre base PostgreSQL, des flux vers S3 (dont « inspection » fait partie) -- voir ci-contre. Troisième entrée, non représentée ici : l'amende saisie directement au TPV, via API Fraud -- confirmé par la table de fonctionnalités TPV KP 1.2." },
+        ["pdc_fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Detail = "fraud_inspection", DetailSelect = "fi_sns", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude -- confirmé par la state machine AWS d'ingestion (voir le détail). Exporte aussi, depuis sa propre base PostgreSQL, des flux vers S3 (dont « inspection » fait partie) -- voir ci-contre. Troisième entrée, non représentée ici : l'amende saisie directement au TPV, via API Fraud -- confirmé par la table de fonctionnalités TPV KP 1.2." },
         ["pdc_fraud_export"] = new() { Cat = ArchCategory.Fraud, Title = "S3 export (reporting)", Text = "kpm-<env>-reporting-export-data/<env>/<flux>/ -- export périodique du domaine Fraud, depuis sa base PostgreSQL, vers son propre espace de reporting S3." },
+        ["fi_sns"] = new() { Cat = ArchCategory.Source, Title = "SNS topic-core-domain-inspection", Text = "Abonnement du domaine Fraud à l'extraction « Domain » d'UD Manager (voir le détail UD Manager) -- un topic par type d'UD, confirmé ici pour « inspection » (les statistiques de contrôle du PDC)." },
+        ["fi_validator"] = new() { Cat = ArchCategory.Pipeline, Title = "Lambda FraudDomain-UDValidator", Text = "Reçoit l'UD depuis le topic SNS et déclenche deux traitements en parallèle, confirmés par la state machine Step Functions : une sauvegarde brute dans S3, et une vérification du statut avant toute persistance." },
+        ["fi_s3backup"] = new() { Cat = ArchCategory.Integration, Title = "S3 frauddomain-inspection (IncomingData)", Text = "Copie brute de chaque UD reçue, systématique, indépendante du résultat de la validation -- déposée sous IncomingData/{S3Key}." },
+        ["fi_consumer"] = new() { Cat = ArchCategory.Pipeline, Title = "Lambda FraudDomain-UDConsumer", Text = "N'est appelé que si le statut de l'UD est « Success ». Persiste en base Aurora ; en cas d'échec d'insertion, l'UD part dans la même file d'erreurs que les statuts invalides, plutôt que d'être silencieusement perdue." },
+        ["fi_survey"] = new() { Cat = ArchCategory.Fraud, Title = "Survey (ignoré)", Text = "Statut « Survey » : traitement terminé avec succès côté Step Functions, mais sans aucune persistance -- l'UD est délibérément ignorée, distincte d'un échec." },
+        ["fi_errors"] = new() { Cat = ArchCategory.Fraud, Title = "SQS frauddomain-Inspection-errors", Text = "Reçoit deux cas distincts : un statut autre que Success/Survey (message invalide), ou un échec d'insertion en base Aurora après un statut Success -- les deux terminent la state machine en échec (Fail)." },
+        ["fi_aurora"] = new() { Cat = ArchCategory.Hub, Title = "Aurora (base Fraud)", Text = "Persistance finale de l'UD « inspection » validée, côté domaine Fraud -- confirmé par la state machine AWS." },
         ["pdc_concentrateur"] = new() { Cat = ArchCategory.Integration, Title = "Concentrateur public", Text = "Relais SFTP entre les équipements terrain (ici le PDC) et le Serveur FLOW. Comme le Serveur FLOW, ne fait aucun traitement métier -- seulement collecte/relais des fichiers (SyncBackPro)." },
         ["pdc_flow"] = new() { Cat = ArchCategory.Integration, Title = "Serveur FLOW", Text = "Relais SyncBackPro entre le Concentrateur public et S3 : collecte, injection, récupération et publication des fichiers, sans aucun traitement métier." },
         ["pdc_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 intégration", Text = "Dépôt des fichiers PV, structuré par flux (ex. integration/export|import/...). Son dépôt déclenche la Lambda FraudDomain." },
@@ -1178,7 +1222,7 @@ public static class ArchitectureData
         ["pipeline_sil"] = new() { Cat = ArchCategory.Pipeline, Title = "SIL", Detail = "sil", DetailSelect = "sil2_session", Text = "Reconstruit la session complète à partir des tables brutes : T_SILR1 → T_SILR2 (table tampon) → T_SILA (session validée, prête pour LGT). Le mapping exact (quelle table source alimente quelle table de session) est visible dans le détail AWS. Pipeline historique, minoritaire en KP1.2." },
         ["pipeline_lgt"] = new() { Cat = ArchCategory.Pipeline, Title = "Logitran (LGT)", Detail = "sil", DetailSelect = "lgt_session", Text = "Tables finales T_(LGT) : la session reconstruite par SIL, complète et unique, prête à être lue -- notamment par KubaPay. En KP1.2, LGT ne reçoit plus qu'une minorité des UD ; Analytic est devenu le chemin majoritaire." },
         ["analytic"] = new() { Cat = ArchCategory.Report, Title = "Analytic → Redshift → QuickSight", Detail = "analytic", DetailSelect = "an_glue", Text = "Depuis l'archive UD Manager : Kinesis Firehose (un flux par type d'UD) convertit en Parquet sur S3, puis des jobs AWS Glue chargent quotidiennement (J+1) le schéma analytics de Redshift, avec cloisonnement Tenant / CGM / Délégataire. QuickSight expose ensuite 16 tableaux de bord standards (ventes, fréquentation, contrôles...). En KP1.2, c'est le chemin majoritaire pour la donnée consolidée -- la pipeline historique Bulk/SIL/LGT ne traite plus qu'une minorité des flux. CCH et KubaView ont chacun leur propre pipeline de reporting, distinct de celui-ci." },
-        ["fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Detail = "pdc", DetailSelect = "pdc_fraud", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude. Le domaine Fraud exporte aussi, depuis sa propre base PostgreSQL vers S3 (kpm-<env>-reporting-export-data/<env>/<flux>/), des flux dont « inspection » fait partie. Titan traite séparément les PV et contrôles (relais Concentrateur public ↔ Serveur Flow ↔ S3 ↔ Titan, intégré côté AWS depuis l'itération CDK 2502) -- voir le détail PDC, qui réunit ces deux entrées. Troisième entrée, confirmée côté TPV (table de fonctionnalités TPV KP 1.2) : l'amende saisie au TPV part directement vers API Fraud, indépendamment des deux autres." },
+        ["fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Detail = "pdc", DetailSelect = "pdc_fraud", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude -- confirmé par la state machine AWS d'ingestion (un Lambda Validator par type d'UD, voir le détail Fraud/Inspection). Le domaine Fraud exporte aussi, depuis sa propre base PostgreSQL vers S3 (kpm-<env>-reporting-export-data/<env>/<flux>/), des flux dont « inspection » fait partie. Titan traite séparément les PV et contrôles (relais Concentrateur public ↔ Serveur Flow ↔ S3 ↔ Titan, intégré côté AWS depuis l'itération CDK 2502) -- voir le détail PDC, qui réunit ces deux entrées. Troisième entrée, confirmée côté TPV (table de fonctionnalités TPV KP 1.2) : l'amende saisie au TPV part directement vers API Fraud, indépendamment des deux autres." },
         ["kubapay"] = new() { Cat = ArchCategory.KubaPay, Title = "KubaPay", Detail = "kubapay", DetailSelect = "kp_webhook", Text = "Le back-office produit : une fois l'UD distribuée par la Queue SNS, le domaine Financial l'archive et déclenche les événements métier (Finance : order.received ; Contract : validation.received). Un WebHook interne redistribue ensuite ces événements vers Titan (ventes), CCH (répartition des recettes) et Compensation." },
 
         ["udm_sources"] = new() { Cat = ArchCategory.Source, Title = "Sources", Text = "Terminaux, Nexum (côté NexumIntegration) et WS Vente appellent chacun leur propre API Gateway." },
