@@ -224,6 +224,13 @@ public class CloudWatchService
         {
             currentChunk++;
 
+            // Reported before this chunk's query even starts, so it only
+            // ever reflects chunks that are actually done -- the query
+            // itself (started right after) has no finer-grained progress
+            // CloudWatch Insights can report while it's still running.
+            progress?.Report(
+                (currentChunk - 1) * 100 / totalChunks);
+
             var query =
                 !string.IsNullOrWhiteSpace(
                     customQuery)
@@ -242,7 +249,6 @@ public class CloudWatchService
                         endUnix,
                         currentChunk,
                         totalChunks,
-                        progress,
                         cancellationToken);
 
                 mergedResults
@@ -272,7 +278,7 @@ public class CloudWatchService
     private async Task<List<LogEntry>>
 ExecuteQuery(
     AmazonCloudWatchLogsClient client,
-        List<string> logGroups, string query, long startUnix, long endUnix, int currentChunk, int totalChunks, IProgress<int>? progress, CancellationToken cancellationToken)
+        List<string> logGroups, string query, long startUnix, long endUnix, int currentChunk, int totalChunks, CancellationToken cancellationToken)
     {
         Logger.Debug(
             $"CloudWatchService: query chunk {currentChunk}/{totalChunks}, "
@@ -308,9 +314,6 @@ ExecuteQuery(
                      queryResponse.QueryId
              },
              cancellationToken);
-
-            var percent = currentChunk * 100 / totalChunks;
-            progress?.Report(percent);
         }
         while (
     results.Status == QueryStatus.Running
