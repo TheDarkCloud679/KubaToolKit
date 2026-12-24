@@ -79,78 +79,93 @@ public class DashboardService
         }
         while (!string.IsNullOrEmpty(marker));
 
-        var results =
-            new List<RdsMetricItem>();
+        var orderedInstances =
+            instances
+                .OrderBy(x => x.DBInstanceIdentifier)
+                .ToList();
 
         int processed = 0;
 
-        foreach (var instance
-                 in instances.OrderBy(x => x.DBInstanceIdentifier))
-        {
-            cancellationToken
-                .ThrowIfCancellationRequested();
-
-            processed++;
-
-            progress?.Report(
-                (int)(processed * 100.0
-                    / Math.Max(1, instances.Count)));
-
-            var dimensions = new List<Dimension>
-            {
-                new Dimension
+        // One instance's two CloudWatch calls (CPU + connections) already
+        // run together; fanning the instances out too, instead of
+        // awaiting them one at a time, is what actually keeps a refresh
+        // fast as the instance count grows.
+        var tasks =
+            orderedInstances
+                .Select(async instance =>
                 {
-                    Name = "DBInstanceIdentifier",
-                    Value = instance.DBInstanceIdentifier
-                }
-            };
+                    cancellationToken
+                        .ThrowIfCancellationRequested();
 
-            var cpu =
-                await GetLatestMetricValue(
-                    cloudWatchClient,
-                    "AWS/RDS",
-                    "CPUUtilization",
-                    dimensions,
-                    cancellationToken);
+                    var dimensions = new List<Dimension>
+                    {
+                        new Dimension
+                        {
+                            Name = "DBInstanceIdentifier",
+                            Value = instance.DBInstanceIdentifier
+                        }
+                    };
 
-            var connections =
-                await GetLatestMetricValue(
-                    cloudWatchClient,
-                    "AWS/RDS",
-                    "DatabaseConnections",
-                    dimensions,
-                    cancellationToken);
+                    var cpuTask =
+                        GetLatestMetricValue(
+                            cloudWatchClient,
+                            "AWS/RDS",
+                            "CPUUtilization",
+                            dimensions,
+                            cancellationToken);
 
-            var tags =
-                instance.TagList
-                ?? new List<Amazon.RDS.Model.Tag>();
+                    var connectionsTask =
+                        GetLatestMetricValue(
+                            cloudWatchClient,
+                            "AWS/RDS",
+                            "DatabaseConnections",
+                            dimensions,
+                            cancellationToken);
 
-            results.Add(
-                new RdsMetricItem
-                {
-                    Identifier = instance.DBInstanceIdentifier,
-                    Engine = instance.Engine,
-                    Status = instance.DBInstanceStatus,
-                    CpuPercent = cpu,
-                    DatabaseConnections = connections,
+                    await Task.WhenAll(cpuTask, connectionsTask);
 
-                    AutoStart =
-                        FindTagValue(
-                            tags,
-                            "auto-start",
-                            "autostart",
-                            "auto_start")
-                        ?? "—",
+                    var tags =
+                        instance.TagList
+                        ?? new List<Amazon.RDS.Model.Tag>();
 
-                    AutoStop =
-                        FindTagValue(
-                            tags,
-                            "auto-stop",
-                            "autostop",
-                            "auto_stop")
-                        ?? "—"
-                });
-        }
+                    var item =
+                        new RdsMetricItem
+                        {
+                            Identifier = instance.DBInstanceIdentifier,
+                            Engine = instance.Engine,
+                            Status = instance.DBInstanceStatus,
+                            CpuPercent = cpuTask.Result,
+                            DatabaseConnections = connectionsTask.Result,
+
+                            AutoStart =
+                                FindTagValue(
+                                    tags,
+                                    "auto-start",
+                                    "autostart",
+                                    "auto_start")
+                                ?? "—",
+
+                            AutoStop =
+                                FindTagValue(
+                                    tags,
+                                    "auto-stop",
+                                    "autostop",
+                                    "auto_stop")
+                                ?? "—"
+                        };
+
+                    Interlocked.Increment(ref processed);
+
+                    progress?.Report(
+                        (int)(processed * 100.0
+                            / Math.Max(1, orderedInstances.Count)));
+
+                    return item;
+                })
+                .ToList();
+
+        var results =
+            (await Task.WhenAll(tasks)).ToList();
 
         Logger.Info($"DashboardService: {results.Count} RDS instance(s) loaded.");
 
@@ -300,25 +315,6 @@ public class DashboardService
                             instance.Tags
                             ?? new List<Amazon.EC2.Model.Tag>();
 
-                        // Unlike disk/memory, CPU is a default EC2 metric --
-                        // always published under this one fixed name, no
-                        // CloudWatch Agent required -- so it's fetched
-                        // directly here rather than via a name-matching scan.
-                        var cpu =
-                            await GetLatestMetricValue(
-                                cloudWatchClient,
-                                "AWS/EC2",
-                                "CPUUtilization",
-                                new List<Dimension>
-                                {
-                                    new Dimension
-                                    {
-                                        Name = "InstanceId",
-                                        Value = instance.InstanceId
-                                    }
-                                },
-                                cancellationToken);
-
                         items.Add(
                             new Ec2MetricItem
                             {
@@ -333,7 +329,6 @@ public class DashboardService
                                     ?? "",
 
                                 State = stateName,
-                                CpuPercent = cpu,
 
                                 AutoStart =
                                     FindTagValue(
@@ -358,6 +353,38 @@ public class DashboardService
             nextToken = response.NextToken;
         }
         while (!string.IsNullOrEmpty(nextToken));
+
+        // Unlike disk/memory, CPU is a default EC2 metric -- always
+        // published under this one fixed name, no CloudWatch Agent
+        // required -- so it's fetched directly rather than via a
+        // name-matching scan. Done as its own pass (once every instance
+        // is known) so all instances' CPU calls run together instead of
+        // one at a time between DescribeInstances pages.
+        var cpuTasks =
+            items
+                .Select(item =>
+                    GetLatestMetricValue(
+                        cloudWatchClient,
+                        "AWS/EC2",
+                        "CPUUtilization",
+                        new List<Dimension>
+                        {
+                            new Dimension
+                            {
+                                Name = "InstanceId",
+                                Value = item.InstanceId
+                            }
+                        },
+                        cancellationToken))
+                .ToList();
+
+        var cpuValues =
+            await Task.WhenAll(cpuTasks);
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            items[i].CpuPercent = cpuValues[i];
+        }
 
         Logger.Info($"DashboardService: {items.Count} EC2 instance(s) loaded.");
 
@@ -399,57 +426,22 @@ public class DashboardService
             || metricName.Contains("utilization", StringComparison.OrdinalIgnoreCase)
             || metricName.Contains("percent", StringComparison.OrdinalIgnoreCase));
 
-    /// Worst (highest used %) mount point found per instance. Disk space
-    /// metrics aren't published under one fixed namespace/metric name/
-    /// dimension set -- it depends entirely on how each box's CloudWatch
-    /// agent is configured (classic JSON agent vs. a customized OTel-based
-    /// one, different namespaces, renamed metrics...) -- so instead of
-    /// assuming one, every metric CloudWatch has for that instance is
-    /// pulled and filtered by name.
-    public Task<Dictionary<string, double>>
-    GetEc2DiskUsage(
+    /// Worst (highest used %) mount point and highest reported RAM usage
+    /// found per instance. Neither disk space nor memory is published
+    /// under one fixed namespace/metric name/dimension set -- it depends
+    /// entirely on how each box's CloudWatch agent is configured (classic
+    /// JSON agent vs. a customized OTel-based one, different namespaces,
+    /// renamed metrics...) -- so instead of assuming one, every metric
+    /// CloudWatch has for that instance is pulled once and filtered by
+    /// name for each. An instance without the agent installed simply
+    /// yields no entry in the corresponding dictionary.
+    public async Task<(Dictionary<string, double> Disk, Dictionary<string, double> Memory)>
+    GetEc2DiskAndMemoryUsage(
         string profile,
         IReadOnlyList<Ec2MetricItem> instances,
-        CancellationToken cancellationToken = default) =>
-        GetWorstEc2MetricPercent(
-            profile,
-            instances,
-            "disk",
-            LooksLikeDiskSpaceMetric,
-            metricName => metricName.Contains("free", StringComparison.OrdinalIgnoreCase),
-            cancellationToken);
-
-    /// Highest reported RAM usage % per instance, found the same way as
-    /// disk space above (name-matched across every metric CloudWatch has
-    /// for the instance, not one fixed namespace/name) since memory is
-    /// published by the CloudWatch Agent under names that vary just as
-    /// much. An instance without the agent installed simply yields no
-    /// entry here, same as it does today for disk.
-    public Task<Dictionary<string, double>>
-    GetEc2MemoryUsage(
-        string profile,
-        IReadOnlyList<Ec2MetricItem> instances,
-        CancellationToken cancellationToken = default) =>
-        GetWorstEc2MetricPercent(
-            profile,
-            instances,
-            "memory",
-            LooksLikeMemoryMetric,
-            metricName =>
-                metricName.Contains("free", StringComparison.OrdinalIgnoreCase)
-                || metricName.Contains("available", StringComparison.OrdinalIgnoreCase),
-            cancellationToken);
-
-    private async Task<Dictionary<string, double>>
-    GetWorstEc2MetricPercent(
-        string profile,
-        IReadOnlyList<Ec2MetricItem> instances,
-        string metricKindForLogging,
-        Func<string, bool> looksLikeTargetMetric,
-        Func<string, bool> isInvertedMetric,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
-        Logger.Debug($"DashboardService: scanning {metricKindForLogging} usage for {instances.Count} EC2 instance(s) (profile '{profile}').");
+        Logger.Debug($"DashboardService: scanning disk/memory usage for {instances.Count} EC2 instance(s) (profile '{profile}').");
 
         var credentials =
             GetCredentials(profile);
@@ -459,92 +451,163 @@ public class DashboardService
                 credentials,
                 RegionEndpoint.EUWest3);
 
-        var worstByInstance =
+        var scanTasks =
+            instances
+                .Select(instance =>
+                    ScanInstanceDiskAndMemory(
+                        client,
+                        instance.InstanceId,
+                        cancellationToken))
+                .ToList();
+
+        var scanResults =
+            await Task.WhenAll(scanTasks);
+
+        var disk =
             new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var instance in instances)
+        var memory =
+            new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var result in scanResults)
+        {
+            if (result.Disk.HasValue)
+            {
+                disk[result.InstanceId] = result.Disk.Value;
+            }
+
+            if (result.Memory.HasValue)
+            {
+                memory[result.InstanceId] = result.Memory.Value;
+            }
+        }
+
+        Logger.Info($"DashboardService: disk usage found for {disk.Count}, memory usage found for {memory.Count}, of {instances.Count} instance(s) checked.");
+
+        return (disk, memory);
+    }
+
+    private async Task<(string InstanceId, double? Disk, double? Memory)>
+    ScanInstanceDiskAndMemory(
+        AmazonCloudWatchClient client,
+        string instanceId,
+        CancellationToken cancellationToken)
+    {
+        var instanceMetrics =
+            new List<Amazon.CloudWatch.Model.Metric>();
+
+        string? nextToken = null;
+
+        do
         {
             cancellationToken
                 .ThrowIfCancellationRequested();
 
-            var instanceMetrics =
-                new List<Amazon.CloudWatch.Model.Metric>();
-
-            string? nextToken = null;
-
-            do
-            {
-                cancellationToken
-                    .ThrowIfCancellationRequested();
-
-                var response =
-                    await client.ListMetricsAsync(
-                        new ListMetricsRequest
+            var response =
+                await client.ListMetricsAsync(
+                    new ListMetricsRequest
+                    {
+                        // No Namespace/MetricName filter: this instance's
+                        // metrics could be under any namespace, and the
+                        // agent may have renamed the metric entirely.
+                        Dimensions = new List<DimensionFilter>
                         {
-                            // No Namespace/MetricName filter: this instance's
-                            // metrics could be under any namespace, and the
-                            // agent may have renamed the metric entirely.
-                            Dimensions = new List<DimensionFilter>
+                            new DimensionFilter
                             {
-                                new DimensionFilter
-                                {
-                                    Name = "InstanceId",
-                                    Value = instance.InstanceId
-                                }
-                            },
-                            NextToken = nextToken
+                                Name = "InstanceId",
+                                Value = instanceId
+                            }
                         },
-                        cancellationToken);
+                        NextToken = nextToken
+                    },
+                    cancellationToken);
 
-                if (response.Metrics != null)
-                {
-                    instanceMetrics.AddRange(response.Metrics);
-                }
-
-                nextToken = response.NextToken;
-            }
-            while (!string.IsNullOrEmpty(nextToken));
-
-            var matchingMetrics =
-                instanceMetrics
-                    .Where(m => looksLikeTargetMetric(m.MetricName))
-                    .ToList();
-
-            foreach (var metric in matchingMetrics)
+            if (response.Metrics != null)
             {
-                cancellationToken
-                    .ThrowIfCancellationRequested();
+                instanceMetrics.AddRange(response.Metrics);
+            }
 
-                var value =
-                    await GetLatestMetricValue(
+            nextToken = response.NextToken;
+        }
+        while (!string.IsNullOrEmpty(nextToken));
+
+        var diskMetrics =
+            instanceMetrics
+                .Where(m => LooksLikeDiskSpaceMetric(m.MetricName))
+                .ToList();
+
+        var memoryMetrics =
+            instanceMetrics
+                .Where(m => LooksLikeMemoryMetric(m.MetricName))
+                .ToList();
+
+        var diskValuesTask =
+            Task.WhenAll(
+                diskMetrics.Select(m =>
+                    GetLatestMetricValue(
                         client,
-                        metric.Namespace,
-                        metric.MetricName,
-                        metric.Dimensions ?? new List<Dimension>(),
-                        cancellationToken);
+                        m.Namespace,
+                        m.MetricName,
+                        m.Dimensions ?? new List<Dimension>(),
+                        cancellationToken)));
 
-                if (!value.HasValue)
-                {
-                    continue;
-                }
+        var memoryValuesTask =
+            Task.WhenAll(
+                memoryMetrics.Select(m =>
+                    GetLatestMetricValue(
+                        client,
+                        m.Namespace,
+                        m.MetricName,
+                        m.Dimensions ?? new List<Dimension>(),
+                        cancellationToken)));
 
-                var usedPercent =
-                    Math.Clamp(
-                        isInvertedMetric(metric.MetricName) ? 100 - value.Value : value.Value,
-                        0,
-                        100);
+        await Task.WhenAll(diskValuesTask, memoryValuesTask);
 
-                if (!worstByInstance.TryGetValue(instance.InstanceId, out var worst)
-                    || usedPercent > worst)
-                {
-                    worstByInstance[instance.InstanceId] = usedPercent;
-                }
+        var worstDisk =
+            WorstMetricPercent(
+                diskMetrics,
+                diskValuesTask.Result,
+                metricName => metricName.Contains("free", StringComparison.OrdinalIgnoreCase));
+
+        var worstMemory =
+            WorstMetricPercent(
+                memoryMetrics,
+                memoryValuesTask.Result,
+                metricName =>
+                    metricName.Contains("free", StringComparison.OrdinalIgnoreCase)
+                    || metricName.Contains("available", StringComparison.OrdinalIgnoreCase));
+
+        return (instanceId, worstDisk, worstMemory);
+    }
+
+    private static double?
+    WorstMetricPercent(
+        IReadOnlyList<Amazon.CloudWatch.Model.Metric> metrics,
+        IReadOnlyList<double?> values,
+        Func<string, bool> isInvertedMetric)
+    {
+        double? worst = null;
+
+        for (int i = 0; i < metrics.Count; i++)
+        {
+            if (!values[i].HasValue)
+            {
+                continue;
+            }
+
+            var usedPercent =
+                Math.Clamp(
+                    isInvertedMetric(metrics[i].MetricName) ? 100 - values[i]!.Value : values[i]!.Value,
+                    0,
+                    100);
+
+            if (!worst.HasValue || usedPercent > worst.Value)
+            {
+                worst = usedPercent;
             }
         }
 
-        Logger.Info($"DashboardService: {metricKindForLogging} usage found for {worstByInstance.Count} of {instances.Count} instance(s) checked.");
-
-        return worstByInstance;
+        return worst;
     }
 
     private string?

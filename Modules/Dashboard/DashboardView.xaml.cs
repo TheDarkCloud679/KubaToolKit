@@ -305,33 +305,24 @@ public partial class DashboardView
                     .ToList();
 
             // Scanning disk/memory usage needs the instance list first (it
-            // has to know which InstanceIds to look up), so neither can run
-            // alongside rdsTask/ec2Task above -- they always run one step
-            // behind them. They don't depend on each other, so they do run
-            // alongside one another.
-            var diskUsageTask =
-                _dashboardService.GetEc2DiskUsage(
+            // has to know which InstanceIds to look up), so it can't run
+            // alongside rdsTask/ec2Task above -- it always runs one step
+            // behind them.
+            var (diskUsageByInstance, memoryUsageByInstance) =
+                await _dashboardService.GetEc2DiskAndMemoryUsage(
                     _currentProfile,
                     ec2Instances,
                     token);
-
-            var memoryUsageTask =
-                _dashboardService.GetEc2MemoryUsage(
-                    _currentProfile,
-                    ec2Instances,
-                    token);
-
-            await Task.WhenAll(diskUsageTask, memoryUsageTask);
 
             foreach (var instance in ec2Instances)
             {
                 instance.DiskPercent =
-                    diskUsageTask.Result.TryGetValue(instance.InstanceId, out var worstDiskPercent)
+                    diskUsageByInstance.TryGetValue(instance.InstanceId, out var worstDiskPercent)
                         ? worstDiskPercent
                         : (double?)null;
 
                 instance.MemoryPercent =
-                    memoryUsageTask.Result.TryGetValue(instance.InstanceId, out var worstMemoryPercent)
+                    memoryUsageByInstance.TryGetValue(instance.InstanceId, out var worstMemoryPercent)
                         ? worstMemoryPercent
                         : (double?)null;
             }
