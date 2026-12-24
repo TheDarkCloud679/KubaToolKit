@@ -983,7 +983,7 @@ public static class ArchitectureData
         Key = "fraud_inspection",
         Title = "Fraud — Inspection (ingestion AWS)",
         W = 1200,
-        H = 620,
+        H = 650,
         Nodes = new List<ArchNode>
         {
             new() { Id = "fi_sns", X = 20, Y = 180, W = 180, H = 90, Cat = ArchCategory.Source, Label = "SNS\ntopic-core-domain-inspection" },
@@ -991,7 +991,7 @@ public static class ArchitectureData
             new() { Id = "fi_s3backup", X = 560, Y = 20, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "S3\nfrauddomain-inspection\n(IncomingData)" },
             new() { Id = "fi_consumer", X = 560, Y = 180, W = 200, H = 90, Cat = ArchCategory.Pipeline, Label = "Lambda\nFraudDomain-UDConsumer" },
             new() { Id = "fi_survey", X = 560, Y = 340, W = 160, H = 70, Cat = ArchCategory.Fraud, Label = "Survey\n(ignoré)" },
-            new() { Id = "fi_errors", X = 560, Y = 460, W = 240, H = 90, Cat = ArchCategory.Fraud, Label = "SQS\nfrauddomain-Inspection-errors" },
+            new() { Id = "fi_errors", X = 560, Y = 500, W = 240, H = 90, Cat = ArchCategory.Fraud, Label = "SQS\nfrauddomain-Inspection-errors" },
             new() { Id = "fi_aurora", X = 860, Y = 180, W = 200, H = 90, Cat = ArchCategory.Hub, Label = "Aurora\n(base Fraud)" }
         },
         Edges = new List<ArchEdge>
@@ -999,10 +999,10 @@ public static class ArchitectureData
             new() { From = "fi_sns", To = "fi_validator", Points = Pts((200,225),(260,225)) },
             new() { From = "fi_validator", To = "fi_s3backup", Points = Pts((360,180),(360,65),(560,65)), Label = "copie brute (toujours)", LabelX = 460, LabelY = 50, PinLabel = true },
             new() { From = "fi_validator", To = "fi_consumer", Points = Pts((460,225),(560,225)), Label = "Success", LabelX = 510, LabelY = 210, PinLabel = true },
-            new() { From = "fi_validator", To = "fi_survey", Points = Pts((400,270),(400,375),(560,375)), Label = "Survey", LabelX = 480, LabelY = 360, PinLabel = true },
-            new() { From = "fi_validator", To = "fi_errors", Points = Pts((420,270),(420,505),(560,505)), Label = "défaut (statut invalide)", LabelX = 460, LabelY = 490, PinLabel = true },
+            new() { From = "fi_validator", To = "fi_survey", Points = Pts((300,270),(300,375),(560,375)), Label = "Survey", LabelX = 430, LabelY = 360, PinLabel = true },
+            new() { From = "fi_validator", To = "fi_errors", Points = Pts((420,270),(420,545),(560,545)), Label = "défaut (statut invalide)", LabelX = 450, LabelY = 528, PinLabel = true },
             new() { From = "fi_consumer", To = "fi_aurora", Points = Pts((760,225),(860,225)), Label = "OK", LabelX = 810, LabelY = 210, PinLabel = true },
-            new() { From = "fi_consumer", To = "fi_errors", Points = Pts((740,270),(740,460)), Label = "échec Aurora", LabelX = 795, LabelY = 365, PinLabel = true }
+            new() { From = "fi_consumer", To = "fi_errors", Points = Pts((740,270),(740,500)), Label = "échec Aurora", LabelX = 795, LabelY = 385, PinLabel = true }
         }
     };
 
