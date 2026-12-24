@@ -497,6 +497,7 @@ public class ArchitectureCardLabelsService
           "udm_lambda_s3tosqs->udm_sqs": "relecture (replay)",
           "ni_valproc->ni_ko": "KO",
           "ni_valproc->ni_relay": "OK",
+          "ni_push_gtfsexport->ni_push_generator": "EventBridge (LaunchNexumSynchronizationEventType)",
           "kp_financial->kp_webhook": "order.received / validation.received",
           "kp_contract->kp_financial": "ID contrat (sync vente ↔ contrat)",
           "kp_contract->kp_sbi": "référentiel (médias, CBT routier)",
