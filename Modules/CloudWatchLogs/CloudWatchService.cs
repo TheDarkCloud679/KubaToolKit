@@ -12,23 +12,11 @@ public class CloudWatchService
 {
     private const int
         MaxLogGroupsPerQuery = 30;
-    private static readonly
-        Dictionary<string, List<string >> LogGroupCache = new();
 
     public async Task<List<string>>
         GetLogGroups(
             string profileName)
     {
-        if (LogGroupCache.TryGetValue(
-                profileName,
-                out var cached))
-        {
-            Logger.Debug(
-                $"CloudWatchService: log groups for '{profileName}' served from cache ({cached.Count}).");
-
-            return cached;
-        }
-
         Logger.Debug($"CloudWatchService: loading log groups for '{profileName}'.");
 
         var chain = new CredentialProfileStoreChain();
@@ -49,7 +37,6 @@ public class CloudWatchService
 
         var result = new List<string>();
         string? nextToken = null;
-        var prefix = BuildPrefixFromProfile(profileName);
 
         try
         {
@@ -59,11 +46,6 @@ public class CloudWatchService
                     {
                         NextToken = nextToken
                     };
-
-                if (!string.IsNullOrWhiteSpace(prefix))
-                {
-                    request.LogGroupNamePrefix = prefix;
-                }
 
                 var response =
                     await client.DescribeLogGroupsAsync(request);
@@ -91,8 +73,6 @@ public class CloudWatchService
                 .Distinct()
                 .OrderBy(x => x)
                 .ToList();
-
-        LogGroupCache[profileName] = result;
 
         Logger.Info(
             $"CloudWatchService: {result.Count} log group(s) loaded for '{profileName}'.");
@@ -377,12 +357,6 @@ ExecuteQuery(
         return localDateTime.ToString(
             "yyyy-MM-dd HH:mm:ss.fff",
             CultureInfo.InvariantCulture);
-    }
-
-    private string
-       BuildPrefixFromProfile(string profileName)
-    {
-        return "";
     }
 
     private (
