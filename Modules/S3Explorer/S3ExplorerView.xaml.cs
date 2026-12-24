@@ -1151,31 +1151,37 @@ S3FilesGrid_DoubleClick(
         string bucket,
         S3ObjectItem file)
     {
+        var downloadFolder =
+            Path.Combine(
+                Environment
+                    .GetFolderPath(
+                        Environment
+                            .SpecialFolder
+                            .UserProfile),
+                "Downloads",
+                "KubaToolKit");
+
+        Directory.CreateDirectory(
+            downloadFolder);
+
+        var localPath =
+            Path.Combine(
+                downloadFolder,
+                file.Name);
+
         try
         {
+            // Dispose whatever the previous download left behind before
+            // replacing it -- otherwise it's just an unreferenced handle
+            // leaking until the view itself is torn down.
+            _downloadCancellation
+                ?.Dispose();
+
             _downloadCancellation =
                 new CancellationTokenSource();
 
-            var downloadFolder =
-                Path.Combine(
-                    Environment
-                        .GetFolderPath(
-                            Environment
-                                .SpecialFolder
-                                .UserProfile),
-                    "Downloads",
-                    "KubaToolKit");
-
-            Directory.CreateDirectory(
-                downloadFolder);
-
             SetS3LoadingState(
                 true);
-
-            var localPath =
-                Path.Combine(
-                    downloadFolder,
-                    file.Name);
 
             S3QueueText.Text =
                 $"1/1  •  {file.Name}";
@@ -1201,6 +1207,17 @@ S3FilesGrid_DoubleClick(
         catch (
             OperationCanceledException)
         {
+            // The partially-written file would otherwise sit in Downloads
+            // looking complete -- same risk DownloadFilesAsZip already
+            // guards against for its own zip.
+            try
+            {
+                File.Delete(
+                    localPath);
+            }
+            catch
+            {
+            }
         }
         catch (Exception ex)
         {
@@ -1210,6 +1227,14 @@ S3FilesGrid_DoubleClick(
         }
         finally
         {
+            // Cleared so the next, unrelated download never inherits this
+            // one's (possibly already-cancelled) token.
+            _downloadCancellation
+                ?.Dispose();
+
+            _downloadCancellation =
+                null;
+
             SetS3LoadingState(
                 false);
         }
@@ -1290,6 +1315,11 @@ S3FilesGrid_DoubleClick(
     {
         try
         {
+            // Dispose whatever the previous download left behind before
+            // replacing it -- otherwise it's just an unreferenced handle
+            // leaking until the view itself is torn down.
+            _downloadCancellation?.Dispose();
+
             _downloadCancellation =
                 new CancellationTokenSource();
 
@@ -1377,6 +1407,14 @@ S3FilesGrid_DoubleClick(
         }
         finally
         {
+            // Cleared so the next, unrelated download never inherits this
+            // one's (possibly already-cancelled) token. If this call ran
+            // the nested DownloadFilesAsZip below, that's already cleared
+            // it by this point, and clearing it again here is a no-op.
+            _downloadCancellation?.Dispose();
+
+            _downloadCancellation = null;
+
             SearchProgressBar.IsIndeterminate = false;
 
             SetS3LoadingState(false);
@@ -1451,6 +1489,15 @@ S3FilesGrid_DoubleClick(
         }
         finally
         {
+            // Cleared so the next, unrelated download never inherits this
+            // one's (possibly already-cancelled) token -- whether this was
+            // the direct multi-selection call or the nested one from
+            // DownloadFolderAsZip, there's nothing left afterward that
+            // still needs it.
+            _downloadCancellation?.Dispose();
+
+            _downloadCancellation = null;
+
             SetS3LoadingState(false);
         }
     }
