@@ -356,6 +356,34 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
+                            <DataGridTemplateColumn
+                                Header="RAM"
+                                SortMemberPath="MemoryPercent"
+                                Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center"
+                                            ToolTip="Requires the CloudWatch Agent on the instance">
+                                            <Border Width="60" Height="6" CornerRadius="2" Background="{StaticResource BorderStrongBrush}">
+                                                <Border
+                                                    HorizontalAlignment="Left"
+                                                    CornerRadius="2"
+                                                    Background="{Binding MemoryAccentBrush}"
+                                                    Width="{Binding MemoryBarPercent, Converter={StaticResource PercentToWidthConverter}, ConverterParameter=60}"/>
+                                            </Border>
+                                            <TextBlock
+                                                Text="{Binding MemoryDisplay}"
+                                                FontWeight="Bold"
+                                                FontSize="11"
+                                                Margin="8,0,0,0"
+                                                Foreground="{Binding MemoryAccentBrush}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
                             <DataGridTextColumn
                                 Header="Auto-Start"
                                 Binding="{Binding AutoStart}"

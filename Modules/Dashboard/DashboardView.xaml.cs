@@ -304,20 +304,35 @@ public partial class DashboardView
                     .ThenBy(instance => instance.Name, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
-            // Scanning disk usage needs the instance list first (it has to
-            // know which InstanceIds to look up), so it can't run alongside
-            // rdsTask/ec2Task above -- it always runs one step behind them.
-            var diskUsageByInstance =
-                await _dashboardService.GetEc2DiskUsage(
+            // Scanning disk/memory usage needs the instance list first (it
+            // has to know which InstanceIds to look up), so neither can run
+            // alongside rdsTask/ec2Task above -- they always run one step
+            // behind them. They don't depend on each other, so they do run
+            // alongside one another.
+            var diskUsageTask =
+                _dashboardService.GetEc2DiskUsage(
                     _currentProfile,
                     ec2Instances,
                     token);
 
+            var memoryUsageTask =
+                _dashboardService.GetEc2MemoryUsage(
+                    _currentProfile,
+                    ec2Instances,
+                    token);
+
+            await Task.WhenAll(diskUsageTask, memoryUsageTask);
+
             foreach (var instance in ec2Instances)
             {
                 instance.DiskPercent =
-                    diskUsageByInstance.TryGetValue(instance.InstanceId, out var worstPercent)
-                        ? worstPercent
+                    diskUsageTask.Result.TryGetValue(instance.InstanceId, out var worstDiskPercent)
+                        ? worstDiskPercent
+                        : (double?)null;
+
+                instance.MemoryPercent =
+                    memoryUsageTask.Result.TryGetValue(instance.InstanceId, out var worstMemoryPercent)
+                        ? worstMemoryPercent
                         : (double?)null;
             }
 
@@ -625,6 +640,7 @@ public partial class DashboardView
                         {
                             new() { Term = "Activity", Description = "RDS connection count." },
                             new() { Term = "Disk", Description = "Worst mount point on that EC2 instance." },
+                            new() { Term = "RAM", Description = "Memory usage on that EC2 instance (requires the CloudWatch Agent)." },
                             new() { Term = "Auto-Start / Auto-Stop", Description = "Schedule read from the instance's own AWS tags." }
                         }
                     }

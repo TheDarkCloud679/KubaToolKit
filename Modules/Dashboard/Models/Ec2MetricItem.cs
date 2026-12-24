@@ -32,6 +32,28 @@ public class Ec2MetricItem
     public Brush? DiskAccentBrush =>
         MetricColorHelper.GetLoadAccentBrush(DiskRatio);
 
+    // RAM usage, only available for instances running the CloudWatch
+    // Agent -- null here means the agent isn't installed/configured,
+    // same as DiskPercent above.
+    public double? MemoryPercent { get; set; }
+
+    public string MemoryDisplay =>
+        MemoryPercent.HasValue
+            ? $"{MemoryPercent.Value:F0} %"
+            : "—";
+
+    private double? MemoryRatio =>
+        MemoryPercent.HasValue ? MemoryPercent.Value / 100.0 : (double?)null;
+
+    public double MemoryBarPercent =>
+        Math.Clamp((MemoryRatio ?? 0) * 100, 0, 100);
+
+    public Brush? MemoryBackground =>
+        MetricColorHelper.GetLoadBrush(MemoryRatio);
+
+    public Brush? MemoryAccentBrush =>
+        MetricColorHelper.GetLoadAccentBrush(MemoryRatio);
+
     public Brush? StateBackground =>
         MetricColorHelper.GetStatusBrush(State);
 

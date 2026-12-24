@@ -358,6 +358,22 @@ public class DashboardService
             || metricName.Contains("free", StringComparison.OrdinalIgnoreCase)
             || metricName.Contains("space", StringComparison.OrdinalIgnoreCase));
 
+    // Same agent-build/OS/config uncertainty as disk space applies to
+    // memory -- EC2 doesn't expose RAM usage as a default metric (unlike
+    // CPU), only the CloudWatch Agent publishes it, under a name that
+    // varies just as much: the classic JSON agent uses "mem_used_percent",
+    // an OTel-based one (Windows) may expose "MemoryAvailable%" (needs
+    // inverting) under a renamed metric/namespace instead.
+    private static bool
+    LooksLikeMemoryMetric(
+        string metricName) =>
+        metricName.Contains("mem", StringComparison.OrdinalIgnoreCase)
+        && (metricName.Contains("used", StringComparison.OrdinalIgnoreCase)
+            || metricName.Contains("free", StringComparison.OrdinalIgnoreCase)
+            || metricName.Contains("available", StringComparison.OrdinalIgnoreCase)
+            || metricName.Contains("utilization", StringComparison.OrdinalIgnoreCase)
+            || metricName.Contains("percent", StringComparison.OrdinalIgnoreCase));
+
     /// Worst (highest used %) mount point found per instance. Disk space
     /// metrics aren't published under one fixed namespace/metric name/
     /// dimension set -- it depends entirely on how each box's CloudWatch
@@ -365,13 +381,50 @@ public class DashboardService
     /// one, different namespaces, renamed metrics...) -- so instead of
     /// assuming one, every metric CloudWatch has for that instance is
     /// pulled and filtered by name.
-    public async Task<Dictionary<string, double>>
+    public Task<Dictionary<string, double>>
     GetEc2DiskUsage(
         string profile,
         IReadOnlyList<Ec2MetricItem> instances,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        GetWorstEc2MetricPercent(
+            profile,
+            instances,
+            "disk",
+            LooksLikeDiskSpaceMetric,
+            metricName => metricName.Contains("free", StringComparison.OrdinalIgnoreCase),
+            cancellationToken);
+
+    /// Highest reported RAM usage % per instance, found the same way as
+    /// disk space above (name-matched across every metric CloudWatch has
+    /// for the instance, not one fixed namespace/name) since memory is
+    /// published by the CloudWatch Agent under names that vary just as
+    /// much. An instance without the agent installed simply yields no
+    /// entry here, same as it does today for disk.
+    public Task<Dictionary<string, double>>
+    GetEc2MemoryUsage(
+        string profile,
+        IReadOnlyList<Ec2MetricItem> instances,
+        CancellationToken cancellationToken = default) =>
+        GetWorstEc2MetricPercent(
+            profile,
+            instances,
+            "memory",
+            LooksLikeMemoryMetric,
+            metricName =>
+                metricName.Contains("free", StringComparison.OrdinalIgnoreCase)
+                || metricName.Contains("available", StringComparison.OrdinalIgnoreCase),
+            cancellationToken);
+
+    private async Task<Dictionary<string, double>>
+    GetWorstEc2MetricPercent(
+        string profile,
+        IReadOnlyList<Ec2MetricItem> instances,
+        string metricKindForLogging,
+        Func<string, bool> looksLikeTargetMetric,
+        Func<string, bool> isInvertedMetric,
+        CancellationToken cancellationToken)
     {
-        Logger.Debug($"DashboardService: scanning disk usage for {instances.Count} EC2 instance(s) (profile '{profile}').");
+        Logger.Debug($"DashboardService: scanning {metricKindForLogging} usage for {instances.Count} EC2 instance(s) (profile '{profile}').");
 
         var credentials =
             GetCredentials(profile);
@@ -427,12 +480,12 @@ public class DashboardService
             }
             while (!string.IsNullOrEmpty(nextToken));
 
-            var diskMetrics =
+            var matchingMetrics =
                 instanceMetrics
-                    .Where(m => LooksLikeDiskSpaceMetric(m.MetricName))
+                    .Where(m => looksLikeTargetMetric(m.MetricName))
                     .ToList();
 
-            foreach (var metric in diskMetrics)
+            foreach (var metric in matchingMetrics)
             {
                 cancellationToken
                     .ThrowIfCancellationRequested();
@@ -450,12 +503,9 @@ public class DashboardService
                     continue;
                 }
 
-                var isFreeSpaceMetric =
-                    metric.MetricName.Contains("free", StringComparison.OrdinalIgnoreCase);
-
                 var usedPercent =
                     Math.Clamp(
-                        isFreeSpaceMetric ? 100 - value.Value : value.Value,
+                        isInvertedMetric(metric.MetricName) ? 100 - value.Value : value.Value,
                         0,
                         100);
 
@@ -467,7 +517,7 @@ public class DashboardService
             }
         }
 
-        Logger.Info($"DashboardService: disk usage found for {worstByInstance.Count} of {instances.Count} instance(s) checked.");
+        Logger.Info($"DashboardService: {metricKindForLogging} usage found for {worstByInstance.Count} of {instances.Count} instance(s) checked.");
 
         return worstByInstance;
     }
