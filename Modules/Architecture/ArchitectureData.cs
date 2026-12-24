@@ -1000,7 +1000,7 @@ public static class ArchitectureData
             new() { From = "fi_validator", To = "fi_s3backup", Points = Pts((360,180),(360,65),(560,65)), Label = "copie brute (toujours)", LabelX = 460, LabelY = 50, PinLabel = true },
             new() { From = "fi_validator", To = "fi_consumer", Points = Pts((460,225),(560,225)), Label = "Success", LabelX = 510, LabelY = 210, PinLabel = true },
             new() { From = "fi_validator", To = "fi_survey", Points = Pts((300,270),(300,375),(560,375)), Label = "Survey", LabelX = 430, LabelY = 360, PinLabel = true },
-            new() { From = "fi_validator", To = "fi_errors", Points = Pts((420,270),(420,545),(560,545)), Label = "défaut (statut invalide)", LabelX = 450, LabelY = 528, PinLabel = true },
+            new() { From = "fi_validator", To = "fi_errors", Points = Pts((280,270),(280,300),(140,300),(140,545),(560,545)), Label = "défaut (statut invalide)", LabelX = 350, LabelY = 528, PinLabel = true },
             new() { From = "fi_consumer", To = "fi_aurora", Points = Pts((760,225),(860,225)), Label = "OK", LabelX = 810, LabelY = 210, PinLabel = true },
             new() { From = "fi_consumer", To = "fi_errors", Points = Pts((740,270),(740,500)), Label = "échec Aurora", LabelX = 795, LabelY = 385, PinLabel = true }
         }
