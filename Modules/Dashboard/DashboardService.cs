@@ -253,6 +253,11 @@ public class DashboardService
                 credentials,
                 RegionEndpoint.EUWest3);
 
+        using var cloudWatchClient =
+            new AmazonCloudWatchClient(
+                credentials,
+                RegionEndpoint.EUWest3);
+
         var items =
             new List<Ec2MetricItem>();
 
@@ -295,6 +300,25 @@ public class DashboardService
                             instance.Tags
                             ?? new List<Amazon.EC2.Model.Tag>();
 
+                        // Unlike disk/memory, CPU is a default EC2 metric --
+                        // always published under this one fixed name, no
+                        // CloudWatch Agent required -- so it's fetched
+                        // directly here rather than via a name-matching scan.
+                        var cpu =
+                            await GetLatestMetricValue(
+                                cloudWatchClient,
+                                "AWS/EC2",
+                                "CPUUtilization",
+                                new List<Dimension>
+                                {
+                                    new Dimension
+                                    {
+                                        Name = "InstanceId",
+                                        Value = instance.InstanceId
+                                    }
+                                },
+                                cancellationToken);
+
                         items.Add(
                             new Ec2MetricItem
                             {
@@ -309,6 +333,7 @@ public class DashboardService
                                     ?? "",
 
                                 State = stateName,
+                                CpuPercent = cpu,
 
                                 AutoStart =
                                     FindTagValue(

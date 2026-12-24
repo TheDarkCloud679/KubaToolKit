@@ -309,12 +309,10 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border
-                                            Style="{StaticResource MetricCellStyle}"
                                             Padding="8,3"
                                             CornerRadius="{StaticResource RadiusMedium}"
                                             HorizontalAlignment="Left"
-                                            Background="{Binding StateBackground}"
-                                            MouseLeftButtonDown="StateMetric_MouseLeftButtonDown">
+                                            Background="{Binding StateBackground}">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{Binding StateAccentBrush}"/>
                                                 <TextBlock
@@ -322,6 +320,33 @@
                                                     FontWeight="Bold"
                                                     FontSize="11"
                                                     Foreground="{Binding StateAccentBrush}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTemplateColumn
+                                Header="CPU"
+                                SortMemberPath="CpuPercent"
+                                Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource MetricCellStyle}" MouseLeftButtonDown="Ec2CpuMetric_MouseLeftButtonDown">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Width="60" Height="6" CornerRadius="2" Background="{StaticResource BorderStrongBrush}">
+                                                    <Border
+                                                        HorizontalAlignment="Left"
+                                                        CornerRadius="2"
+                                                        Background="{Binding CpuAccentBrush}"
+                                                        Width="{Binding CpuBarPercent, Converter={StaticResource PercentToWidthConverter}, ConverterParameter=60}"/>
+                                                </Border>
+                                                <TextBlock
+                                                    Text="{Binding CpuDisplay}"
+                                                    FontWeight="Bold"
+                                                    FontSize="11"
+                                                    Margin="8,0,0,0"
+                                                    Foreground="{Binding CpuAccentBrush}"/>
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>

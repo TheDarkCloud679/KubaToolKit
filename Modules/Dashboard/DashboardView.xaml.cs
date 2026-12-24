@@ -540,13 +540,12 @@ public partial class DashboardView
             ref _ec2SortDirection);
     }
 
-    // Only the State cell opens the chart now (same per-cell
-    // hover-frame-then-double-click pattern as RDS's CPU/Activity cells,
-    // via MetricCellStyle) -- it used to fire on a double-click anywhere
-    // in the row, which this single metric's own cell didn't visually
-    // invite the way CPU/Activity's hover frame does.
+    // Same per-cell hover-frame-then-double-click pattern as RDS's
+    // CPU/Activity cells (via MetricCellStyle). Opens CPU and RAM
+    // together since they were already paired in one chart before CPU
+    // had its own column -- State itself is just an on/off indicator now.
     private void
-    StateMetric_MouseLeftButtonDown(
+    Ec2CpuMetric_MouseLeftButtonDown(
         object sender,
         MouseButtonEventArgs e)
     {
@@ -630,7 +629,7 @@ public partial class DashboardView
                         Terms = new List<ModuleHelpTerm>
                         {
                             new() { Term = "Selection frame", Description = "Shows which cell you're over." },
-                            new() { Term = "Double-click", Description = "Opens a chart for that metric (CPU/Activity on RDS, State on EC2)." }
+                            new() { Term = "Double-click", Description = "Opens a chart for that metric (CPU/Activity on RDS, CPU/RAM on EC2)." }
                         }
                     },
                     new()

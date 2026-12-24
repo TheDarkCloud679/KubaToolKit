@@ -12,6 +12,25 @@ public class Ec2MetricItem
     public string AutoStart { get; set; } = "—";
     public string AutoStop { get; set; } = "—";
 
+    public double? CpuPercent { get; set; }
+
+    public string CpuDisplay =>
+        CpuPercent.HasValue
+            ? $"{CpuPercent.Value:F0} %"
+            : "—";
+
+    private double? CpuRatio =>
+        CpuPercent.HasValue ? CpuPercent.Value / 100.0 : (double?)null;
+
+    public double CpuBarPercent =>
+        Math.Clamp((CpuRatio ?? 0) * 100, 0, 100);
+
+    public Brush? CpuBackground =>
+        MetricColorHelper.GetLoadBrush(CpuRatio);
+
+    public Brush? CpuAccentBrush =>
+        MetricColorHelper.GetLoadAccentBrush(CpuRatio);
+
     // The worst mount point found for this instance's disk usage.
     public double? DiskPercent { get; set; }
 
