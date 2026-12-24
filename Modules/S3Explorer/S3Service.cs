@@ -540,13 +540,15 @@ ReadArchiveFile(
     public static readonly HashSet<string> ContentSearchableExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".json", ".xml" };
 
-    private const long ContentSearchMaxFileSize = 10 * 1024 * 1024;
+    // Also used by S3ExplorerView.OpenS3File, to turn away a huge file
+    // before GetFileContent below buffers it whole into memory as text.
+    public const long MaxTextFileSize = 10 * 1024 * 1024;
 
     // Downloads every file in the list and reads it as text, for
     // S3ContentSearchWindow to then search in memory as the user types --
     // one client for the whole batch rather than one per file. Anything
-    // over ContentSearchMaxFileSize is skipped (logged, not thrown) rather
-    // than pulling a huge, probably-not-actually-text file into memory for
+    // over MaxTextFileSize is skipped (logged, not thrown) rather than
+    // pulling a huge, probably-not-actually-text file into memory for
     // nothing; a single other failure (permissions, a deleted key) is
     // likewise logged and skipped so it doesn't abort the whole batch.
     public async Task<List<(S3ObjectItem Item, string Content)>>
@@ -569,7 +571,7 @@ ReadArchiveFile(
 
             var file = files[i];
 
-            if (file.Size > ContentSearchMaxFileSize)
+            if (file.Size > MaxTextFileSize)
             {
                 Logger.Debug($"S3Service: skipping '{file.Key}' ({file.Size} bytes), too large to load for content search.");
             }

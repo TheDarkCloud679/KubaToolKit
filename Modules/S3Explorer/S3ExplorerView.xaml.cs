@@ -1005,6 +1005,17 @@ OpenS3File(
                 return;
             }
 
+            if (file.Size > S3Service.MaxTextFileSize)
+            {
+                AppMessageBox.Show(
+                    $"This file is {FormatBytes(file.Size)}, over the "
+                    + $"{FormatBytes(S3Service.MaxTextFileSize)} limit for "
+                    + "previewing as text. Download it instead.",
+                    "Open file");
+
+                return;
+            }
+
             var content =
                 await _s3Service
                     .GetFileContent(
