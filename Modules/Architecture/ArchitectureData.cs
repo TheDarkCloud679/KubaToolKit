@@ -206,6 +206,16 @@ public static class ArchitectureData
         new() { Label = "QRV", Detail = "wsqrv" }
     };
 
+    // Le domaine Financial traite deux dossiers distincts (S3
+    // financialdomain) avec une chaîne AWS identique mais indépendante
+    // chacun -- confirmé par deux state machines Step Functions séparées
+    // fournies par l'utilisateur (Order et Validation).
+    private static readonly IReadOnlyList<ArchDetailOption> FinancialDetailOptions = new List<ArchDetailOption>
+    {
+        new() { Label = "Order", Detail = "financial_order", DetailSelect = "fo_s3" },
+        new() { Label = "Validation", Detail = "financial_validation", DetailSelect = "fv_s3" }
+    };
+
     public static readonly IReadOnlyList<ArchJourneyOption> JourneyOptions = new List<ArchJourneyOption>
     {
         new() { Key = "validation", Label = "UD Validation", Group = "Composant" },
@@ -550,7 +560,7 @@ public static class ArchitectureData
         H = 1010,
         Nodes = new List<ArchNode>
         {
-            new() { Id = "kp_financial", X = 20, Y = 160, W = 240, H = 130, Cat = ArchCategory.Integration, Label = "S3 financialdomain\nOrder / Validation", Detail = "financial_validation", DetailSelect = "fv_s3" },
+            new() { Id = "kp_financial", X = 20, Y = 160, W = 240, H = 130, Cat = ArchCategory.Integration, Label = "S3 financialdomain\nOrder / Validation", DetailOptions = FinancialDetailOptions },
             new() { Id = "kp_contract", X = 20, Y = 310, W = 240, H = 130, Cat = ArchCategory.Hub, Label = "Domaine Contract\n(API + PostgreSQL)" },
             new() { Id = "kp_sbi", X = 20, Y = 460, W = 240, H = 60, Cat = ArchCategory.Pipeline, Label = "SBI" },
             new() { Id = "kp_sdh", X = 20, Y = 540, W = 240, H = 60, Cat = ArchCategory.Integration, Label = "SDH" },
@@ -1044,6 +1054,41 @@ public static class ArchitectureData
         }
     };
 
+    // Confirmé par une troisième state machine Step Functions fournie par
+    // l'utilisateur (domaine Financial, type "order") : chaîne identique à
+    // Validation ci-dessus (même nommage Validator/IntegrationOperation/
+    // EventSender, même règle FinancialStepException non retentée), mais
+    // indépendante -- deux state machines séparées, pas une seule
+    // paramétrée par type.
+    private static ArchDiagram BuildFinancialOrder() => new()
+    {
+        Key = "financial_order",
+        Title = "Financial — Order (ingestion AWS)",
+        W = 1400,
+        H = 480,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "fo_s3", X = 20, Y = 180, W = 180, H = 90, Cat = ArchCategory.Source, Label = "S3 financialdomain\nOrder" },
+            new() { Id = "fo_validator", X = 260, Y = 180, W = 200, H = 90, Cat = ArchCategory.Pipeline, Label = "Lambda\nOrderValidator" },
+            new() { Id = "fo_integration", X = 520, Y = 180, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "Lambda\nOrderIntegrationOperation" },
+            new() { Id = "fo_eventsender", X = 800, Y = 180, W = 200, H = 90, Cat = ArchCategory.Pipeline, Label = "Lambda\nOrderEventSender" },
+            new() { Id = "fo_webhook", X = 1060, Y = 180, W = 200, H = 90, Cat = ArchCategory.Hub, Label = "WebHook", Detail = "kubapay", DetailSelect = "kp_webhook" },
+            new() { Id = "fo_err_validator", X = 260, Y = 340, W = 200, H = 90, Cat = ArchCategory.Fraud, Label = "Erreur\n(ValidatorError → Fail)" },
+            new() { Id = "fo_err_integration", X = 520, Y = 340, W = 220, H = 90, Cat = ArchCategory.Fraud, Label = "Erreur\n(IntegrationOperationError → Fail)" },
+            new() { Id = "fo_err_eventsender", X = 800, Y = 340, W = 200, H = 90, Cat = ArchCategory.Fraud, Label = "Erreur\n(EventSenderError → Fail)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "fo_s3", To = "fo_validator", Points = Pts((200,225),(260,225)) },
+            new() { From = "fo_validator", To = "fo_integration", Points = Pts((460,225),(520,225)) },
+            new() { From = "fo_integration", To = "fo_eventsender", Points = Pts((740,225),(800,225)) },
+            new() { From = "fo_eventsender", To = "fo_webhook", Points = Pts((1000,225),(1060,225)), Label = "order.received", LabelX = 1030, LabelY = 160, PinLabel = true },
+            new() { From = "fo_validator", To = "fo_err_validator", Points = Pts((360,270),(360,340)), Label = "échec (retries épuisés)", LabelX = 360, LabelY = 305, PinLabel = true },
+            new() { From = "fo_integration", To = "fo_err_integration", Points = Pts((630,270),(630,340)), Label = "échec (retries épuisés)", LabelX = 630, LabelY = 305, PinLabel = true },
+            new() { From = "fo_eventsender", To = "fo_err_eventsender", Points = Pts((900,270),(900,340)), Label = "échec (retries épuisés)", LabelX = 900, LabelY = 305, PinLabel = true }
+        }
+    };
+
     // Tap EMV (Open Payment / cEMV) : un type de flux à part, distinct des
     // UD classiques. Le tap part directement de l'équipement vers
     // LittlePay (partenaire externe, paiement + tokenisation), qui notifie
@@ -1188,6 +1233,7 @@ public static class ArchitectureData
         ["pdc"] = BuildPdc(),
         ["fraud_inspection"] = BuildFraudInspection(),
         ["financial_validation"] = BuildFinancialValidation(),
+        ["financial_order"] = BuildFinancialOrder(),
         ["eo"] = BuildEo(),
         ["dat"] = BuildDat()
     };
@@ -1295,7 +1341,7 @@ public static class ArchitectureData
         ["ni_push_disengagesync"] = new() { Cat = ArchCategory.Integration, Title = "Lambda DisengagementSync-NexumIntegration", Text = "Synchronise les dates de débrayage vers Nexum, puisque c'est Nexum qui gère la validation." },
         ["ni_push_nexum"] = new() { Cat = ArchCategory.Nexum, Title = "Nexum", Text = "Importe la topologie, les zones, la gamme tarifaire et les dates de débrayage reçus de NexumIntegration, afin de reproduire les comportements attendus côté CBT." },
 
-        ["kp_financial"] = new() { Cat = ArchCategory.Integration, Title = "S3 financialdomain", Detail = "financial_validation", DetailSelect = "fv_s3", Text = "Une fois l'UD consolidée distribuée par la Queue SNS, la branche Financial l'archive ici : dossier Order pour un achat de titre/média, dossier Validation pour l'usage sur un équipement embarqué, classés par année/mois/jour. Ce dépôt déclenche les événements métier du domaine Finance (order.received) et du domaine Contract (validation.received) -- voir ce dernier ci-dessous, et voir le détail pour la chaîne de traitement « validation.received » confirmée par la state machine AWS. Second chemin, sans UD Manager : pour les ventes Ferré, SDH notifie directement ce domaine par webhook à chaque vente finalisée (voir SDH ci-dessous)." },
+        ["kp_financial"] = new() { Cat = ArchCategory.Integration, Title = "S3 financialdomain", DetailOptions = FinancialDetailOptions, Text = "Une fois l'UD consolidée distribuée par la Queue SNS, la branche Financial l'archive ici : dossier Order pour un achat de titre/média, dossier Validation pour l'usage sur un équipement embarqué, classés par année/mois/jour. Ce dépôt déclenche les événements métier du domaine Finance (order.received) et du domaine Contract (validation.received) -- voir ce dernier ci-dessous, et voir le détail (boutons ci-contre) pour les deux chaînes de traitement AWS confirmées par state machine, indépendantes l'une de l'autre malgré un nommage identique. Second chemin, sans UD Manager : pour les ventes Ferré, SDH notifie directement ce domaine par webhook à chaque vente finalisée (voir SDH ci-dessous)." },
         ["fv_s3"] = new() { Cat = ArchCategory.Source, Title = "S3 financialdomain/Validation", Text = "Même dépôt que ci-contre (voir le détail KubaPay) -- déclenche la chaîne de traitement confirmée par la state machine AWS « Validation »." },
         ["fv_validator"] = new() { Cat = ArchCategory.Pipeline, Title = "Lambda Financial-ValidationValidator", Text = "Première étape : valide l'UD. Une erreur métier (FinancialStepException) n'est jamais retentée -- elle part directement en échec, contrairement aux erreurs transitoires (Lambda : 6 tentatives ; autres : 4 tentatives)." },
         ["fv_integration"] = new() { Cat = ArchCategory.Pipeline, Title = "Lambda Financial-ValidationIntegrationOperation", Text = "Seconde étape, confirmée par la state machine AWS : l'opération d'intégration proprement dite (non détaillée plus avant ici)." },
@@ -1304,6 +1350,14 @@ public static class ArchitectureData
         ["fv_err_validator"] = new() { Cat = ArchCategory.Fraud, Title = "Erreur (ValidatorError)", Text = "Lambda d'erreur dédiée à cette étape, puis échec final (Fail) -- confirmé par la state machine AWS : chaque étape a son propre traitement d'erreur, pas de gestion partagée." },
         ["fv_err_integration"] = new() { Cat = ArchCategory.Fraud, Title = "Erreur (IntegrationOperationError)", Text = "Lambda d'erreur dédiée à cette étape, puis échec final (Fail) -- même principe que les deux autres étapes." },
         ["fv_err_eventsender"] = new() { Cat = ArchCategory.Fraud, Title = "Erreur (EventSenderError)", Text = "Lambda d'erreur dédiée à cette étape, puis échec final (Fail) -- même principe que les deux autres étapes." },
+        ["fo_s3"] = new() { Cat = ArchCategory.Source, Title = "S3 financialdomain/Order", Text = "Même dépôt que ci-contre (voir le détail KubaPay) -- déclenche une chaîne de traitement confirmée par sa propre state machine AWS, indépendante de celle de Validation malgré un nommage identique (Validator/IntegrationOperation/EventSender)." },
+        ["fo_validator"] = new() { Cat = ArchCategory.Pipeline, Title = "Lambda Financial-OrderValidator", Text = "Première étape : valide l'UD. Même règle que côté Validation : une erreur métier (FinancialStepException) n'est jamais retentée, contrairement aux erreurs transitoires (Lambda : 6 tentatives ; autres : 4 tentatives)." },
+        ["fo_integration"] = new() { Cat = ArchCategory.Pipeline, Title = "Lambda Financial-OrderIntegrationOperation", Text = "Seconde étape, confirmée par la state machine AWS : l'opération d'intégration proprement dite (non détaillée plus avant ici)." },
+        ["fo_eventsender"] = new() { Cat = ArchCategory.Pipeline, Title = "Lambda Financial-OrderEventSender", Text = "Dernière étape : émet l'événement « order.received » vers le WebHook (voir le détail KubaPay) une fois l'intégration réussie." },
+        ["fo_webhook"] = new() { Cat = ArchCategory.Hub, Title = "WebHook", Detail = "kubapay", DetailSelect = "kp_webhook", Text = "Même WebHook que dans le détail KubaPay -- voir ce détail pour sa redistribution vers Titan, CCH et Compensation." },
+        ["fo_err_validator"] = new() { Cat = ArchCategory.Fraud, Title = "Erreur (ValidatorError)", Text = "Lambda d'erreur dédiée à cette étape, puis échec final (Fail) -- chaque étape a son propre traitement d'erreur, pas de gestion partagée." },
+        ["fo_err_integration"] = new() { Cat = ArchCategory.Fraud, Title = "Erreur (IntegrationOperationError)", Text = "Lambda d'erreur dédiée à cette étape, puis échec final (Fail) -- même principe que les deux autres étapes." },
+        ["fo_err_eventsender"] = new() { Cat = ArchCategory.Fraud, Title = "Erreur (EventSenderError)", Text = "Lambda d'erreur dédiée à cette étape, puis échec final (Fail) -- même principe que les deux autres étapes." },
         ["kp_contract"] = new() { Cat = ArchCategory.Hub, Title = "Domaine Contract", Text = "Référentiel des droits à voyager : stocke les contrats, leur statut de distribution, et sert les actions média (la vue DAT l'interroge pour les siennes) -- côté TPV, confirmé par la table de fonctionnalités TPV KP 1.2 : API Customer pour la recherche/lecture/création/modification client (en complément d'un service local au TPV qui gère les champs billettique que l'API ne couvre pas), API Media pour la récupération du porteur d'une carte, son attribution et sa création. Dans le système en fonctionnement, un contrat n'est jamais créé directement via son API : c'est l'API Sales (création de panier, ajout produits, paiement, commande) qui s'en charge -- l'API Contract expose en plus, pour les embarqués, les listes de refus et les distributions en attente. Déjà le référentiel pour les contrats CB2D distribués, les validations (tous supports, tous canaux) et les taps Open Payment -- mais pour les autres types de contrats, il n'extrait encore que des bribes depuis les stats de vente/validation : les vrais référentiels sont ailleurs, voir SBI et SDH ci-dessous (Nexum pour l'ABT -- voir le détail NexumIntegration). Depuis une décision d'arbitrage récente, le domaine Finance s'y synchronise pour obtenir l'identifiant interne de contrat de chaque vente, plutôt que de le faire calculer par les logiciels de caisse eux-mêmes (jugé trop coûteux à déployer)." },
         ["kp_webhook"] = new() { Cat = ArchCategory.Hub, Title = "WebHook", Text = "Reçoit les événements métier (Finance : order.received ; Contract : validation.received, à terme distribution.received et StatusChanged ; Fraud : inspection.received à terme) et les redistribue aux abonnés listés dans la table Webhook-Subscription. Abonnés internes déjà en place : CCH, Titan, Compensation. D'autres abonnés externes à ce même WebHook sont prévus, avec abonnement authentifié par OAuth2 et chaque message signé (HMAC, en-tête X-Signature-Key). Les partenaires de billettique tierce ABT (M-Ticket, UBI...) passent eux par un composant séparé -- voir interopBroker ci-dessous." },
         ["kp_cch"] = new() { Cat = ArchCategory.Report, Title = "CCH", Detail = "cch", DetailSelect = "cch_aurora", Text = "Calcule la répartition des recettes entre bénéficiaires (règles par tenant : à la distribution, à l'usage/primo-validation, à la ligne de vente...) et, pour les paiements bancaires, la ventilation (versement réel) via eZyness (Banque Postale) -- les paiements numéraires ne sont eux que calculés, la redistribution restant manuelle côté client. Reçoit les événements de vente et de validation via WebHook, par l'intermédiaire de la Lambda CchIntegration -- voir le détail pour son propre compte AWS." },
