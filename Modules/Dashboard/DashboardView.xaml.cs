@@ -256,6 +256,16 @@ public partial class DashboardView
             LoadingProgressBar.Visibility =
                 Visibility.Visible;
 
+            // Determinate while RDS is loading (the only phase that reports
+            // real progress) -- switched back to a spinner below once the
+            // disk/memory scan starts, since that phase has no percentage
+            // to report.
+            LoadingProgressBar.IsIndeterminate =
+                false;
+
+            LoadingProgressBar.Value =
+                0;
+
             RefreshButton.IsEnabled =
                 false;
 
@@ -274,10 +284,13 @@ public partial class DashboardView
             var token =
                 _loadCancellation.Token;
 
+            var rdsProgress =
+                new Progress<int>(percent => LoadingProgressBar.Value = percent);
+
             var rdsTask =
                 _dashboardService.GetRdsMetrics(
                     _currentProfile,
-                    null,
+                    rdsProgress,
                     token);
 
             var ec2Task =
@@ -286,6 +299,9 @@ public partial class DashboardView
                     token);
 
             await Task.WhenAll(rdsTask, ec2Task);
+
+            LoadingProgressBar.IsIndeterminate =
+                true;
 
             _rdsMetrics.Clear();
 
@@ -377,6 +393,9 @@ public partial class DashboardView
         {
             LoadingProgressBar.Visibility =
                 Visibility.Collapsed;
+
+            LoadingProgressBar.IsIndeterminate =
+                true;
 
             RefreshButton.IsEnabled =
                 true;
