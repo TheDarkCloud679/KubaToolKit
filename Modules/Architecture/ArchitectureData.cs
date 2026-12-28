@@ -165,6 +165,7 @@ public static class ArchitectureData
         ["nexum"] = "ni_valproc",
         ["sil"] = "sil2_session",
         ["kubapay"] = "kp_webhook",
+        ["kubapay_export"] = "kpe_generation",
         ["analytic"] = "an_glue",
         ["cch"] = "cch_aurora",
         ["wsvente"] = "wv_wsvente",
@@ -658,7 +659,8 @@ public static class ArchitectureData
             new() { Id = "kp_titan_lambda", X = 740, Y = 630, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Lambda\nFraudDomain-StartImportExport" },
             new() { Id = "kp_interopbroker", X = 320, Y = 790, W = 260, H = 180, Cat = ArchCategory.Hub, Label = "interopBroker\n(ABT)" },
             new() { Id = "kp_mticket", X = 780, Y = 790, W = 220, H = 80, Cat = ArchCategory.Partner, Label = "M-Ticket\n(MobeePass)" },
-            new() { Id = "kp_ubi", X = 780, Y = 890, W = 220, H = 80, Cat = ArchCategory.Partner, Label = "UBI" }
+            new() { Id = "kp_ubi", X = 780, Y = 890, W = 220, H = 80, Cat = ArchCategory.Partner, Label = "UBI" },
+            new() { Id = "kp_export", X = 980, Y = 160, W = 280, H = 130, Cat = ArchCategory.Report, Label = "Export partenaire\n(flux CSV billettiques)", Detail = "kubapay_export" }
         },
         Edges = new List<ArchEdge>
         {
@@ -680,7 +682,47 @@ public static class ArchitectureData
             new() { From = "kp_interopbroker", To = "kp_mticket", Points = Pts((580,855),(780,855)), Label = "diffusion (webhook)", LabelX = 680, LabelY = 855, PinLabel = true },
             new() { From = "kp_ubi", To = "kp_interopbroker", Points = Pts((780,910),(580,910)) },
             new() { From = "kp_interopbroker", To = "kp_ubi", Points = Pts((580,950),(780,950)) },
-            new() { From = "kp_mticket", To = "kp_cch", Points = Pts((1000,805),(1060,805),(1060,70),(920,70)), Dashed = true, Label = "connexion directe (recettes)", LabelX = 1090, LabelY = 350, PinLabel = true }
+            new() { From = "kp_mticket", To = "kp_cch", Points = Pts((1000,805),(1060,805),(1060,70),(920,70)), Dashed = true, Label = "connexion directe (recettes)", LabelX = 1090, LabelY = 350, PinLabel = true },
+            new() { From = "kp_contract", To = "kp_export", Points = Pts((260,375),(620,375),(620,140),(980,140),(980,160)), Dashed = true, Label = "+ Finance, Client, Exploitation, Openpayment (voir le détail)", LabelX = 800, LabelY = 125, PinLabel = true }
+        }
+    };
+
+    // Partner-facing data export (Stoplight technical doc "KubaPay data-flow",
+    // pages "Spécifications générales" and "Architecture et règles de
+    // gestion des données billettiques") -- distinct from Analytic
+    // (Kuba's own BI pipeline): flat CSV files per domain, deposited daily
+    // in a dedicated per-tenant S3 bucket, for the partner to import
+    // themselves. No single confirmed source component for every domain
+    // (it spans Contract, Finance, Client, Exploitation and Open Payment),
+    // so the fan-in from kp_contract in BuildKubapay() is illustrative, not
+    // the full picture -- kept at domain-group level here, not a full
+    // entity-relationship diagram (too dense to stay readable).
+    private static ArchDiagram BuildKubapayExport() => new()
+    {
+        Key = "kubapay_export",
+        Title = "Export partenaire — flux CSV billettiques",
+        W = 1300,
+        H = 740,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "kpe_client", X = 20, Y = 150, W = 200, H = 100, Cat = ArchCategory.Source, Label = "Client\nCustomer, Profile" },
+            new() { Id = "kpe_contract", X = 250, Y = 150, W = 220, H = 100, Cat = ArchCategory.Source, Label = "Contrat-Média\nContract, Media, Usage" },
+            new() { Id = "kpe_exploitation", X = 500, Y = 150, W = 220, H = 100, Cat = ArchCategory.Source, Label = "Exploitation\nUser, Session, Validation, Inspection" },
+            new() { Id = "kpe_finance", X = 750, Y = 150, W = 220, H = 100, Cat = ArchCategory.Source, Label = "Finance\nOrder, Régularisation, Prélèvement, CB" },
+            new() { Id = "kpe_openpayment", X = 1000, Y = 150, W = 230, H = 100, Cat = ArchCategory.Source, Label = "Openpayment\nMicropayments, Authorisations, Settlements" },
+            new() { Id = "kpe_generation", X = 490, Y = 320, W = 320, H = 110, Cat = ArchCategory.Hub, Label = "Génération quotidienne\nCSV versionné (complet ou différentiel)" },
+            new() { Id = "kpe_s3", X = 560, Y = 480, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "S3 partenaire\n(bucket dédié par tenant)" },
+            new() { Id = "kpe_partner", X = 560, Y = 620, W = 220, H = 90, Cat = ArchCategory.Partner, Label = "Partenaire\n(import à sa charge)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "kpe_client", To = "kpe_generation", Points = Pts((120,250),(120,262),(530,262),(530,320)) },
+            new() { From = "kpe_contract", To = "kpe_generation", Points = Pts((360,250),(360,278),(590,278),(590,320)) },
+            new() { From = "kpe_exploitation", To = "kpe_generation", Points = Pts((610,250),(610,300),(650,300),(650,320)), Label = "export quotidien (par domaine)", LabelX = 650, LabelY = 230, PinLabel = true },
+            new() { From = "kpe_finance", To = "kpe_generation", Points = Pts((860,250),(860,282),(710,282),(710,320)) },
+            new() { From = "kpe_openpayment", To = "kpe_generation", Points = Pts((1115,250),(1115,266),(770,266),(770,320)) },
+            new() { From = "kpe_generation", To = "kpe_s3", Points = Pts((670,430),(670,480)), Label = "<tenant>_<flux>_v<version>_<seq>_<date>.csv", LabelX = 670, LabelY = 455, PinLabel = true },
+            new() { From = "kpe_s3", To = "kpe_partner", Points = Pts((670,570),(670,620)), Label = "import (ordre de séquence à respecter)", LabelX = 670, LabelY = 595, PinLabel = true }
         }
     };
 
@@ -1349,6 +1391,7 @@ public static class ArchitectureData
         ["nexum"] = BuildNexum(),
         ["sil"] = BuildSil(),
         ["kubapay"] = BuildKubapay(),
+        ["kubapay_export"] = BuildKubapayExport(),
         ["analytic"] = BuildAnalytic(),
         ["cch"] = BuildCch(),
         ["wsvente"] = BuildWsVente(),
@@ -1527,6 +1570,15 @@ public static class ArchitectureData
         ["kp_interopbroker"] = new() { Cat = ArchCategory.Hub, Title = "interopBroker (interBob ABT)", Text = "Hub billettique dédié aux partenaires tiers de billettique ABT (M-Ticket, UBI...), séparé de ce WebHook interne : chaque partenaire notifie ses propres événements (vente, distribution, validation) via une API, et s'abonne en retour aux événements Kuba via son propre webhook. Ne fait aucune intégration de données -- ce qui transite ici n'alimente ni le reporting Kuba ni UD Manager." },
         ["kp_mticket"] = new() { Cat = ArchCategory.Partner, Title = "M-Ticket (MobeePass)", Text = "Système billettique tiers indépendant, avec son propre moteur de vente/distribution/validation. Notifie l'interopBroker de ses actions pour que les dernières transactions apparaissent côté Kuba (fiche client), et se connecte directement à CCH pour la répartition des recettes -- sans passer par ce WebHook." },
         ["kp_ubi"] = new() { Cat = ArchCategory.Partner, Title = "UBI", Text = "Autre système billettique tiers indépendant, fonctionnant comme M-Ticket vis-à-vis de l'interopBroker (ses propres ventes/distributions/validations, remontées pour la fiche client). Contrairement à MobeePass, UBI n'est pas connecté directement à CCH." },
+        ["kp_export"] = new() { Cat = ArchCategory.Report, Title = "Export partenaire (flux CSV)", Detail = "kubapay_export", Text = "Permet à un tiers de récupérer les données produites par le système billettique à des fins de reporting : fichiers CSV versionnés, déposés quotidiennement dans un bucket S3 dédié (par tenant), par domaine (Client, Contrat-Média, Exploitation, Finance, Openpayment). Distinct du pipeline Analytic → Redshift → QuickSight (reporting interne Kuba) : ici, ce sont des fichiers plats bruts, par entité, à charge du partenaire de les exploiter. Sourcé depuis la documentation technique Stoplight (KubaPay data-flow) -- voir le détail." },
+        ["kpe_client"] = new() { Cat = ArchCategory.Source, Title = "Client", Text = "Flux du domaine Client : Customer (fiche client, référentiel) et Profile (profil attribué au client, lien via internal_customer_id)." },
+        ["kpe_contract"] = new() { Cat = ArchCategory.Source, Title = "Contrat-Média", Text = "Flux du domaine Contrat-Média : Contract, Media (distribution d'un contrat sur un média, lien media_serial_number), ContractUsage (validations, lien contract_serial_number) et ContractDistribution." },
+        ["kpe_exploitation"] = new() { Cat = ArchCategory.Source, Title = "Exploitation", Text = "Flux du domaine Exploitation : User (agent), Session (lien internal_user_id), Validation localisée/nominative (lien internal_session_id), Inspection (contrôle), et des relevés de caisse agent (agent_account_statements)." },
+        ["kpe_finance"] = new() { Cat = ArchCategory.Source, Title = "Finance", Text = "Flux du domaine Finance : Order, OrderedProduct, MeansOfPayment, Regularization (ventes) ; DirectDebitFile/Installment/Payment/Unpaid/UnpaidSettlement (prélèvement automatique) ; BankCardPaymentDetails (paiement bancaire)." },
+        ["kpe_openpayment"] = new() { Cat = ArchCategory.Source, Title = "Openpayment", Text = "Flux du tap EMV (Open Payment) : Device Transactions, Micropayment Device Transactions, Micropayments, Micropayment Adjustements, Authorisations, Settlements, Customer Funding Source." },
+        ["kpe_generation"] = new() { Cat = ArchCategory.Hub, Title = "Génération quotidienne", Text = "Par flux, à une heure paramétrable : fichier CSV avec en-tête (séparateur « ; », UTF-8, saut de ligne LF), nommé <tenant>_<flux>_v<version>_<seq>_<date>.csv. Limité à 50 Mo ou 100 000 lignes (au-delà, plusieurs fichiers numérotés). Deux modes selon ce que permet le flux : complet (le dossier est vidé puis rechargé en entier) ou différentiel/incrémental (nouveautés depuis le dernier export -- date de modification pour un référentiel, date d'intégration pour du transactionnel). En cas d'échec, un rejeu est possible : la numérotation reprend alors après le dernier fichier généré. Alimenté par l'ensemble du système billettique -- aucun composant source unique n'est confirmé ici pour chaque domaine." },
+        ["kpe_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 partenaire", Text = "Bucket S3 dédié au partenaire, par tenant_id. Fichiers conservés 30 jours. Pas de cloisonnement par société billettique : à la charge du partenaire." },
+        ["kpe_partner"] = new() { Cat = ArchCategory.Partner, Title = "Partenaire", Text = "Importe les fichiers à sa discrétion (peut ignorer certains flux). Responsable de l'ordre d'intégration -- par numéro de séquence croissant dans le nom du fichier -- et donc de la cohérence des données qui en résulte." },
 
         ["an_firehose"] = new() { Cat = ArchCategory.Integration, Title = "Kinesis Firehose", Text = "Un flux par type d'UD (Service, Stop, Validation, Inspection, Order...), alimenté en continu depuis l'archive UD Manager. Convertit les données en Parquet et les dépose sur S3." },
         ["an_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 (fichiers Parquet)", Text = "Fichiers Parquet déposés par tenant. Un job Glue distinct (« Jobs Glue JSON to Redshift ») existe aussi pour des fichiers JSON, pour d'autres cas d'intégration." },
