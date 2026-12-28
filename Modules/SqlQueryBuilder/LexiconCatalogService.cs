@@ -44,6 +44,35 @@ public class LexiconCatalogService
             ["T_CONTROLE.PAYE"] = new() { ["0"] = "Payé", ["1"] = "Non payé" },
             ["T_CONTROLE.MODIFIE"] = new() { ["0"] = "Oui", ["1"] = "Non" },
             ["T_CONTROLE.FG_EXPORT"] = new() { ["0"] = "Oui", ["1"] = "Non" },
+            ["T_SESSION.ID_DOMAINE"] = new()
+            {
+                ["0"] = "Validation",
+                ["1"] = "Contrôle",
+                ["2"] = "Vente",
+                ["3"] = "Distribution",
+                ["4"] = "Validation délocalisée",
+            },
+            ["T_SESSION.TYPESESSION"] = new()
+            {
+                ["0"] = "Equipement de validation",
+                ["1"] = "TPV",
+                ["2"] = "PDC",
+                ["3"] = "TVM",
+                ["4"] = "TPVS",
+                ["5"] = "BRC",
+                ["6"] = "DARAC",
+                ["7"] = "Laborello",
+                ["8"] = "Prélèvement",
+                ["9"] = "Equipement de validation délocalisée",
+                ["10"] = "Sessions DAT",
+                ["11"] = "TPV Formation",
+                ["12"] = "Webservice Vente",
+                ["13"] = "FactDepo",
+                ["14"] = "Vente ADV",
+                ["15"] = "Test Vente ADV",
+                ["16"] = "Maintenance",
+                ["17"] = "DAC",
+            },
         };
 
     public string? LastError { get; private set; }
