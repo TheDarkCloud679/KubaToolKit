@@ -44,8 +44,13 @@ public class QueryBrickCatalogService
             new DataTypeDefinition { Id = "controle", Label = "Contrôle", Table = "T_CONTROLE", Alias = "c" },
             new DataTypeDefinition { Id = "session", Label = "Session", Table = "T_SESSION", Alias = "s" },
             new DataTypeDefinition { Id = "vente", Label = "Vente", Table = "T_VENTE", Alias = "v" },
-            new DataTypeDefinition { Id = "validation", Label = "Validation (passage carte)", Table = "T_TRANSACTION_DELO", Alias = "t" },
+            new DataTypeDefinition { Id = "validation", Label = "Validation", Table = "T_TRANSACTION_DELO", Alias = "t" },
         };
+
+    // An already-migrated file (v4.5.1+) has this exact label baked in --
+    // rename it in place on the next Load() rather than leaving it stuck,
+    // since labels aren't something a user would hand-customize to match.
+    private const string OldValidationLabel = "Validation (passage carte)";
 
     // Oracle DATA_TYPE per column, confirmed against ALL_TAB_COLUMNS, for
     // every column of each DataType's base table. Drives the one generic
@@ -193,6 +198,15 @@ public class QueryBrickCatalogService
                 {
                     dataType.Table = defaultDataType.Table;
                     dataType.Alias = defaultDataType.Alias;
+                    needsRewrite = true;
+                }
+            }
+
+            foreach (var dataType in dataTypes)
+            {
+                if (string.Equals(dataType.Label, OldValidationLabel, StringComparison.Ordinal))
+                {
+                    dataType.Label = "Validation";
                     needsRewrite = true;
                 }
             }
@@ -398,7 +412,7 @@ public class QueryBrickCatalogService
             { "id": "controle", "label": "Contrôle", "table": "T_CONTROLE", "alias": "c" },
             { "id": "session", "label": "Session", "table": "T_SESSION", "alias": "s" },
             { "id": "vente", "label": "Vente", "table": "T_VENTE", "alias": "v" },
-            { "id": "validation", "label": "Validation (passage carte)", "table": "T_TRANSACTION_DELO", "alias": "t" }
+            { "id": "validation", "label": "Validation", "table": "T_TRANSACTION_DELO", "alias": "t" }
           ],
           "columns": {
             "controle": [

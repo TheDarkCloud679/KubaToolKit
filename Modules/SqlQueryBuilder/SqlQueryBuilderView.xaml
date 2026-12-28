@@ -74,7 +74,7 @@
                 <CheckBox
                     x:Name="SelectAllCheckBox"
                     Grid.Row="1"
-                    Content="Toute la table (SELECT * sans filtre)"
+                    Content="Toute la table"
                     FontWeight="SemiBold"
                     Margin="0,0,0,10"
                     Checked="SelectAllCheckBox_CheckedChanged"
