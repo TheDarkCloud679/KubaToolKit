@@ -10,9 +10,10 @@ public class LexiconCatalog
     public List<LexiconTableEntry> Tables { get; set; } = new();
 }
 
-// One table: a short business description, its columns (each documented,
-// with known coded values where confirmed), and its links to other tables
-// in this same lexicon.
+// One table: a short business description, its columns (each documented --
+// known coded values, where confirmed, live in TableValueLabelsService's
+// shared file instead, keyed "TABLE.COLUMN", and show as a hover tooltip),
+// and its links to other tables in this same lexicon.
 public class LexiconTableEntry
 {
     [JsonPropertyName("id")]
@@ -49,20 +50,6 @@ public class LexiconColumnEntry
 
     [JsonPropertyName("description")]
     public string Description { get; set; } = "";
-
-    // Known code -> label mappings -- only set where actually confirmed
-    // against real data or the user's own word (e.g. PAYE), never guessed.
-    [JsonPropertyName("values")]
-    public List<LexiconValueEntry>? Values { get; set; }
-}
-
-public class LexiconValueEntry
-{
-    [JsonPropertyName("code")]
-    public string Code { get; set; } = "";
-
-    [JsonPropertyName("label")]
-    public string Label { get; set; } = "";
 }
 
 public class LexiconLinkEntry

@@ -26,49 +26,33 @@
                                 Visibility="{Binding ShowJoinTypePicker, Converter={StaticResource BoolToVisibilityConverter}}"/>
                         </StackPanel>
 
-                        <TextBlock Text="Colonnes" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
-
                         <ItemsControl ItemsSource="{Binding Columns}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Margin="0,0,0,6">
-                                        <TextBlock TextWrapping="Wrap" FontSize="12">
-                                            <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/>
-                                            <Run Text=" -- "/>
-                                            <Run Text="{Binding Description, Mode=OneWay}"/>
-                                        </TextBlock>
-                                        <ItemsControl ItemsSource="{Binding Values}" Margin="14,2,0,0">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <TextBlock
-                                                        FontSize="11"
-                                                        Foreground="{StaticResource TextSecondaryBrush}">
-                                                        <Run Text="{Binding Code, Mode=OneWay}"/>
-                                                        <Run Text=" = "/>
-                                                        <Run Text="{Binding Label, Mode=OneWay}"/>
-                                                    </TextBlock>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
+                                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,3" ToolTip="{Binding ValueLabelsTooltip}">
+                                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/>
+                                        <Run Text=": "/>
+                                        <Run Text="{Binding Description, Mode=OneWay}"/>
+                                    </TextBlock>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <StackPanel Visibility="{Binding HasLinks, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <TextBlock Text="Liens" FontWeight="SemiBold" FontSize="12" Margin="0,8,0,4"/>
-                            <ItemsControl ItemsSource="{Binding Links}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock
-                                            Text="{Binding Summary}"
-                                            FontSize="12"
-                                            TextWrapping="Wrap"
-                                            Margin="0,0,0,4"/>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
+                        <ItemsControl
+                            ItemsSource="{Binding Links}"
+                            Margin="0,6,0,0"
+                            Visibility="{Binding HasLinks, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock
+                                        Text="{Binding Summary}"
+                                        FontSize="12"
+                                        Foreground="{StaticResource TextSecondaryBrush}"
+                                        TextWrapping="Wrap"
+                                        Margin="0,0,0,3"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </Expander>
             </Border>
@@ -102,7 +86,7 @@
                 <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
                     <TextBlock Text="Tables" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
                     <TextBlock
-                        Text="(cochez-en une ou plusieurs pour générer une jointure)"
+                        Text="(cochez pour joindre)"
                         Foreground="{StaticResource TextSecondaryBrush}"
                         FontSize="11"
                         Margin="8,0,0,0"
@@ -115,7 +99,8 @@
 
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
                     <Button Content="Recharger" Click="ReloadButton_Click" Margin="0,0,8,0"/>
-                    <Button Content="Ouvrir le fichier du lexique" Click="OpenCatalogFile_Click"/>
+                    <Button Content="Ouvrir le lexique" Click="OpenCatalogFile_Click" Margin="0,0,8,0"/>
+                    <Button Content="Ouvrir les libellés de valeurs" Click="OpenValueLabelsFile_Click"/>
                 </StackPanel>
             </Grid>
         </Border>

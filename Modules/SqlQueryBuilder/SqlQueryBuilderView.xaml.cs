@@ -1,4 +1,5 @@
 using KubaToolKit.Modules.SqlQueryBuilder.Models;
+using KubaToolKit.Shared.Services;
 using KubaToolKit.Shared.Windows;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -11,6 +12,7 @@ public partial class SqlQueryBuilderView
     : UserControl
 {
     private readonly LexiconCatalogService _catalogService = new();
+    private readonly TableValueLabelsService _valueLabelsService = new();
     private List<LexiconTableRowViewModel> _rows = new();
 
     // Tables the user checked, in the order checked -- the first is the
@@ -30,6 +32,10 @@ public partial class SqlQueryBuilderView
     {
         var catalog = _catalogService.Load();
 
+        // LexiconCatalogService.Load() seeds the known entries into this
+        // same file before returning, so this always has them.
+        var valueLabels = _valueLabelsService.Load();
+
         var tableById =
             catalog.Tables.ToDictionary(t => t.Id, t => t, StringComparer.OrdinalIgnoreCase);
 
@@ -37,6 +43,21 @@ public partial class SqlQueryBuilderView
             catalog.Tables
                 .Select(t =>
                 {
+                    var columns =
+                        t.Columns
+                            .Select(c =>
+                            {
+                                string? tooltip = null;
+
+                                if (valueLabels.TryGetValue($"{t.Table}.{c.Name}", out var codes) && codes.Count > 0)
+                                {
+                                    tooltip = string.Join("\n", codes.Select(kv => $"{kv.Key} = {kv.Value}"));
+                                }
+
+                                return new LexiconColumnRowViewModel(c.Name, c.Description, tooltip);
+                            })
+                            .ToList();
+
                     var links =
                         t.Links
                             .Select(l => new LinkDisplayViewModel
@@ -51,7 +72,7 @@ public partial class SqlQueryBuilderView
                             })
                             .ToList();
 
-                    var row = new LexiconTableRowViewModel(t, links);
+                    var row = new LexiconTableRowViewModel(t, columns, links);
 
                     row.PropertyChanged += Row_PropertyChanged;
 
@@ -122,6 +143,22 @@ public partial class SqlQueryBuilderView
             new ProcessStartInfo
             {
                 FileName = LexiconCatalogService.CatalogFile,
+                UseShellExecute = true
+            });
+    }
+
+    private void
+    OpenValueLabelsFile_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        // Make sure the file exists (and is seeded) before trying to open it.
+        _valueLabelsService.Load();
+
+        Process.Start(
+            new ProcessStartInfo
+            {
+                FileName = TableValueLabelsService.ValueLabelsFile,
                 UseShellExecute = true
             });
     }
