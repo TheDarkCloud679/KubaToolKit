@@ -167,6 +167,7 @@ public static class ArchitectureData
         ["kubapay"] = "kp_webhook",
         ["kubapay_export"] = "kpe_generation",
         ["fine_settlement"] = "fs_fraudapi",
+        ["sepa_direct_debit"] = "sdd_directdebit",
         ["analytic"] = "an_glue",
         ["cch"] = "cch_aurora",
         ["wsvente"] = "wv_wsvente",
@@ -304,7 +305,7 @@ public static class ArchitectureData
             new() { Id = "as_panier", X = 20, Y = 150, W = 190, H = 100, Cat = ArchCategory.Pipeline, Label = "Création du panier\n(POST Carts)" },
             new() { Id = "as_produits", X = 240, Y = 150, W = 190, H = 100, Cat = ArchCategory.Pipeline, Label = "Ajout des produits\n(GET Products, POST Carts/Items)" },
             new() { Id = "as_checkout", X = 460, Y = 150, W = 190, H = 100, Cat = ArchCategory.Pipeline, Label = "Checkout\n(POST Cart/Checkouts)" },
-            new() { Id = "as_paiement", X = 680, Y = 150, W = 170, H = 100, Cat = ArchCategory.Pipeline, Label = "Paiement\n(POST Checkouts/Payments)" },
+            new() { Id = "as_paiement", X = 680, Y = 150, W = 170, H = 100, Cat = ArchCategory.Pipeline, Label = "Paiement\n(POST Checkouts/Payments)", Detail = "sepa_direct_debit" },
             new() { Id = "as_commande", X = 880, Y = 140, W = 230, H = 120, Cat = ArchCategory.Hub, Label = "Commande\n(POST Checkouts/Orders -- crée le contrat)", Detail = "kubapay", DetailSelect = "kp_contract" },
             new() { Id = "as_remboursement", X = 40, Y = 350, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "Remboursement\n(partiel/total)" },
             new() { Id = "as_liberation", X = 300, Y = 350, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "Libération\n(rétractation)" },
@@ -762,6 +763,40 @@ public static class ArchitectureData
             new() { From = "fs_fraudapi", To = "fs_found", Points = Pts((480,250),(480,285),(690,285),(690,320)), Label = "un seul PV (+ montant)", LabelX = 600, LabelY = 300, PinLabel = true },
             new() { From = "fs_found", To = "fs_products", Points = Pts((690,410),(690,470)) },
             new() { From = "fs_products", To = "fs_saleflow", Points = Pts((810,520),(880,520)), Label = "produit FinePayment (même société que controleLineCompany)", LabelX = 845, LabelY = 430, PinLabel = true }
+        }
+    };
+
+    // Postpaid product payment by SEPA direct debit, sourced from a "postpaid
+    // product" Sale API sequence diagram the user shared (Stoplight).
+    // Hooked under as_paiement in api_sales_internal, since it is a
+    // payment-method-specific elaboration of that one step. "OC" appears in
+    // the source sequence without being expanded there -- kept as-is rather
+    // than guessed.
+    private static ArchDiagram BuildSepaDirectDebit() => new()
+    {
+        Key = "sepa_direct_debit",
+        Title = "Paiement par prélèvement SEPA (produit postpayé)",
+        W = 1400,
+        H = 460,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "sdd_directdebit", X = 20, Y = 150, W = 260, H = 100, Cat = ArchCategory.Pipeline, Label = "Paiement DirectDebit\n(POST Payments: DirectDebit, OC, payer, Item id)" },
+            new() { Id = "sdd_mandate", X = 310, Y = 150, W = 240, H = 100, Cat = ArchCategory.Pipeline, Label = "Mandat SEPA\n(POST Payments/{id}/SepaMandate)" },
+            new() { Id = "sdd_signature", X = 580, Y = 150, W = 240, H = 100, Cat = ArchCategory.Pipeline, Label = "Affichage + impression\ndu mandat (demande de signature)" },
+            new() { Id = "sdd_upload", X = 580, Y = 320, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "Upload signature manuscrite\n(scan du mandat)" },
+            new() { Id = "sdd_sign", X = 830, Y = 320, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "Confirmation signature\n(SepaMandate/Sign)" },
+            new() { Id = "sdd_immediate", X = 850, Y = 150, W = 240, H = 100, Cat = ArchCategory.Pipeline, Label = "Paiement immédiat optionnel\n(bank card, price, payer)" },
+            new() { Id = "sdd_commande", X = 1120, Y = 140, W = 220, H = 120, Cat = ArchCategory.Hub, Label = "Commande\n(POST Checkouts/Orders)", Detail = "api_sales_internal", DetailSelect = "as_commande" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "sdd_directdebit", To = "sdd_mandate", Points = Pts((280,200),(310,200)) },
+            new() { From = "sdd_mandate", To = "sdd_signature", Points = Pts((550,200),(580,200)) },
+            new() { From = "sdd_signature", To = "sdd_upload", Points = Pts((700,250),(700,320)), Dashed = true, Label = "si signature manuscrite (scan à fournir)", LabelX = 700, LabelY = 285, PinLabel = true },
+            new() { From = "sdd_upload", To = "sdd_sign", Points = Pts((800,365),(830,365)) },
+            new() { From = "sdd_sign", To = "sdd_immediate", Points = Pts((940,320),(940,285),(970,285),(970,250)), Dashed = true },
+            new() { From = "sdd_signature", To = "sdd_immediate", Points = Pts((820,200),(850,200)) },
+            new() { From = "sdd_immediate", To = "sdd_commande", Points = Pts((1090,200),(1120,200)) }
         }
     };
 
@@ -1432,6 +1467,7 @@ public static class ArchitectureData
         ["kubapay"] = BuildKubapay(),
         ["kubapay_export"] = BuildKubapayExport(),
         ["fine_settlement"] = BuildFineSettlement(),
+        ["sepa_direct_debit"] = BuildSepaDirectDebit(),
         ["analytic"] = BuildAnalytic(),
         ["cch"] = BuildCch(),
         ["wsvente"] = BuildWsVente(),
@@ -1458,7 +1494,7 @@ public static class ArchitectureData
         ["as_panier"] = new() { Cat = ArchCategory.Pipeline, Title = "Création du panier", Text = "Première étape de la vente via API Sales (POST Carts), commune à tous les canaux modernes (PAX, EMB, TPV depuis KP1.2 2303, DAT, eBoutique...). Les appels suivants partagent son contexte (id du panier, etc)." },
         ["as_produits"] = new() { Cat = ArchCategory.Pipeline, Title = "Ajout des produits", Text = "Ajoute les produits au panier créé à l'étape précédente, dans le même contexte (id du panier) : GET Products (cart-id, media-id, sellable=true) pour lister les produits proposés, puis POST Carts/Items (product-id, quantité) pour chacun -- en boucle tant que des produits restent à ajouter." },
         ["as_checkout"] = new() { Cat = ArchCategory.Pipeline, Title = "Checkout", Text = "Une fois le panier complet, sa validation (POST Cart/Checkouts) crée un Checkout et calcule le montant à payer -- étape intermédiaire entre l'ajout des produits et le paiement proprement dit." },
-        ["as_paiement"] = new() { Cat = ArchCategory.Pipeline, Title = "Paiement", Text = "Paiement du checkout (POST Checkouts/Payments), une fois son montant connu, avant la commande proprement dite." },
+        ["as_paiement"] = new() { Cat = ArchCategory.Pipeline, Title = "Paiement", Detail = "sepa_direct_debit", Text = "Paiement du checkout (POST Checkouts/Payments), une fois son montant connu, avant la commande proprement dite. Pour un produit postpayé, ce paiement est un prélèvement SEPA -- voir le détail." },
         ["as_commande"] = new() { Cat = ArchCategory.Hub, Title = "Commande", Detail = "kubapay", DetailSelect = "kp_contract", Text = "Dernière étape de la vente : la commande (POST Checkouts/Orders). C'est elle qui crée le contrat -- pas l'API Contract elle-même (voir le détail KubaPay, domaine Contract)." },
         ["as_remboursement"] = new() { Cat = ArchCategory.Pipeline, Title = "Remboursement", Text = "Après-vente : remboursement partiel ou total, avec ou sans frais selon la flexibilité du produit." },
         ["as_liberation"] = new() { Cat = ArchCategory.Pipeline, Title = "Libération", Text = "Après-vente : libération sans frais, pendant le délai de rétractation." },
@@ -1627,6 +1663,13 @@ public static class ArchitectureData
         ["fs_found"] = new() { Cat = ArchCategory.Pipeline, Title = "Un PV trouvé", Text = "Un seul PV correspond : son identifiant (fineId) et son montant sont renvoyés, ce qui permet de poursuivre vers le paiement." },
         ["fs_products"] = new() { Cat = ArchCategory.Pipeline, Title = "Sale API — Produits", Text = "Liste les produits vendables (GET Products, sellable=true) ; le client choisit un produit de type FinePayment appartenant à la même société que le PV (controleLineCompany). Si aucun produit de ce type n'existe pour cette société, le règlement en ligne n'est pas possible." },
         ["fs_saleflow"] = new() { Cat = ArchCategory.Hub, Title = "Flux Sale API", Detail = "api_sales_internal", DetailSelect = "as_produits", Text = "Réutilise le flux standard de vente (panier → checkout → paiement → commande, voir le détail API Sales), avec un produit du panier portant une donnée spécifique (specificData=fineSettlement) reliée au fineId du PV à régler." },
+        ["sdd_directdebit"] = new() { Cat = ArchCategory.Pipeline, Title = "Paiement DirectDebit", Text = "Pour un produit postpayé, crée un paiement de type DirectDebit sur un item précis du panier (POST Payments : DirectDebit, OC, payer, Item id). Un identifiant de paiement est retourné." },
+        ["sdd_mandate"] = new() { Cat = ArchCategory.Pipeline, Title = "Mandat SEPA", Text = "Génère le mandat de prélèvement SEPA associé au paiement DirectDebit (POST Payments/{paymentId}/SepaMandate), renvoyé au client." },
+        ["sdd_signature"] = new() { Cat = ArchCategory.Pipeline, Title = "Signature du mandat", Text = "Le mandat est affiché et imprimé côté eBoutique, puis une signature est demandée au client." },
+        ["sdd_upload"] = new() { Cat = ArchCategory.Pipeline, Title = "Upload signature manuscrite", Text = "Cas d'une signature manuscrite : le document signé, scanné, est envoyé (POST Payments/{paymentId}/Documents, label « SEPA mandate »)." },
+        ["sdd_sign"] = new() { Cat = ArchCategory.Pipeline, Title = "Confirmation de signature", Text = "Confirme la signature du mandat (POST Payments/{paymentId}/SepaMandate/Sign)." },
+        ["sdd_immediate"] = new() { Cat = ArchCategory.Pipeline, Title = "Paiement immédiat (optionnel)", Text = "Si une partie du montant doit être payée immédiatement (ex. acompte par carte bancaire), un second paiement est créé (POST Payments : bank card, price, payer), en complément du prélèvement SEPA." },
+        ["sdd_commande"] = new() { Cat = ArchCategory.Hub, Title = "Commande", Detail = "api_sales_internal", DetailSelect = "as_commande", Text = "Dernière étape, commune au flux de vente standard (POST Checkouts/Orders) -- voir le détail API Sales." },
 
         ["an_firehose"] = new() { Cat = ArchCategory.Integration, Title = "Kinesis Firehose", Text = "Un flux par type d'UD (Service, Stop, Validation, Inspection, Order...), alimenté en continu depuis l'archive UD Manager. Convertit les données en Parquet et les dépose sur S3." },
         ["an_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 (fichiers Parquet)", Text = "Fichiers Parquet déposés par tenant. Un job Glue distinct (« Jobs Glue JSON to Redshift ») existe aussi pour des fichiers JSON, pour d'autres cas d'intégration." },
