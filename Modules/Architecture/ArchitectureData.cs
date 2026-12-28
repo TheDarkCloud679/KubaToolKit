@@ -175,6 +175,7 @@ public static class ArchitectureData
         ["prepare"] = "pp_prepare",
         ["pdc"] = "pdc_device",
         ["eo"] = "eo_embarque",
+        ["eo_internal"] = "eoi_queuein",
         ["dat"] = "dat_front"
     };
 
@@ -1114,7 +1115,7 @@ public static class ArchitectureData
             new() { Id = "eo_littlepay", X = 260, Y = 120, W = 170, H = 90, Cat = ArchCategory.Partner, Label = "LittlePay" },
             new() { Id = "eo_ksi_in", X = 500, Y = 120, W = 170, H = 90, Cat = ArchCategory.Integration, Label = "KSI — in\n(ECS)" },
             new() { Id = "eo_sqs_in", X = 740, Y = 120, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "SQS entrée" },
-            new() { Id = "eo_core", X = 960, Y = 90, W = 220, H = 150, Cat = ArchCategory.Hub, Label = "eO\n(enrichissement, voyage, tarif)" },
+            new() { Id = "eo_core", X = 960, Y = 90, W = 220, H = 150, Cat = ArchCategory.Hub, Label = "eO\n(enrichissement, voyage, tarif)", Detail = "eo_internal" },
             new() { Id = "eo_sqs_out", X = 1250, Y = 120, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "SQS sortie" },
             new() { Id = "eo_ksi_out", X = 1470, Y = 120, W = 170, H = 90, Cat = ArchCategory.Integration, Label = "KSI — out\n(ECS)" },
             new() { Id = "eo_error", X = 485, Y = 320, W = 200, H = 90, Cat = ArchCategory.Fraud, Label = "SQS erreur" },
@@ -1131,6 +1132,50 @@ public static class ArchitectureData
             new() { From = "eo_sqs_out", To = "eo_ksi_out", Points = Pts((1400,165),(1470,165)) },
             new() { From = "eo_core", To = "eo_udm", Points = Pts((1070,240),(1070,320)), Label = "UD validation (DataIntegrationPrivate-API)", LabelX = 1070, LabelY = 275 },
             new() { From = "eo_ksi_out", To = "eo_littlepay", Points = Pts((1555,210),(1555,480),(345,480),(345,210)), Label = "tap valorisé (tarif calculé)", LabelX = 950, LabelY = 455 }
+        }
+    };
+
+    // Intérieur du nœud "eO" (hub) de BuildEo() ci-dessus : deux services
+    // Windows distincts (tous deux sur le serveur applicatif EOTASKS) --
+    // Enrich & Validate (ER), qui valide/enrichit le tap, et Journey
+    // Construction (JC), qui l'apparie à un voyage (TapMatching) et gère
+    // le délai d'attente d'un tap de clôture (LateTap, 4h par défaut,
+    // paramétrable via tr_setting_value). Les deux s'appuient sur la même
+    // base SQL Server "Authority" (serveur emdb1) ; un échec d'enrichissement
+    // repart vers une file RabbitMQ de récupération plutôt que vers la SQS
+    // d'erreur du KSI (celle-ci ne couvre que l'entrée). Le calcul tarifaire,
+    // une fois le voyage complet, lit la grille Origine/Destination dans
+    // ebriodb (base brio partagée, pas Authority) avant de renvoyer le tap
+    // valorisé vers la file de sortie. Sourcé depuis Confluence ("What is
+    // eO?", le manuel d'utilisation eO, et la liste des tables de la base
+    // EMV), pas reconstruit de mémoire.
+    private static ArchDiagram BuildEoInternal() => new()
+    {
+        Key = "eo_internal",
+        Title = "eO — architecture interne",
+        W = 1400,
+        H = 500,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "eoi_queuein", X = 20, Y = 150, W = 190, H = 90, Cat = ArchCategory.Integration, Label = "QueueService In\n(Windows, EOTASKS)" },
+            new() { Id = "eoi_er", X = 280, Y = 150, W = 210, H = 90, Cat = ArchCategory.Hub, Label = "Enrich & Validate (ER)\n(Windows, EOTASKS)" },
+            new() { Id = "eoi_jc", X = 560, Y = 150, W = 220, H = 90, Cat = ArchCategory.Hub, Label = "Journey Construction (JC)\n(Windows, EOTASKS)" },
+            new() { Id = "eoi_fare", X = 850, Y = 150, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "Calcul tarifaire\n(voyage complet)" },
+            new() { Id = "eoi_queueout", X = 1140, Y = 150, W = 190, H = 90, Cat = ArchCategory.Integration, Label = "QueueService Out\n(Windows, EOTASKS)" },
+            new() { Id = "eoi_rabbitmq", X = 280, Y = 340, W = 210, H = 90, Cat = ArchCategory.Fraud, Label = "RabbitMQ\n(file de récupération)" },
+            new() { Id = "eoi_authority", X = 560, Y = 340, W = 220, H = 90, Cat = ArchCategory.Report, Label = "Authority (SQL Server)\nTap, tr_setting_value" },
+            new() { Id = "eoi_ebriodb", X = 850, Y = 340, W = 220, H = 90, Cat = ArchCategory.Report, Label = "ebriodb\ngrille Origine/Destination" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "eoi_queuein", To = "eoi_er", Points = Pts((210,195),(280,195)), Label = "TokenizedTap", LabelX = 245, LabelY = 110 },
+            new() { From = "eoi_er", To = "eoi_jc", Points = Pts((490,195),(560,195)), Label = "tap validé", LabelX = 525, LabelY = 110 },
+            new() { From = "eoi_er", To = "eoi_rabbitmq", Points = Pts((385,240),(385,340)), Label = "échec (retries épuisés)", LabelX = 400, LabelY = 285 },
+            new() { From = "eoi_er", To = "eoi_authority", Points = Pts((420,240),(420,290),(670,290),(670,340)), Label = "config tr_setting_value, Tap", LabelX = 545, LabelY = 275 },
+            new() { From = "eoi_jc", To = "eoi_authority", Points = Pts((670,240),(670,340)), Label = "voyage, LateTap (4h)", LabelX = 690, LabelY = 285 },
+            new() { From = "eoi_jc", To = "eoi_fare", Points = Pts((780,195),(850,195)), Label = "voyage complet", LabelX = 815, LabelY = 110 },
+            new() { From = "eoi_fare", To = "eoi_ebriodb", Points = Pts((960,240),(960,340)), Label = "grille O/D", LabelX = 980, LabelY = 285 },
+            new() { From = "eoi_fare", To = "eoi_queueout", Points = Pts((1070,195),(1140,195)), Label = "tap valorisé", LabelX = 1105, LabelY = 110 }
         }
     };
 
@@ -1235,6 +1280,7 @@ public static class ArchitectureData
         ["financial_validation"] = BuildFinancialValidation(),
         ["financial_order"] = BuildFinancialOrder(),
         ["eo"] = BuildEo(),
+        ["eo_internal"] = BuildEoInternal(),
         ["dat"] = BuildDat()
     };
 
@@ -1437,11 +1483,19 @@ public static class ArchitectureData
         ["eo_littlepay"] = new() { Cat = ArchCategory.Partner, Title = "LittlePay", Text = "Partenaire externe qui gère le paiement et la tokenisation de la carte bancaire (Open Payment / cEMV). Reçoit le tap directement depuis l'équipement, puis notifie Kuba par webhook (« transaction_received ») une fois le tap reçu. En retour, Kuba lui renvoie le tap valorisé (tarif calculé) pour le débit réel de la carte. Le règlement bancaire final transite ensuite par eZyness (La Banque Postale), comme pour les paiements CB côté CCH." },
         ["eo_ksi_in"] = new() { Cat = ArchCategory.Integration, Title = "KSI — in", Text = "KSI = Kuba SMO Interface, côté entrant : API Gateway REST filtrée pour n'accepter que LittlePay, qui vérifie la signature HMAC-SHA256 du webhook (clé secrète par souscription) avant de déposer le tap en SQS. Tâche ECS dédiée (ksi-in) ; un double de test « LittlePay Fake » existe pour les environnements hors prod." },
         ["eo_sqs_in"] = new() { Cat = ArchCategory.Integration, Title = "SQS entrée", Text = "File d'attente d'entrée vers eO (observée en prod sous des noms comme *-eo-in ; le nommage par défaut du CDK est <projet>-<env>-ksi-in)." },
-        ["eo_core"] = new() { Cat = ArchCategory.Hub, Title = "eO", Text = "Services Windows eO (historiquement on-premise/EC2) : un service consomme la file d'entrée, puis enrichissement et validation du tap (Enrich & Validate), construction du voyage à partir des tap on/off (Journey Construction), et calcul tarifaire depuis la grille Origine/Destination. Une temporisation (« latetap », 4h par défaut) retient un tap en attente de son tap de clôture avant de considérer le voyage complet." },
+        ["eo_core"] = new() { Cat = ArchCategory.Hub, Title = "eO", Detail = "eo_internal", Text = "Services Windows eO (historiquement on-premise/EC2) : un service consomme la file d'entrée, puis enrichissement et validation du tap (Enrich & Validate), construction du voyage à partir des tap on/off (Journey Construction), et calcul tarifaire depuis la grille Origine/Destination. Une temporisation (« latetap », 4h par défaut) retient un tap en attente de son tap de clôture avant de considérer le voyage complet." },
         ["eo_sqs_out"] = new() { Cat = ArchCategory.Integration, Title = "SQS sortie", Text = "File d'attente de sortie depuis eO (observée en prod sous des noms comme *-eo-out), alimentée une fois le tap valorisé." },
         ["eo_ksi_out"] = new() { Cat = ArchCategory.Integration, Title = "KSI — out", Text = "KSI, côté sortant : tâche ECS dédiée (ksi-out) qui envoie le tap valorisé à LittlePay par appel HTTPS." },
         ["eo_error"] = new() { Cat = ArchCategory.Fraud, Title = "SQS erreur", Text = "Tap non traité : signature HMAC invalide côté entrée, ou échec de traitement côté eO (files *-eo-error / *-ksi-error selon l'environnement). Une Lambda de rejeu existe pour relancer les erreurs de cette file." },
         ["eo_udm"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "Comme Nexum, eO envoie aussi sa propre UD (validation) vers UD Manager, par le même point d'entrée privé (DataIntegrationPrivate-API) -- pour que le trajet apparaisse dans Analytic et les autres pipelines, en plus de son traitement tarifaire via LittlePay." },
+        ["eoi_queuein"] = new() { Cat = ArchCategory.Integration, Title = "QueueService In", Text = "Service Windows (serveur applicatif EOTASKS) qui dépile la SQS d'entrée (voir le détail EMV, « SQS entrée ») et transmet chaque TokenizedTap à Enrich & Validate." },
+        ["eoi_er"] = new() { Cat = ArchCategory.Hub, Title = "Enrich & Validate (ER)", Text = "Service Windows (EOTASKS) qui valide et enrichit le tap. Un échec définitif (retries épuisés) part vers une file RabbitMQ de récupération plutôt que vers la SQS d'erreur du KSI -- celle-ci ne couvre que les échecs côté entrée (signature HMAC). Lit sa configuration (dont le délai de LateTap) dans la base Authority." },
+        ["eoi_rabbitmq"] = new() { Cat = ArchCategory.Fraud, Title = "RabbitMQ (file de récupération)", Text = "File de récupération des taps en échec d'enrichissement/validation, journalisée dans la table RabbitMQ_MessageLogs de la base Authority -- distincte de la SQS d'erreur du KSI, qui ne couvre que l'entrée (signature HMAC invalide)." },
+        ["eoi_jc"] = new() { Cat = ArchCategory.Hub, Title = "Journey Construction (JC)", Text = "Service Windows (EOTASKS) qui apparie les taps on/off pour construire le voyage (TapMatching). Une temporisation (LateTap, 4h par défaut, paramétrable via tr_setting_value) retient un tap en attente de son tap de clôture avant de considérer le voyage complet et de déclencher le calcul tarifaire." },
+        ["eoi_fare"] = new() { Cat = ArchCategory.Pipeline, Title = "Calcul tarifaire", Text = "Une fois le voyage complet (tap de clôture reçu ou délai LateTap expiré), calcule le tarif à partir de la grille Origine/Destination lue dans ebriodb, puis transmet le tap valorisé à la file de sortie." },
+        ["eoi_authority"] = new() { Cat = ArchCategory.Report, Title = "Authority (SQL Server)", Text = "Base de travail d'eO (serveur emdb1) : table Tap (les validations EMV), table tr_setting_value (paramétrage, dont le délai de LateTap), et RabbitMQ_MessageLogs (journal des échecs d'enrichissement). Utilisée par Enrich & Validate et Journey Construction." },
+        ["eoi_ebriodb"] = new() { Cat = ArchCategory.Report, Title = "ebriodb", Text = "Base brio partagée (pas Authority) hébergeant la grille tarifaire Origine/Destination, lue par le calcul tarifaire une fois le voyage complet." },
+        ["eoi_queueout"] = new() { Cat = ArchCategory.Integration, Title = "QueueService Out", Text = "Service Windows (EOTASKS) qui empile le tap valorisé sur la SQS de sortie (voir le détail EMV, « SQS sortie »), à destination du KSI puis de LittlePay." },
 
         ["dat_s3_config"] = new() { Cat = ArchCategory.Integration, Title = "S3 devices-project-config", Text = "Bucket S3 dédié à la configuration par DAT, déjà référencé depuis la vue Terminaux. Au démarrage, Kuba.Tvm.Settings.Api y récupère sa configuration (identifiants multi-tenant posés à l'installation) et la met en cache local sur D:\\Kubapay\\All -- les fichiers locaux priment sur le distant, donc il faut d'abord les supprimer pour forcer la prise en compte d'une mise à jour." },
         ["dat_settings_api"] = new() { Cat = ArchCategory.Integration, Title = "Kuba.Tvm.Settings.Api (local)", Text = "Service Windows local, lancé en premier par le script de démarrage Sigma. Fournit à la webapp (Kuba.Tvm.Front) un token et une clé API par simple appel sans paramètre -- les identifiants viennent de la configuration S3 récupérée au démarrage." },
