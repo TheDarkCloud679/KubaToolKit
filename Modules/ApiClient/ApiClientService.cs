@@ -20,6 +20,13 @@ public class ApiClientService
             Timeout = TimeSpan.FromSeconds(100)
         };
 
+    // A response with no declared Content-Length (chunked transfer
+    // encoding) still gets buffered whole below -- there's no size to
+    // check in advance for that case -- but this at least stops the
+    // common case (a server that reports a huge body up front) from
+    // being read into memory for nothing.
+    private const long MaxResponseBodySize = 10 * 1024 * 1024;
+
     // The leading "$" is optional so this also matches Postman's dynamic
     // variables ({{$guid}}, {{$randomInt}}, ...), generated fresh by
     // PostmanDynamicVariables instead of looked up in the environment.
@@ -110,7 +117,11 @@ public class ApiClientService
         if (AllowsBody(method))
         {
             request.Content =
-                BuildContent(body, variables, explicitContentType);
+                await BuildContentAsync(
+                    body,
+                    variables,
+                    explicitContentType,
+                    cancellationToken);
         }
 
         if (!request.Headers.Contains("User-Agent"))
@@ -137,9 +148,15 @@ public class ApiClientService
                 request,
                 cancellationToken);
 
+        var contentLength =
+            response.Content.Headers.ContentLength;
+
         var responseBody =
-            await response.Content.ReadAsStringAsync(
-                cancellationToken);
+            contentLength.HasValue && contentLength.Value > MaxResponseBodySize
+                ? $"[Response body is {contentLength.Value / 1024.0 / 1024.0:0.0} MB, over the "
+                  + $"{MaxResponseBodySize / 1024.0 / 1024.0:0} MB limit for displaying here -- not loaded.]"
+                : await response.Content.ReadAsStringAsync(
+                    cancellationToken);
 
         stopwatch.Stop();
 
@@ -159,11 +176,12 @@ public class ApiClientService
         !string.Equals(method, "GET", StringComparison.OrdinalIgnoreCase)
         && !string.Equals(method, "HEAD", StringComparison.OrdinalIgnoreCase);
 
-    private static HttpContent?
-    BuildContent(
+    private static async Task<HttpContent?>
+    BuildContentAsync(
         RequestBody body,
         Dictionary<string, string>? variables,
-        string? explicitContentType)
+        string? explicitContentType,
+        CancellationToken cancellationToken)
     {
         switch (body.Mode)
         {
@@ -221,7 +239,10 @@ public class ApiClientService
                 }
 
                 var fileContent =
-                    new ByteArrayContent(File.ReadAllBytes(body.BinaryFilePath));
+                    new ByteArrayContent(
+                        await File.ReadAllBytesAsync(
+                            body.BinaryFilePath,
+                            cancellationToken));
 
                 fileContent.Headers.ContentType =
                     MediaTypeHeaderValue.Parse(

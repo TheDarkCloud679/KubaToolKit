@@ -856,6 +856,19 @@ public partial class ApiClientView
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }
+
+            if (_collectionStorage.LastEnvironmentLoadErrors.Count > 0)
+            {
+                Logger.Error(
+                    "ApiClientView: couldn't read "
+                    + $"{_collectionStorage.LastEnvironmentLoadErrors.Count} environment file(s): "
+                    + string.Join("; ", _collectionStorage.LastEnvironmentLoadErrors));
+
+                AppMessageBox.Show(
+                    "Couldn't read:\n\n" + string.Join("\n", _collectionStorage.LastEnvironmentLoadErrors)
+                    + "\n\nNot valid Postman Environment JSON -- check the file and reload.",
+                    "Environments loading error");
+            }
         }
         catch (Exception ex)
         {

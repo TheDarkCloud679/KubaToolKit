@@ -122,6 +122,9 @@ public class CollectionStorageService
     // (default headers, auth...) doesn't apply to the other.
     public List<string> LastDuplicateCollectionWarnings { get; private set; } = new();
 
+    // Same idea as LastCollectionLoadErrors, for LoadEnvironments below.
+    public List<string> LastEnvironmentLoadErrors { get; private set; } = new();
+
     public List<CollectionNode>
     LoadCollections()
     {
@@ -165,7 +168,12 @@ public class CollectionStorageService
 
                 roots.Add(root);
             }
-            catch (JsonException ex)
+            // Deliberately broad: a locked file (a sync tool mid-write) or
+            // a permissions error is just as much "this one file couldn't
+            // be read" as bad JSON is, and letting either escape uncaught
+            // here would abort the whole loop -- silently dropping every
+            // collection after it alphabetically too, not just this one.
+            catch (Exception ex)
             {
                 errors.Add($"{Path.GetFileName(file)}: {ex.Message}");
             }
@@ -579,6 +587,7 @@ public class CollectionStorageService
         EnsureFoldersExist();
 
         var environments = new List<EnvironmentSet>();
+        var errors = new List<string>();
 
         foreach (var file in Directory
                      .GetFiles(EnvironmentsFolder, "*.json")
@@ -620,10 +629,16 @@ public class CollectionStorageService
                         TokenRequestConfig = ParseTokenRequest(env.TokenRequest)
                     });
             }
-            catch (JsonException)
+            // Same reasoning as LoadCollections above: broad on purpose,
+            // and recorded instead of swallowed, so a bad environment file
+            // fails exactly as visibly as a bad collection file does.
+            catch (Exception ex)
             {
+                errors.Add($"{Path.GetFileName(file)}: {ex.Message}");
             }
         }
+
+        LastEnvironmentLoadErrors = errors;
 
         return environments;
     }
