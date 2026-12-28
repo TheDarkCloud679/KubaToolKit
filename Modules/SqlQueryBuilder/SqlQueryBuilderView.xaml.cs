@@ -47,6 +47,15 @@ public partial class SqlQueryBuilderView
                 $"Erreur de lecture de {QueryBrickCatalogService.CatalogFile} :\n\n{_catalogService.LastError}",
                 "Catalogue de briques");
         }
+        else if (_catalogService.UnmappedBrickNames.Count > 0)
+        {
+            AppMessageBox.Show(
+                "Ces briques n'ont pas de \u00ab type de donn\u00e9es \u00bb reconnu et ne s'affichent donc dans "
+                + "aucun filtre -- ajoutez un champ \"dataType\" (controle, session, vente ou validation) "
+                + "\u00e0 chacune dans le fichier des briques :\n\n"
+                + string.Join("\n", _catalogService.UnmappedBrickNames.Select(n => $"\u2022 {n}")),
+                "Catalogue de briques");
+        }
     }
 
     private void

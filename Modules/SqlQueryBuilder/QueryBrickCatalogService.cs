@@ -2,6 +2,7 @@ using KubaToolKit.Modules.SqlQueryBuilder.Models;
 using KubaToolKit.Shared.Services;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace KubaToolKit.Modules.SqlQueryBuilder;
 
@@ -21,12 +22,44 @@ public class QueryBrickCatalogService
     private static readonly JsonDocumentOptions DocumentOptions =
         new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
 
+    // The dataTypes/per-brick dataType fields were added after the module's
+    // first release -- an already-existing catalog file on a machine that
+    // tried v4.4.0 has neither, which left the new "type de données" combo
+    // (and the whole filter list under it) empty. DataType is backfilled
+    // from each brick's own Table so an upgrade from that first release
+    // keeps working without the user having to re-edit the file by hand.
+    private static readonly Dictionary<string, string> TableToDataType =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["T_CONTROLE"] = "controle",
+            ["T_SESSION"] = "session",
+            ["T_VENTE"] = "vente",
+            ["T_TRANSACTION_DELO"] = "validation",
+            ["T_TRANSACTION"] = "validation",
+        };
+
+    private static readonly List<DataTypeDefinition> DefaultDataTypes =
+        new()
+        {
+            new DataTypeDefinition { Id = "controle", Label = "Contrôle" },
+            new DataTypeDefinition { Id = "session", Label = "Session" },
+            new DataTypeDefinition { Id = "vente", Label = "Vente" },
+            new DataTypeDefinition { Id = "validation", Label = "Validation (passage carte)" },
+        };
+
     public string? LastError { get; private set; }
+
+    // Set after a Load() that had to backfill one or more bricks' dataType
+    // from a table this service doesn't recognize -- those bricks were kept
+    // (nothing is deleted), but won't show up under any "type de données"
+    // until a "dataType" is added for them by hand in the catalog file.
+    public List<string> UnmappedBrickNames { get; private set; } = new();
 
     public QueryBrickCatalog
     Load()
     {
         LastError = null;
+        UnmappedBrickNames = new List<string>();
 
         var filePath = CatalogFile;
         var directory = Path.GetDirectoryName(filePath);
@@ -62,17 +95,46 @@ public class QueryBrickCatalogService
 
             var bricks =
                 JsonSerializer.Deserialize<List<QueryBrickDefinition>>(
-                    bricksElement.GetRawText());
+                    bricksElement.GetRawText())
+                ?? new List<QueryBrickDefinition>();
+
+            var hasDataTypes = document.RootElement.TryGetProperty("dataTypes", out var dataTypesElement);
 
             var dataTypes =
-                document.RootElement.TryGetProperty("dataTypes", out var dataTypesElement)
+                hasDataTypes
                     ? JsonSerializer.Deserialize<List<DataTypeDefinition>>(dataTypesElement.GetRawText())
-                    : null;
+                        ?? new List<DataTypeDefinition>()
+                    : new List<DataTypeDefinition>(DefaultDataTypes);
+
+            var needsRewrite = !hasDataTypes;
+
+            foreach (var brick in bricks)
+            {
+                if (!string.IsNullOrWhiteSpace(brick.DataType))
+                {
+                    continue;
+                }
+
+                if (TableToDataType.TryGetValue(brick.Table, out var inferredDataType))
+                {
+                    brick.DataType = inferredDataType;
+                    needsRewrite = true;
+                }
+                else
+                {
+                    UnmappedBrickNames.Add(brick.Name);
+                }
+            }
+
+            if (needsRewrite)
+            {
+                TryWriteUpgradedFile(document, dataTypes, bricks);
+            }
 
             return new QueryBrickCatalog
             {
-                DataTypes = dataTypes ?? new List<DataTypeDefinition>(),
-                Bricks = bricks ?? new List<QueryBrickDefinition>()
+                DataTypes = dataTypes,
+                Bricks = bricks
             };
         }
         catch (Exception ex)
@@ -82,6 +144,35 @@ public class QueryBrickCatalogService
             Logger.Error("QueryBrickCatalogService: failed to load sql-query-bricks.json.", ex);
 
             return new QueryBrickCatalog();
+        }
+    }
+
+    // Best effort -- if this fails, the in-memory catalog (already backfilled
+    // above) is still usable for this run; the file just gets re-upgraded
+    // again on the next Load().
+    private void
+    TryWriteUpgradedFile(
+        JsonDocument original,
+        List<DataTypeDefinition> dataTypes,
+        List<QueryBrickDefinition> bricks)
+    {
+        try
+        {
+            var root = new JsonObject();
+
+            if (original.RootElement.TryGetProperty("_comment", out var commentElement))
+            {
+                root["_comment"] = commentElement.GetString();
+            }
+
+            root["dataTypes"] = JsonSerializer.SerializeToNode(dataTypes, SerializerOptions);
+            root["bricks"] = JsonSerializer.SerializeToNode(bricks, SerializerOptions);
+
+            File.WriteAllText(CatalogFile, root.ToJsonString(SerializerOptions));
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("QueryBrickCatalogService: failed to upgrade sql-query-bricks.json.", ex);
         }
     }
 

@@ -33,7 +33,7 @@
 
                 <StackPanel Grid.Row="0" Margin="0,0,0,10">
                     <TextBlock Text="Type de données" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,6"/>
-                    <ComboBox x:Name="DataTypeCombo"/>
+                    <ComboBox x:Name="DataTypeCombo" HorizontalAlignment="Stretch"/>
                 </StackPanel>
 
                 <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
