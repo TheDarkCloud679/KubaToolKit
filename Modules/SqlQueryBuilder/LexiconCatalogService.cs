@@ -400,6 +400,7 @@ public class LexiconCatalogService
               "table": "T_CONTROLE",
               "alias": "c",
               "description": "Contrôle",
+              "group": "Contrôle",
               "columns": [
                 { "name": "CODE_CONTROLE", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "CODE_LOCALISATION", "type": "NUMBER", "description": "Localisation" },
@@ -438,6 +439,7 @@ public class LexiconCatalogService
               "table": "T_DETAIL_CONTROLE",
               "alias": "d",
               "description": "Détail contrôle",
+              "group": "Contrôle",
               "columns": [
                 { "name": "ID_DETAIL_CONTROLE", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "MATRICULE", "type": "NUMBER", "description": "Matricule agent" },
@@ -490,6 +492,7 @@ public class LexiconCatalogService
               "table": "T_SESSION",
               "alias": "s",
               "description": "Session",
+              "group": "Commun",
               "columns": [
                 { "name": "CODE_SESSION", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "HEURE_DATE_OUV", "type": "DATE", "description": "Ouverture" },
@@ -538,6 +541,7 @@ public class LexiconCatalogService
               "table": "T_UTILISATEURS",
               "alias": "u",
               "description": "Utilisateurs (partiel)",
+              "group": "Commun",
               "columns": [
                 { "name": "ID_UTILISATEUR", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "MATRICULE", "type": "NUMBER", "description": "Matricule" },
@@ -560,6 +564,7 @@ public class LexiconCatalogService
               "table": "T_VENTE",
               "alias": "v",
               "description": "Vente (table incertaine -- voir T_CUMUL_VENTE et T_FACTURE)",
+              "group": "Vente",
               "columns": [
                 { "name": "ID_VENTE", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "ID_LOCALISATION_TRF", "type": "NUMBER", "description": "Localisation tarif" },
@@ -576,6 +581,7 @@ public class LexiconCatalogService
               "table": "T_TRANSACTION_DELO",
               "alias": "t",
               "description": "Validation",
+              "group": "Validation",
               "columns": [
                 { "name": "CODE_TRANSACTION_DELO", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
@@ -620,6 +626,7 @@ public class LexiconCatalogService
               "table": "T_FACTURE",
               "alias": "f",
               "description": "Vente (facture)",
+              "group": "Vente",
               "columns": [
                 { "name": "ID_FACTURE", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "NUMERO_FACTURE", "type": "NUMBER", "description": "N° facture" },
@@ -648,6 +655,7 @@ public class LexiconCatalogService
               "table": "T_CUMUL_CONTROLE",
               "alias": "cc",
               "description": "Cumul contrôle (par session)",
+              "group": "Contrôle",
               "columns": [
                 { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
                 { "name": "TYPECONTROL", "type": "NUMBER", "description": "Type de contrôle" },
@@ -666,6 +674,7 @@ public class LexiconCatalogService
               "table": "T_CUMUL_VENTE",
               "alias": "cv",
               "description": "Cumul vente (par session)",
+              "group": "Vente",
               "columns": [
                 { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
                 { "name": "CODE_TYPE_OPERATION", "type": "NUMBER", "description": "Type d'opération" },
@@ -686,6 +695,7 @@ public class LexiconCatalogService
               "table": "T_MISSION",
               "alias": "m",
               "description": "Mission (course embarquée)",
+              "group": "Topologie",
               "columns": [
                 { "name": "CODE_MIS", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
@@ -711,6 +721,7 @@ public class LexiconCatalogService
               "table": "T_SESSION_TOTAL",
               "alias": "st",
               "description": "Totaux session (par moyen de paiement)",
+              "group": "Vente",
               "columns": [
                 { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
                 { "name": "ID_MOYEN_PAIEMENT", "type": "NUMBER", "description": "Moyen de paiement (T_MOYEN_PAIEMENT)" },
@@ -726,6 +737,7 @@ public class LexiconCatalogService
               "table": "T_LOCALISATION",
               "alias": "l",
               "description": "Localisation (arrêt du contrôle/session)",
+              "group": "Contrôle",
               "columns": [
                 { "name": "CODE_LOCALISATION", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
@@ -753,6 +765,7 @@ public class LexiconCatalogService
               "table": "T_SYSTEM_CODE",
               "alias": "sc",
               "description": "Code système (équipement)",
+              "group": "Commun",
               "columns": [
                 { "name": "ID_SYSTEM_CODE", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
@@ -766,6 +779,7 @@ public class LexiconCatalogService
               "table": "T_SOCIETE",
               "alias": "so",
               "description": "Société (exploitant/réseau)",
+              "group": "Commun",
               "columns": [
                 { "name": "ID_SOCIETE", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
@@ -786,6 +800,301 @@ public class LexiconCatalogService
                 { "name": "FG_IS_A_MAIN_NETWORK", "type": "NUMBER", "description": "Réseau principal" },
                 { "name": "ID_DIRECT_DEBIT_COMPANY", "type": "NUMBER", "description": "Société prélèvement" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ],
+              "links": []
+            },
+            {
+              "id": "ligne",
+              "table": "GL",
+              "alias": "gl",
+              "description": "Topologie -- Ligne",
+              "group": "Topologie",
+              "columns": [
+                { "name": "CLEGL", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "CAT_LIGNE", "type": "NUMBER", "description": "Catégorie de ligne" },
+                { "name": "NUMERO", "type": "NVARCHAR2", "description": "Numéro" },
+                { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "CIRCULAIRE", "type": "NUMBER", "description": "Ligne circulaire" },
+                { "name": "SIGNATURE", "type": "NUMBER", "description": "Signature/checksum" },
+                { "name": "REFSOCIETE", "type": "NUMBER", "description": "Société (FK)" },
+                { "name": "ILE", "type": "NUMBER", "description": "Île (zone)" },
+                { "name": "SE", "type": "NUMBER", "description": "Secteur" },
+                { "name": "RESEAU", "type": "NUMBER", "description": "Réseau" },
+                { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" },
+                { "name": "CODEAO", "type": "NVARCHAR2", "description": "Code AO" },
+                { "name": "UNITE_EXPLOITATION", "type": "NVARCHAR2", "description": "Unité d'exploitation" },
+                { "name": "NOM_LONG_LIGNE", "type": "NVARCHAR2", "description": "Nom long" },
+                { "name": "DEZONEE", "type": "NUMBER", "description": "Dézonée" },
+                { "name": "COULEUR", "type": "NUMBER", "description": "Couleur" },
+                { "name": "NOM_LIGNE_SAE", "type": "NVARCHAR2", "description": "Nom ligne (SAE)" },
+                { "name": "TYPE", "type": "NUMBER", "description": "Type (FK)" },
+                { "name": "EST_LIGNE_VIRTUELLE", "type": "NUMBER", "description": "Ligne virtuelle" },
+                { "name": "LB_INFORMATION", "type": "NVARCHAR2", "description": "Information" },
+                { "name": "CO_EXTERNAL", "type": "NVARCHAR2", "description": "Référence externe" },
+                { "name": "CO_REFERENCE_SAE", "type": "NVARCHAR2", "description": "Référence SAE" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" },
+                { "name": "FG_IS_ON_DEMAND_TRANSIT_LINE", "type": "NUMBER", "description": "Transport à la demande" }
+              ],
+              "links": [
+                { "targetId": "societe", "on": "gl.REFSOCIETE = so.ID_SOCIETE", "description": "Société", "confirmedForeignKey": true },
+                { "targetId": "type_ligne", "on": "gl.TYPE = tl.CO_TYPE_LINE", "description": "Type de ligne", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "arret_tarifaire",
+              "table": "AT",
+              "alias": "at",
+              "description": "Topologie -- Arrêt tarifaire",
+              "group": "Topologie",
+              "columns": [
+                { "name": "CLEAT", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "REFZO", "type": "NUMBER", "description": "Zone (FK)" },
+                { "name": "NUMERO", "type": "NVARCHAR2", "description": "Numéro" },
+                { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "SIGNATURE", "type": "NUMBER", "description": "Signature/checksum" },
+                { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" },
+                { "name": "NOM_LONG_AT", "type": "NVARCHAR2", "description": "Nom long" },
+                { "name": "NUM_AT_SAE", "type": "NVARCHAR2", "description": "Numéro (SAE)" },
+                { "name": "LB_INFORMATION", "type": "NVARCHAR2", "description": "Information" },
+                { "name": "CO_EXTERNAL", "type": "NVARCHAR2", "description": "Référence externe" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ],
+              "links": [
+                { "targetId": "zone", "on": "at.REFZO = zo.CLEZO", "description": "Zone", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "arret_logique",
+              "table": "AL",
+              "alias": "al",
+              "description": "Topologie -- Arrêt logique",
+              "group": "Topologie",
+              "columns": [
+                { "name": "CLEAL", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "REFAT", "type": "NUMBER", "description": "Arrêt tarifaire (FK)" },
+                { "name": "NUMERO", "type": "NVARCHAR2", "description": "Numéro" },
+                { "name": "NOMCOURT", "type": "NVARCHAR2", "description": "Nom court" },
+                { "name": "NOMLONG", "type": "NVARCHAR2", "description": "Nom long" },
+                { "name": "COORD_X", "type": "NUMBER", "description": "Coordonnée X" },
+                { "name": "COORD_Y", "type": "NUMBER", "description": "Coordonnée Y" },
+                { "name": "SIGNATURE", "type": "NUMBER", "description": "Signature/checksum" },
+                { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" },
+                { "name": "ID_NIVEAU_AL", "type": "NUMBER", "description": "Niveau d'accès" },
+                { "name": "ID_ACCESSIBILITE_AL", "type": "NUMBER", "description": "Accessibilité" },
+                { "name": "RESERVE_AL", "type": "NUMBER", "description": "Réservé" },
+                { "name": "COMPLEMENT_AL", "type": "NVARCHAR2", "description": "Complément" },
+                { "name": "TYPE", "type": "NUMBER", "description": "Type (FK)" },
+                { "name": "CO_EXTERNAL", "type": "NVARCHAR2", "description": "Référence externe" },
+                { "name": "CO_REFERENCE_SAE", "type": "NVARCHAR2", "description": "Référence SAE" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ],
+              "links": [
+                { "targetId": "arret_tarifaire", "on": "al.REFAT = at.CLEAT", "description": "Arrêt tarifaire", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "zone",
+              "table": "ZO",
+              "alias": "zo",
+              "description": "Topologie -- Zone",
+              "group": "Topologie",
+              "columns": [
+                { "name": "CLEZO", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "TEMPS", "type": "NUMBER", "description": "Temps" },
+                { "name": "NUMERO", "type": "NVARCHAR2", "description": "Numéro" },
+                { "name": "SIGNATURE", "type": "NUMBER", "description": "Signature/checksum" },
+                { "name": "ZONESAUTORISEES", "type": "NVARCHAR2", "description": "Zones autorisées" },
+                { "name": "ID_BASSIN", "type": "NUMBER", "description": "Bassin" },
+                { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" },
+                { "name": "EST_TRUNK", "type": "NUMBER", "description": "Zone trunk" },
+                { "name": "NUMAT_LOCAL_ZONE", "type": "NUMBER", "description": "Arrêt local (zone)" },
+                { "name": "NUMAT_TRUNK_ZONE", "type": "NUMBER", "description": "Arrêt trunk (zone)" },
+                { "name": "CODE_LIGNE_LIE", "type": "NVARCHAR2", "description": "Ligne liée" },
+                { "name": "CO_EXTERNAL", "type": "NVARCHAR2", "description": "Référence externe" }
+              ],
+              "links": []
+            },
+            {
+              "id": "course",
+              "table": "CO",
+              "alias": "co",
+              "description": "Topologie -- Course",
+              "group": "Topologie",
+              "columns": [
+                { "name": "CLECO", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "REFGL", "type": "NUMBER", "description": "Ligne (FK)" },
+                { "name": "REFITINERAIRE", "type": "NUMBER", "description": "Itinéraire (FK)" },
+                { "name": "NUMEROCOURSE", "type": "NVARCHAR2", "description": "N° course" },
+                { "name": "SENS", "type": "NUMBER", "description": "Sens" },
+                { "name": "MASQUEJO", "type": "NVARCHAR2", "description": "Masque jours" },
+                { "name": "MASQUECA", "type": "NVARCHAR2", "description": "Masque calendaire" },
+                { "name": "HEUREDEPART", "type": "NUMBER", "description": "Heure départ" },
+                { "name": "DISTANCE", "type": "NUMBER", "description": "Distance" },
+                { "name": "SIGNATURE", "type": "NUMBER", "description": "Signature/checksum" },
+                { "name": "DATEDEBUT", "type": "DATE", "description": "Date début" },
+                { "name": "REFDATEDEBUT", "type": "NUMBER", "description": "Date début (FK calendrier)" },
+                { "name": "DATEFIN", "type": "DATE", "description": "Date fin" },
+                { "name": "REFDATEFIN", "type": "NUMBER", "description": "Date fin (FK calendrier)" },
+                { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" },
+                { "name": "REFEXCLUSIONCOURSE", "type": "NUMBER", "description": "Exclusion course" },
+                { "name": "CODE_GIROUETTE", "type": "NVARCHAR2", "description": "Code girouette" },
+                { "name": "EST_REFERENCE", "type": "NUMBER", "description": "Référence" },
+                { "name": "COMPLEMENT_COURSE", "type": "NVARCHAR2", "description": "Complément" },
+                { "name": "CO_CONTRACT_NUMBER", "type": "NVARCHAR2", "description": "N° contrat" },
+                { "name": "LB_TRIP_DESCRIPTION", "type": "NVARCHAR2", "description": "Description" },
+                { "name": "NU_END_HOUR_TRIP_MINUTE", "type": "NUMBER", "description": "Heure fin (minutes)" },
+                { "name": "CO_EXTERNAL", "type": "NVARCHAR2", "description": "Référence externe" },
+                { "name": "CO_REFERENCE_SAE", "type": "NVARCHAR2", "description": "Référence SAE" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ],
+              "links": [
+                { "targetId": "ligne", "on": "co.REFGL = gl.CLEGL", "description": "Ligne", "confirmedForeignKey": true },
+                { "targetId": "itineraire", "on": "co.REFITINERAIRE = it.CLEITINERAIRE", "description": "Itinéraire", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "correspondance_ligne",
+              "table": "LI",
+              "alias": "li",
+              "description": "Topologie -- Correspondance de ligne",
+              "group": "Topologie",
+              "columns": [
+                { "name": "CLELI", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "REFGL", "type": "NUMBER", "description": "Ligne (FK)" },
+                { "name": "REFAR", "type": "NUMBER", "description": "Arrêt" },
+                { "name": "RANG", "type": "NUMBER", "description": "Rang" },
+                { "name": "OLDREFAL", "type": "NUMBER", "description": "Ancien arrêt logique" },
+                { "name": "OLDRANG", "type": "NUMBER", "description": "Ancien rang" },
+                { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" }
+              ],
+              "links": [
+                { "targetId": "ligne", "on": "li.REFGL = gl.CLEGL", "description": "Ligne", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "topologie_application",
+              "table": "RAD",
+              "alias": "rad",
+              "description": "Topologie -- Statut de diffusion/application",
+              "group": "Topologie",
+              "columns": [
+                { "name": "CLERAD", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "SIGNATURE", "type": "NUMBER", "description": "Signature/checksum" },
+                { "name": "DATECREATION", "type": "DATE", "description": "Date création" },
+                { "name": "DATEMODIFICATION", "type": "DATE", "description": "Date modification" },
+                { "name": "COMMENTAIRE", "type": "NVARCHAR2", "description": "Commentaire" },
+                { "name": "STATUT", "type": "NUMBER", "description": "Statut" },
+                { "name": "PROGRES", "type": "NVARCHAR2", "description": "Progression" },
+                { "name": "REFRAD_TOPOLOGIE", "type": "NUMBER", "description": "Topologie liée" },
+                { "name": "DT_APPLICATION_DATE", "type": "DATE", "description": "Date d'application" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ],
+              "links": []
+            },
+            {
+              "id": "itineraire",
+              "table": "ITINERAIRES",
+              "alias": "it",
+              "description": "Topologie -- Itinéraire",
+              "group": "Topologie",
+              "columns": [
+                { "name": "CLEITINERAIRE", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "DISTANCETH", "type": "NUMBER", "description": "Distance théorique" },
+                { "name": "SIGNATURE", "type": "NUMBER", "description": "Signature/checksum" },
+                { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" },
+                { "name": "CODEAO", "type": "NVARCHAR2", "description": "Code AO" },
+                { "name": "EST_REFERENCE", "type": "NUMBER", "description": "Référence" },
+                { "name": "REFGL", "type": "NUMBER", "description": "Ligne (FK)" },
+                { "name": "COMMENTAIRE_TRACKING_POINT", "type": "NVARCHAR2", "description": "Commentaire tracé" },
+                { "name": "SERVICE_TYPE_ID", "type": "NUMBER", "description": "Type de service" },
+                { "name": "TIME_DURATION", "type": "NUMBER", "description": "Durée" },
+                { "name": "CO_EXTERNAL", "type": "NVARCHAR2", "description": "Référence externe" }
+              ],
+              "links": [
+                { "targetId": "ligne", "on": "it.REFGL = gl.CLEGL", "description": "Ligne", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "trajet",
+              "table": "TRAJET",
+              "alias": "tj",
+              "description": "Topologie -- Trajet (séquence d'arrêts)",
+              "group": "Topologie",
+              "columns": [
+                { "name": "CLETRAJET", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "REFITINERAIRE", "type": "NUMBER", "description": "Itinéraire (FK)" },
+                { "name": "REFAL", "type": "NUMBER", "description": "Arrêt logique (FK)" },
+                { "name": "RANG", "type": "NUMBER", "description": "Rang" },
+                { "name": "DELTAHEURE", "type": "NUMBER", "description": "Décalage horaire" },
+                { "name": "IS_ARRET_PREF", "type": "NUMBER", "description": "Arrêt préférentiel" },
+                { "name": "DELTADISTANCE", "type": "NUMBER", "description": "Décalage distance" },
+                { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" }
+              ],
+              "links": [
+                { "targetId": "arret_logique", "on": "tj.REFAL = al.CLEAL", "description": "Arrêt logique", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "tracking_point",
+              "table": "T_TRACKING_POINT",
+              "alias": "tp",
+              "description": "Topologie -- Point de tracé GPS",
+              "group": "Topologie",
+              "columns": [
+                { "name": "IDTRACKINGPOINT", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "REFIDITINERAIRE", "type": "NUMBER", "description": "Itinéraire (FK)" },
+                { "name": "REFIDALAVT", "type": "NUMBER", "description": "Arrêt logique avant (FK)" },
+                { "name": "REFIDALAP", "type": "NUMBER", "description": "Arrêt logique après (FK)" },
+                { "name": "SIGNATURE", "type": "NUMBER", "description": "Signature/checksum" },
+                { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" },
+                { "name": "RANG", "type": "NUMBER", "description": "Rang" },
+                { "name": "COORD_X", "type": "NUMBER", "description": "Coordonnée X" },
+                { "name": "COORD_Y", "type": "NUMBER", "description": "Coordonnée Y" }
+              ],
+              "links": [
+                { "targetId": "arret_logique", "on": "tp.REFIDALAVT = al.CLEAL", "description": "Arrêt logique avant", "confirmedForeignKey": true },
+                { "targetId": "arret_logique", "on": "tp.REFIDALAP = al.CLEAL", "description": "Arrêt logique après", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "type_vehicule",
+              "table": "T_TYPE_VEHICULE",
+              "alias": "tv",
+              "description": "Topologie -- Type de véhicule",
+              "group": "Topologie",
+              "columns": [
+                { "name": "ID_TYPE_VEHICULE", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "BITMAP_VALUE", "type": "NUMBER", "description": "Valeur bitmap" }
+              ],
+              "links": []
+            },
+            {
+              "id": "type_arret_physique",
+              "table": "TR_TYPE_PHYS_STOP",
+              "alias": "tps",
+              "description": "Topologie -- Type d'arrêt physique",
+              "group": "Topologie",
+              "columns": [
+                { "name": "CO_TYPE_PHYS_STOP", "type": "NVARCHAR2", "description": "Identifiant (PK)" },
+                { "name": "LB_TYPE_PHYS_STOP_DEFAULT", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "DT_LAST_UPDATE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ],
+              "links": []
+            },
+            {
+              "id": "type_ligne",
+              "table": "TR_TYPE_LINE",
+              "alias": "tl",
+              "description": "Topologie -- Type de ligne",
+              "group": "Topologie",
+              "columns": [
+                { "name": "CO_TYPE_LINE", "type": "NVARCHAR2", "description": "Identifiant (PK)" },
+                { "name": "LB_LINE_DEFAULT", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "DT_LAST_UPDATE", "type": "DATE", "description": "Dernière modif. (technique)" }
               ],
               "links": []
             }

@@ -28,6 +28,10 @@ public class LexiconTableEntry
     [JsonPropertyName("description")]
     public string Description { get; set; } = "";
 
+    // Theme the table is grouped under in the UI (e.g. "Contrôle", "Vente").
+    [JsonPropertyName("group")]
+    public string Group { get; set; } = "";
+
     [JsonPropertyName("columns")]
     public List<LexiconColumnEntry> Columns { get; set; } = new();
 

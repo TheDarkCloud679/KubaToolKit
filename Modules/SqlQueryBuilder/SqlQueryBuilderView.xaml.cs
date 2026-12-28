@@ -15,6 +15,12 @@ public partial class SqlQueryBuilderView
     private readonly TableValueLabelsService _valueLabelsService = new();
     private List<LexiconTableRowViewModel> _rows = new();
 
+    // Display order for the themed sections -- any group name the catalog
+    // doesn't list here (shouldn't happen) is appended at the end instead
+    // of being silently dropped.
+    private static readonly string[] GroupOrder =
+        { "Topologie", "Gamme tarifaire", "Vente", "Validation", "Contrôle", "Commun" };
+
     // Tables the user checked, in the order checked -- the first is the
     // base FROM table for Compose(); every later one gets its own join-type
     // picker (see Row_PropertyChanged).
@@ -82,7 +88,31 @@ public partial class SqlQueryBuilderView
 
         _checkedOrder.Clear();
 
-        TablesItemsControl.ItemsSource = _rows;
+        var rowsByGroup =
+            _rows
+                .GroupBy(r => string.IsNullOrWhiteSpace(r.Table.Group) ? "Autres" : r.Table.Group)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+        var groups = new List<LexiconGroupViewModel>();
+
+        foreach (var name in GroupOrder)
+        {
+            if (rowsByGroup.TryGetValue(name, out var groupRows))
+            {
+                groups.Add(new LexiconGroupViewModel(name, groupRows));
+
+                rowsByGroup.Remove(name);
+            }
+        }
+
+        // Anything left over is a group name GroupOrder doesn't know about --
+        // still shown, just after the ones it does.
+        foreach (var leftover in rowsByGroup)
+        {
+            groups.Add(new LexiconGroupViewModel(leftover.Key, leftover.Value));
+        }
+
+        TablesItemsControl.ItemsSource = groups;
 
         SqlOutputTextBox.Text = "";
 
@@ -122,6 +152,28 @@ public partial class SqlQueryBuilderView
         for (var i = 0; i < _checkedOrder.Count; i++)
         {
             _checkedOrder[i].ShowJoinTypePicker = i > 0;
+        }
+    }
+
+    // Handles the click itself instead of relying on WPF's own three-state
+    // toggling (see LexiconGroupViewModel's own comment) -- partial or no
+    // selection selects every row in the group, full selection clears it.
+    private void
+    GroupCheckBox_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement element
+            || element.DataContext is not LexiconGroupViewModel group)
+        {
+            return;
+        }
+
+        var selectAll = group.IsAllSelected != true;
+
+        foreach (var row in group.Rows)
+        {
+            row.IsSelected = selectAll;
         }
     }
 

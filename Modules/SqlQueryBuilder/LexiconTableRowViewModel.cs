@@ -139,6 +139,96 @@ public sealed class LinkDisplayViewModel
             : $"\u2192 {TargetDescription} ({On}) -- lien non d\u00e9clar\u00e9, par convention de nommage";
 }
 
+// One theme section in the Tables list (e.g. "Contrôle", "Topologie"),
+// wrapping the rows that belong to it. IsAllSelected is a read-only,
+// computed tri-state reflecting the rows' own IsSelected -- the view's
+// group checkbox is OneWay-bound to it and toggles rows itself via its
+// Click handler (see SqlQueryBuilderView.xaml.cs), rather than relying on
+// WPF's own three-state click cycling, which would let a click land on
+// "indeterminate" -- a state only ever meant to be computed, never set by
+// the user directly.
+public sealed class LexiconGroupViewModel : INotifyPropertyChanged
+{
+    public string Name { get; }
+
+    public List<LexiconTableRowViewModel> Rows { get; }
+
+    private bool _isExpanded = true;
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded == value)
+            {
+                return;
+            }
+
+            _isExpanded = value;
+
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
+        }
+    }
+
+    private bool? _isAllSelected;
+
+    public bool? IsAllSelected
+    {
+        get => _isAllSelected;
+        private set
+        {
+            if (_isAllSelected == value)
+            {
+                return;
+            }
+
+            _isAllSelected = value;
+
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAllSelected)));
+        }
+    }
+
+    public LexiconGroupViewModel(
+        string name,
+        List<LexiconTableRowViewModel> rows)
+    {
+        Name = name;
+        Rows = rows;
+
+        foreach (var row in rows)
+        {
+            row.PropertyChanged += Row_PropertyChanged;
+        }
+
+        RefreshIsAllSelected();
+    }
+
+    private void
+    Row_PropertyChanged(
+        object? sender,
+        PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LexiconTableRowViewModel.IsSelected))
+        {
+            RefreshIsAllSelected();
+        }
+    }
+
+    private void
+    RefreshIsAllSelected()
+    {
+        var selectedCount = Rows.Count(r => r.IsSelected);
+
+        IsAllSelected =
+            selectedCount == 0 ? false :
+            selectedCount == Rows.Count ? true :
+            null;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
 public sealed class JoinTypeOption
 {
     public string Label { get; }
