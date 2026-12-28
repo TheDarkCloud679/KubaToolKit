@@ -456,7 +456,8 @@ public class LexiconCatalogService
                 { "name": "LB_STREET_NAME_IDEN_TITLE", "type": "NVARCHAR2", "description": "Nom rue pièce (normalisé)" }
               ],
               "links": [
-                { "targetId": "controle", "on": "d.CODE_CONTROLE = c.CODE_CONTROLE", "description": "Contrôle", "confirmedForeignKey": true }
+                { "targetId": "controle", "on": "d.CODE_CONTROLE = c.CODE_CONTROLE", "description": "Contrôle", "confirmedForeignKey": true },
+                { "targetId": "utilisateurs", "on": "d.MATRICULE = u.MATRICULE", "description": "Agent (lien par nom, pas de FK)", "confirmedForeignKey": false }
               ]
             },
             {

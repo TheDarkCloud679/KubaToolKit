@@ -9,7 +9,7 @@
     <RootNamespace>KubaToolKit</RootNamespace>
     <AssemblyName>KubaToolKit</AssemblyName>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>4.11.6</Version>
+    <Version>4.11.7</Version>
   </PropertyGroup>
 
   <ItemGroup>
