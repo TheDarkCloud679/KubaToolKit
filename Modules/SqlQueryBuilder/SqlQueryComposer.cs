@@ -114,4 +114,11 @@ public static class SqlQueryComposer
 
         return new ComposeResult { Sql = sqlBuilder.ToString() };
     }
+
+    // The "Toute la table" bypass -- no bricks involved, so no WHERE at all.
+    public static string
+    ComposeSelectAll(
+        string table,
+        string alias) =>
+        $"SELECT *\nFROM   {table} {alias};";
 }

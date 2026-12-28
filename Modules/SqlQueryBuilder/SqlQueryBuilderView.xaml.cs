@@ -10,6 +10,7 @@ public partial class SqlQueryBuilderView
     : UserControl
 {
     private readonly QueryBrickCatalogService _catalogService = new();
+    private List<DataTypeDefinition> _dataTypes = new();
     private List<BrickRowViewModel> _allRows = new();
     private List<BrickRowViewModel> _visibleRows = new();
 
@@ -24,6 +25,8 @@ public partial class SqlQueryBuilderView
     LoadCatalog()
     {
         var catalog = _catalogService.Load();
+
+        _dataTypes = catalog.DataTypes;
 
         _allRows =
             catalog.Bricks
@@ -90,6 +93,20 @@ public partial class SqlQueryBuilderView
         ErrorTextBlock.Visibility = Visibility.Collapsed;
     }
 
+    // "Toute la table" bypasses every filter -- the list underneath stays
+    // visible but disabled so it's clear it isn't being applied, rather than
+    // clearing selections the user might still want after unchecking it.
+    private void
+    SelectAllCheckBox_CheckedChanged(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var selectAll = SelectAllCheckBox.IsChecked == true;
+
+        FiltresHintTextBlock.IsEnabled = !selectAll;
+        FiltresScrollViewer.IsEnabled = !selectAll;
+    }
+
     private void
     ReloadButton_Click(
         object sender,
@@ -117,6 +134,29 @@ public partial class SqlQueryBuilderView
         object sender,
         RoutedEventArgs e)
     {
+        if (SelectAllCheckBox.IsChecked == true)
+        {
+            var selectedDataTypeId = DataTypeCombo.SelectedValue as string;
+
+            var dataType =
+                _dataTypes.FirstOrDefault(
+                    d => string.Equals(d.Id, selectedDataTypeId, StringComparison.OrdinalIgnoreCase));
+
+            if (dataType == null)
+            {
+                ErrorTextBlock.Text = "Sélectionnez un type de données.";
+                ErrorTextBlock.Visibility = Visibility.Visible;
+                SqlOutputTextBox.Text = "";
+
+                return;
+            }
+
+            ErrorTextBlock.Visibility = Visibility.Collapsed;
+            SqlOutputTextBox.Text = SqlQueryComposer.ComposeSelectAll(dataType.Table, dataType.Alias);
+
+            return;
+        }
+
         var selectedRows =
             _visibleRows
                 .Where(r => r.IsSelected)
