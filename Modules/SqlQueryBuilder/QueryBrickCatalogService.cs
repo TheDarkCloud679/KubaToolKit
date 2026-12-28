@@ -52,6 +52,23 @@ public class QueryBrickCatalogService
     // since labels aren't something a user would hand-customize to match.
     private const string OldValidationLabel = "Validation (passage carte)";
 
+    // Replaces the old "controle_sans_infraction" brick on an already
+    // migrated file -- see the Load() migration step below.
+    private static readonly QueryBrickDefinition ControleResultatBrick =
+        new()
+        {
+            Id = "controle_resultat",
+            Name = "Résultat",
+            DataType = "controle",
+            Table = "T_CONTROLE",
+            Alias = "c",
+            Options = new List<BrickOptionDefinition>
+            {
+                new() { Label = "OK (sans infraction)", Condition = "(c.INFRACTION IS NULL OR c.INFRACTION = 0)" },
+                new() { Label = "KO (avec infraction)", Condition = "(c.INFRACTION IS NOT NULL AND c.INFRACTION <> 0)" },
+            }
+        };
+
     // Oracle DATA_TYPE per column, confirmed against ALL_TAB_COLUMNS, for
     // every column of each DataType's base table. Drives the one generic
     // "Colonne : X" filter brick per column that Load() adds alongside the
@@ -111,6 +128,16 @@ public class QueryBrickCatalogService
     // guessed into a broken filter.
     private static readonly HashSet<string> UnsupportedColumnTypes =
         new(StringComparer.OrdinalIgnoreCase) { "BLOB", "CLOB", "RAW", "LONG RAW" };
+
+    // Columns a hand-curated brick already covers with a clearer, named
+    // choice (e.g. INFRACTION -> the "Résultat" OK/KO brick below) -- left
+    // out of the generic per-column list so there's exactly one obvious way
+    // to filter on them, not a redundant raw-code one sitting next to it.
+    private static readonly Dictionary<string, HashSet<string>> ColumnsCoveredByCuratedBricks =
+        new()
+        {
+            ["controle"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "INFRACTION" },
+        };
 
     private static List<TableColumnDefinition>
     Columns(
@@ -229,6 +256,22 @@ public class QueryBrickCatalogService
                 }
             }
 
+            // Replaces the old single-condition "Contrôle sans infraction"
+            // checkbox (already persisted on a machine that ran an earlier
+            // release) with the OK/KO options brick below -- checking both
+            // the old brick's negation separately wasn't possible, and this
+            // is strictly more capable, so it's a straight swap rather than
+            // something left for the user to redo by hand.
+            var oldInfractionBrickIndex =
+                bricks.FindIndex(
+                    b => string.Equals(b.Id, "controle_sans_infraction", StringComparison.OrdinalIgnoreCase));
+
+            if (oldInfractionBrickIndex >= 0)
+            {
+                bricks[oldInfractionBrickIndex] = ControleResultatBrick;
+                needsRewrite = true;
+            }
+
             var hasColumns = document.RootElement.TryGetProperty("columns", out var columnsElement);
 
             var columnsByDataType =
@@ -295,9 +338,16 @@ public class QueryBrickCatalogService
     {
         var result = new List<QueryBrickDefinition>();
 
+        ColumnsCoveredByCuratedBricks.TryGetValue(dataType.Id, out var coveredColumns);
+
         foreach (var column in columns)
         {
             if (UnsupportedColumnTypes.Contains(column.Type))
+            {
+                continue;
+            }
+
+            if (coveredColumns != null && coveredColumns.Contains(column.Name))
             {
                 continue;
             }
@@ -385,13 +435,13 @@ public class QueryBrickCatalogService
         }
     }
 
-    // Bricks confirmed against the real schema (and, for controle_sans_infraction,
+    // Bricks confirmed against the real schema (and, for controle_resultat,
     // against real data this session: T_CONTROLE.INFRACTION is NULL or 0 for
     // ~98% of controls, the rest matching a real T_INFRACTION.CODE_INFRACTION).
     //
     // Two things worth flagging about the "join" bricks below, since none of
     // these relationships has a declared FK in Oracle -- they follow naming
-    // convention only, same as controle_sans_infraction's own
+    // convention only, same as controle_resultat's own
     // CODERESULTAT/MOTIF/NUMINFRACTION columns:
     //   - session_matricule_agent assumes T_SESSION.ID_UTILISATEUR links to
     //     T_UTILISATEURS.ID_UTILISATEUR (very likely, but unconfirmed).
@@ -477,12 +527,15 @@ public class QueryBrickCatalogService
           },
           "bricks": [
             {
-              "id": "controle_sans_infraction",
-              "name": "Contrôle sans infraction",
+              "id": "controle_resultat",
+              "name": "Résultat",
               "dataType": "controle",
               "table": "T_CONTROLE",
               "alias": "c",
-              "condition": "(c.INFRACTION IS NULL OR c.INFRACTION = 0)",
+              "options": [
+                { "label": "OK (sans infraction)", "condition": "(c.INFRACTION IS NULL OR c.INFRACTION = 0)" },
+                { "label": "KO (avec infraction)", "condition": "(c.INFRACTION IS NOT NULL AND c.INFRACTION <> 0)" }
+              ],
               "parameters": []
             },
             {

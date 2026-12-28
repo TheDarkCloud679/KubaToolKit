@@ -19,7 +19,7 @@
                     <ItemsControl
                         ItemsSource="{Binding ParameterInputs}"
                         Margin="22,6,0,0"
-                        Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibilityConverter}}">
+                        Visibility="{Binding ShowParameterInputs, Converter={StaticResource BoolToVisibilityConverter}}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="0,0,0,6">
@@ -35,6 +35,14 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+
+                    <ComboBox
+                        ItemsSource="{Binding Options}"
+                        SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                        DisplayMemberPath="Label"
+                        Margin="22,6,0,0"
+                        HorizontalAlignment="Stretch"
+                        Visibility="{Binding ShowOptionsPicker, Converter={StaticResource BoolToVisibilityConverter}}"/>
                 </StackPanel>
             </Border>
         </DataTemplate>

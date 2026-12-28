@@ -3,10 +3,11 @@ using System.ComponentModel;
 
 namespace KubaToolKit.Modules.SqlQueryBuilder;
 
-// Wraps one catalog brick with the UI-only state a checkbox and its
-// parameter text boxes need -- IsSelected raises PropertyChanged because the
-// parameter inputs' own Visibility binding (same DataTemplate) needs to
-// react when it flips, not just push a value into it.
+// Wraps one catalog brick with the UI-only state a checkbox, its parameter
+// text boxes or its options picker need. IsSelected raises PropertyChanged
+// for several derived properties too, since the DataTemplate's parameter-
+// inputs list and options picker both key their Visibility off it, not just
+// push a value into it.
 public sealed class BrickRowViewModel : INotifyPropertyChanged
 {
     public QueryBrickDefinition Brick { get; }
@@ -18,6 +19,16 @@ public sealed class BrickRowViewModel : INotifyPropertyChanged
     public bool IsGenerated => Brick.IsGenerated;
 
     public List<ParameterInputViewModel> ParameterInputs { get; }
+
+    public bool HasOptions => Brick.Options is { Count: > 0 };
+
+    public List<BrickOptionDefinition> Options => Brick.Options ?? new();
+
+    public BrickOptionDefinition? SelectedOption { get; set; }
+
+    public bool ShowParameterInputs => IsSelected && !HasOptions;
+
+    public bool ShowOptionsPicker => IsSelected && HasOptions;
 
     private bool _isSelected;
 
@@ -34,6 +45,8 @@ public sealed class BrickRowViewModel : INotifyPropertyChanged
             _isSelected = value;
 
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowParameterInputs)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowOptionsPicker)));
         }
     }
 
@@ -46,6 +59,8 @@ public sealed class BrickRowViewModel : INotifyPropertyChanged
             brick.Parameters
                 .Select(p => new ParameterInputViewModel(p))
                 .ToList();
+
+        SelectedOption = Options.FirstOrDefault();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -35,12 +35,22 @@ public class QueryBrickDefinition
 
     // A WHERE condition fragment, e.g. "c.DATE_CTL >= DATE '{{date}}' AND
     // c.DATE_CTL < DATE '{{date}}' + 1" -- {{name}} tokens are replaced with
-    // the matching Parameters entry's value at compose time.
+    // the matching Parameters entry's value at compose time. Ignored when
+    // Options is set (see below) -- a brick is either a fixed/parametrized
+    // condition, or a named choice between a few fixed conditions, not both.
     [JsonPropertyName("condition")]
     public string Condition { get; set; } = "";
 
     [JsonPropertyName("parameters")]
     public List<BrickParameterDefinition> Parameters { get; set; } = new();
+
+    // When set, this brick is a mutually-exclusive choice between a few
+    // named, fully-fixed conditions -- e.g. "Résultat : OK / KO" for a coded
+    // flag column, rather than one free-text {{token}}. Picking OK and KO as
+    // two separate always-on bricks would otherwise AND them together into
+    // an impossible, always-empty condition.
+    [JsonPropertyName("options")]
+    public List<BrickOptionDefinition>? Options { get; set; }
 
     // True for a brick QueryBrickCatalogService.BuildColumnBricks generated
     // from "columns" rather than read from the file's own "bricks" array --
@@ -61,6 +71,18 @@ public class QueryBrickJoin
     // A full join predicate, e.g. "d.CODE_CONTROLE = c.CODE_CONTROLE".
     [JsonPropertyName("on")]
     public string On { get; set; } = "";
+}
+
+public class BrickOptionDefinition
+{
+    [JsonPropertyName("label")]
+    public string Label { get; set; } = "";
+
+    // A full WHERE condition fragment, same shape as QueryBrickDefinition's
+    // own Condition but with no {{token}}s -- each option is a complete,
+    // fixed alternative, not a value plugged into a shared template.
+    [JsonPropertyName("condition")]
+    public string Condition { get; set; } = "";
 }
 
 public class BrickParameterDefinition

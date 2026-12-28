@@ -162,9 +162,36 @@ public partial class SqlQueryBuilderView
                 .Where(r => r.IsSelected)
                 .ToList();
 
+        foreach (var row in selectedRows)
+        {
+            if (row.HasOptions && row.SelectedOption == null)
+            {
+                ErrorTextBlock.Text = $"La brique \u00ab {row.Name} \u00bb a besoin d'une option s\u00e9lectionn\u00e9e.";
+                ErrorTextBlock.Visibility = Visibility.Visible;
+                SqlOutputTextBox.Text = "";
+
+                return;
+            }
+        }
+
+        // An options-picker brick resolves to one of a few fully-fixed
+        // conditions (its own Condition/Parameters, if any, are never used)
+        // -- swap in whichever one is currently selected before composing.
         var selectedBricks =
             selectedRows
-                .Select(r => r.Brick)
+                .Select(r =>
+                    r.HasOptions
+                        ? new QueryBrickDefinition
+                          {
+                              Id = r.Brick.Id,
+                              Name = r.Brick.Name,
+                              DataType = r.Brick.DataType,
+                              Table = r.Brick.Table,
+                              Alias = r.Brick.Alias,
+                              Join = r.Brick.Join,
+                              Condition = r.SelectedOption!.Condition
+                          }
+                        : r.Brick)
                 .ToList();
 
         var parameterValues =
