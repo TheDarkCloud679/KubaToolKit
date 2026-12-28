@@ -1,3 +1,4 @@
+using KubaToolKit.Modules.SqlQueryBuilder.Models;
 using KubaToolKit.Shared.Windows;
 using System.Diagnostics;
 using System.Windows;
@@ -9,7 +10,8 @@ public partial class SqlQueryBuilderView
     : UserControl
 {
     private readonly QueryBrickCatalogService _catalogService = new();
-    private List<BrickRowViewModel> _rows = new();
+    private List<BrickRowViewModel> _allRows = new();
+    private List<BrickRowViewModel> _visibleRows = new();
 
     public SqlQueryBuilderView()
     {
@@ -21,18 +23,23 @@ public partial class SqlQueryBuilderView
     private void
     LoadCatalog()
     {
-        var bricks = _catalogService.Load();
+        var catalog = _catalogService.Load();
 
-        _rows =
-            bricks
+        _allRows =
+            catalog.Bricks
                 .Select(b => new BrickRowViewModel(b))
                 .ToList();
 
-        BricksItemsControl.ItemsSource = _rows;
+        DataTypeCombo.SelectionChanged -= DataTypeCombo_SelectionChanged;
 
-        SqlOutputTextBox.Text = "";
+        DataTypeCombo.ItemsSource = catalog.DataTypes;
+        DataTypeCombo.DisplayMemberPath = nameof(DataTypeDefinition.Label);
+        DataTypeCombo.SelectedValuePath = nameof(DataTypeDefinition.Id);
+        DataTypeCombo.SelectedIndex = catalog.DataTypes.Count > 0 ? 0 : -1;
 
-        ErrorTextBlock.Visibility = Visibility.Collapsed;
+        DataTypeCombo.SelectionChanged += DataTypeCombo_SelectionChanged;
+
+        ShowBricksForSelectedDataType();
 
         if (!string.IsNullOrWhiteSpace(_catalogService.LastError))
         {
@@ -40,6 +47,37 @@ public partial class SqlQueryBuilderView
                 $"Erreur de lecture de {QueryBrickCatalogService.CatalogFile} :\n\n{_catalogService.LastError}",
                 "Catalogue de briques");
         }
+    }
+
+    private void
+    DataTypeCombo_SelectionChanged(
+        object sender,
+        SelectionChangedEventArgs e) =>
+        ShowBricksForSelectedDataType();
+
+    // Switching data type always starts filter selection fresh -- bricks
+    // hidden by the switch shouldn't silently stay selected and leak into
+    // the next generated query.
+    private void
+    ShowBricksForSelectedDataType()
+    {
+        foreach (var row in _allRows)
+        {
+            row.IsSelected = false;
+        }
+
+        var selectedDataType = DataTypeCombo.SelectedValue as string;
+
+        _visibleRows =
+            _allRows
+                .Where(r => string.Equals(r.DataType, selectedDataType, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+        BricksItemsControl.ItemsSource = _visibleRows;
+
+        SqlOutputTextBox.Text = "";
+
+        ErrorTextBlock.Visibility = Visibility.Collapsed;
     }
 
     private void
@@ -70,7 +108,7 @@ public partial class SqlQueryBuilderView
         RoutedEventArgs e)
     {
         var selectedRows =
-            _rows
+            _visibleRows
                 .Where(r => r.IsSelected)
                 .ToList();
 

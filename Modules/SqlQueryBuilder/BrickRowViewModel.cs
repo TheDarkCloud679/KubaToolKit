@@ -13,6 +13,8 @@ public sealed class BrickRowViewModel : INotifyPropertyChanged
 
     public string Name => Brick.Name;
 
+    public string DataType => Brick.DataType;
+
     public List<ParameterInputViewModel> ParameterInputs { get; }
 
     private bool _isSelected;

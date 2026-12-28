@@ -1,12 +1,15 @@
 using KubaToolKit.Modules.SqlQueryBuilder.Models;
+using System.Text;
 
 namespace KubaToolKit.Modules.SqlQueryBuilder;
 
-// Combines one or more selected bricks -- all on the same table -- into a
-// single SELECT, substituting each brick's own parameter values into its
-// {{token}}s before joining every brick's condition with AND. Bricks on
-// different tables are refused rather than guessed into a join, since there
-// isn't yet a confirmed relationship to build one from.
+// Combines one or more selected bricks -- all on the same BASE table -- into
+// a single SELECT, substituting each brick's own parameter values into its
+// {{token}}s before joining every brick's condition with AND. A brick may
+// also declare one Join to a related table its own condition needs; distinct
+// joins from several selected bricks are all added (deduplicated by alias).
+// Bricks on different BASE tables are still refused rather than guessed into
+// a join, since there isn't a confirmed relationship to build one from.
 public static class SqlQueryComposer
 {
     public sealed class ComposeResult
@@ -44,6 +47,33 @@ public static class SqlQueryComposer
         var table = selectedBricks[0].Table;
         var alias = selectedBricks[0].Alias;
 
+        var joins = new List<QueryBrickJoin>();
+
+        foreach (var brick in selectedBricks)
+        {
+            if (brick.Join == null)
+            {
+                continue;
+            }
+
+            var existing =
+                joins.FirstOrDefault(
+                    j => string.Equals(j.Alias, brick.Join.Alias, StringComparison.OrdinalIgnoreCase));
+
+            if (existing == null)
+            {
+                joins.Add(brick.Join);
+            }
+            else if (!string.Equals(existing.Table, brick.Join.Table, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(existing.On, brick.Join.On, StringComparison.OrdinalIgnoreCase))
+            {
+                return new ComposeResult
+                {
+                    Error = $"Conflit de jointure sur l'alias \u00ab {brick.Join.Alias} \u00bb entre plusieurs briques sélectionnées."
+                };
+            }
+        }
+
         var conditions = new List<string>();
 
         foreach (var brick in selectedBricks)
@@ -67,9 +97,17 @@ public static class SqlQueryComposer
             conditions.Add(condition);
         }
 
-        var sql =
-            $"SELECT *\nFROM   {table} {alias}\nWHERE  {string.Join("\nAND    ", conditions)};";
+        var sqlBuilder = new StringBuilder();
 
-        return new ComposeResult { Sql = sql };
+        sqlBuilder.Append($"SELECT *\nFROM   {table} {alias}");
+
+        foreach (var join in joins)
+        {
+            sqlBuilder.Append($"\nJOIN   {join.Table} {join.Alias} ON {join.On}");
+        }
+
+        sqlBuilder.Append($"\nWHERE  {string.Join("\nAND    ", conditions)};");
+
+        return new ComposeResult { Sql = sqlBuilder.ToString() };
     }
 }
