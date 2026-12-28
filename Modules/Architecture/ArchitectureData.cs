@@ -166,6 +166,7 @@ public static class ArchitectureData
         ["sil"] = "sil2_session",
         ["kubapay"] = "kp_webhook",
         ["kubapay_export"] = "kpe_generation",
+        ["fine_settlement"] = "fs_fraudapi",
         ["analytic"] = "an_glue",
         ["cch"] = "cch_aurora",
         ["wsvente"] = "wv_wsvente",
@@ -654,7 +655,7 @@ public static class ArchitectureData
             new() { Id = "kp_sdh", X = 20, Y = 540, W = 240, H = 60, Cat = ArchCategory.Integration, Label = "SDH" },
             new() { Id = "kp_webhook", X = 320, Y = 160, W = 260, H = 130, Cat = ArchCategory.Hub, Label = "WebHook\nDynamoDB Webhook-Event / -Subscription" },
             new() { Id = "kp_cch", X = 660, Y = 20, W = 260, H = 100, Cat = ArchCategory.Report, Label = "CCH" },
-            new() { Id = "kp_titan", X = 660, Y = 160, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Titan" },
+            new() { Id = "kp_titan", X = 660, Y = 160, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Titan", Detail = "fine_settlement" },
             new() { Id = "kp_compensation", X = 660, Y = 300, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Compensation" },
             new() { Id = "kp_titan_pdc", X = 20, Y = 630, W = 150, H = 90, Cat = ArchCategory.Source, Label = "PDC\n(PV émis)" },
             new() { Id = "kp_titan_concentrateur", X = 200, Y = 630, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "Concentrateur\npublic" },
@@ -727,6 +728,40 @@ public static class ArchitectureData
             new() { From = "kpe_openpayment", To = "kpe_generation", Points = Pts((1115,250),(1115,266),(770,266),(770,320)) },
             new() { From = "kpe_generation", To = "kpe_s3", Points = Pts((670,430),(670,480)), Label = "<tenant>_<flux>_v<version>_<seq>_<date>.csv", LabelX = 670, LabelY = 455, PinLabel = true },
             new() { From = "kpe_s3", To = "kpe_partner", Points = Pts((670,570),(670,620)), Label = "import (ordre de séquence à respecter)", LabelX = 670, LabelY = 595, PinLabel = true }
+        }
+    };
+
+    // Online fine payment (eBoutique), sourced from a Sale API + Fraud API
+    // sequence diagram the user shared (Stoplight). Hooked under kp_titan
+    // because its own text already describes a PV becoming "réglable en
+    // billettique (TPV, eBoutique, DAT)" once passed through the fraud
+    // interface (Titan being the example used elsewhere in this diagram) --
+    // this view shows the online-payment mechanism itself, not a claim that
+    // Titan exposes the Fraud API below directly.
+    private static ArchDiagram BuildFineSettlement() => new()
+    {
+        Key = "fine_settlement",
+        Title = "Règlement de PV en ligne (eBoutique)",
+        W = 1250,
+        H = 620,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "fs_eboutique", X = 20, Y = 150, W = 220, H = 100, Cat = ArchCategory.Source, Label = "eBoutique\n(n° PV + date de naissance)" },
+            new() { Id = "fs_fraudapi", X = 300, Y = 150, W = 260, H = 100, Cat = ArchCategory.Integration, Label = "Fraud API\nGet fines (n° PV, naissance, société)" },
+            new() { Id = "fs_notfound", X = 20, Y = 320, W = 220, H = 90, Cat = ArchCategory.Fraud, Label = "Aucun PV trouvé" },
+            new() { Id = "fs_multiple", X = 280, Y = 320, W = 260, H = 90, Cat = ArchCategory.Fraud, Label = "Plusieurs PV trouvés\n(non réglable en ligne)" },
+            new() { Id = "fs_found", X = 580, Y = 320, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "Un PV trouvé\n(+ montant)" },
+            new() { Id = "fs_products", X = 570, Y = 470, W = 240, H = 100, Cat = ArchCategory.Pipeline, Label = "Sale API\nGET Products (sellable=true)" },
+            new() { Id = "fs_saleflow", X = 880, Y = 460, W = 300, H = 120, Cat = ArchCategory.Hub, Label = "Flux Sale API\n(Items: specificData=fineSettlement, fineId)", Detail = "api_sales_internal", DetailSelect = "as_produits" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "fs_eboutique", To = "fs_fraudapi", Points = Pts((240,200),(300,200)), Label = "n° PV, date de naissance, société", LabelX = 270, LabelY = 110, PinLabel = true },
+            new() { From = "fs_fraudapi", To = "fs_notfound", Points = Pts((340,250),(340,285),(130,285),(130,320)), Dashed = true, Label = "aucun PV", LabelX = 235, LabelY = 300, PinLabel = true },
+            new() { From = "fs_fraudapi", To = "fs_multiple", Points = Pts((410,250),(410,320)), Dashed = true, Label = "plusieurs PV", LabelX = 430, LabelY = 285, PinLabel = true },
+            new() { From = "fs_fraudapi", To = "fs_found", Points = Pts((480,250),(480,285),(690,285),(690,320)), Label = "un seul PV (+ montant)", LabelX = 600, LabelY = 300, PinLabel = true },
+            new() { From = "fs_found", To = "fs_products", Points = Pts((690,410),(690,470)) },
+            new() { From = "fs_products", To = "fs_saleflow", Points = Pts((810,520),(880,520)), Label = "produit FinePayment (même société que controleLineCompany)", LabelX = 845, LabelY = 430, PinLabel = true }
         }
     };
 
@@ -1396,6 +1431,7 @@ public static class ArchitectureData
         ["sil"] = BuildSil(),
         ["kubapay"] = BuildKubapay(),
         ["kubapay_export"] = BuildKubapayExport(),
+        ["fine_settlement"] = BuildFineSettlement(),
         ["analytic"] = BuildAnalytic(),
         ["cch"] = BuildCch(),
         ["wsvente"] = BuildWsVente(),
@@ -1563,7 +1599,7 @@ public static class ArchitectureData
         ["cch_glue"] = new() { Cat = ArchCategory.Integration, Title = "AWS Glue", Text = "Jobs ETL (cch_dimensions, cch_distributions_facts, cch_external_movements_sequences_facts, ezyness_fees...) qui chargent la répartition calculée dans Redshift, compte AWS de reporting séparé (Kubapay_Prod_Reporting)." },
         ["cch_redshift"] = new() { Cat = ArchCategory.Report, Title = "Redshift (reporting CCH)", Text = "Schéma cch_prod_reporting du cluster kp-prd-redshift-reporting -- confirmé partagé avec le schéma analytics d'Analytic et la base kubaview de KubaView (bases/schémas distincts, même cluster physique). Une partie des données CCH (schéma public) y arrive aussi par une intégration Zero-ETL directe, en plus de ce schéma alimenté par Glue." },
         ["cch_quicksight"] = new() { Cat = ArchCategory.Report, Title = "QuickSight (rapports CCH)", Text = "Tableaux de bord et jeux de données propres à CCH (répartition de recette par tenant, frais bancaires, transactions sans commande...), hébergés sur le compte QuickSight « kuba-reporting »." },
-        ["kp_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Text = "Deux rôles distincts : reçoit les ventes via WebHook (« Titan vente ») ; et sert d'interface fraude externe pour centraliser et valoriser les PV -- voir le cheminement PDC → Concentrateur → FLOW → S3 → Lambda ci-dessous. Titan n'est qu'un exemple : l'interface fraude est un composant backoffice externe interchangeable selon le projet (Oskar et Tigre en sont d'autres), et certains projets n'en utilisent aucune, se contentant d'exploiter les exports CSV manuellement (Excel, Sheet, outils maison...). Avec une interface, un PV doit être passé par elle (export puis réimport) avant de devenir réglable en billettique (TPV, eBoutique, DAT) ; sans interface, il est réglable dès son export, sans jamais être réimporté. Depuis l'itération CDK 2502, ce traitement est orchestré côté AWS (le composant historique « WS fraud » n'existe plus) ; flux couverts : exports Inspections / Fines / SettledFines, imports Fines / OffenderBase (base fraudeurs)." },
+        ["kp_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Detail = "fine_settlement", Text = "Deux rôles distincts : reçoit les ventes via WebHook (« Titan vente ») ; et sert d'interface fraude externe pour centraliser et valoriser les PV -- voir le cheminement PDC → Concentrateur → FLOW → S3 → Lambda ci-dessous. Titan n'est qu'un exemple : l'interface fraude est un composant backoffice externe interchangeable selon le projet (Oskar et Tigre en sont d'autres), et certains projets n'en utilisent aucune, se contentant d'exploiter les exports CSV manuellement (Excel, Sheet, outils maison...). Avec une interface, un PV doit être passé par elle (export puis réimport) avant de devenir réglable en billettique (TPV, eBoutique, DAT) ; sans interface, il est réglable dès son export, sans jamais être réimporté. Depuis l'itération CDK 2502, ce traitement est orchestré côté AWS (le composant historique « WS fraud » n'existe plus) ; flux couverts : exports Inspections / Fines / SettledFines, imports Fines / OffenderBase (base fraudeurs)." },
         ["kp_titan_pdc"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle) : émet le PV lors d'un contrôle. Point de départ du cheminement fraude, distinct du flux UD classique (pas de passage par UD Manager ni WebHook)." },
         ["kp_titan_concentrateur"] = new() { Cat = ArchCategory.Integration, Title = "Concentrateur public", Text = "Relais SFTP entre les équipements terrain (ici le PDC) et le Serveur FLOW. Comme le Serveur FLOW, ne fait aucun traitement métier -- seulement collecte/relais des fichiers (SyncBackPro)." },
         ["kp_titan_flow"] = new() { Cat = ArchCategory.Integration, Title = "Serveur FLOW", Text = "Relais SyncBackPro entre le Concentrateur public et S3 : collecte, injection, récupération et publication des fichiers, sans aucun traitement métier." },
@@ -1584,6 +1620,13 @@ public static class ArchitectureData
         ["kpe_generation"] = new() { Cat = ArchCategory.Hub, Title = "Génération quotidienne", Text = "Par flux, à une heure paramétrable : fichier CSV avec en-tête (séparateur « ; », UTF-8, saut de ligne LF), nommé <tenant>_<flux>_v<version>_<seq>_<date>.csv. Limité à 50 Mo ou 100 000 lignes (au-delà, plusieurs fichiers numérotés). Deux modes selon ce que permet le flux : complet (le dossier est vidé puis rechargé en entier) ou différentiel/incrémental (nouveautés depuis le dernier export -- date de modification pour un référentiel, date d'intégration pour du transactionnel). En cas d'échec, un rejeu est possible : la numérotation reprend alors après le dernier fichier généré. Alimenté par l'ensemble du système billettique -- aucun composant source unique n'est confirmé ici pour chaque domaine." },
         ["kpe_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 partenaire", Text = "Bucket S3 dédié au partenaire, par tenant_id. Fichiers conservés 30 jours. Pas de cloisonnement par société billettique : à la charge du partenaire." },
         ["kpe_partner"] = new() { Cat = ArchCategory.Partner, Title = "Partenaire", Text = "Importe les fichiers à sa discrétion (peut ignorer certains flux). Responsable de l'ordre d'intégration -- par numéro de séquence croissant dans le nom du fichier -- et donc de la cohérence des données qui en résulte." },
+        ["fs_eboutique"] = new() { Cat = ArchCategory.Source, Title = "eBoutique", Text = "Le client saisit le produit « amende », sa date de naissance et le numéro du PV qu'il souhaite régler en ligne." },
+        ["fs_fraudapi"] = new() { Cat = ArchCategory.Integration, Title = "Fraud API", Text = "Recherche le PV par numéro, date de naissance et identifiant de société (Get fines). Renvoie le ou les PV trouvés, chacun avec son fineId -- un PV n'est trouvable ici qu'une fois rendu réglable en billettique par l'interface fraude (Titan ou équivalent, voir le détail KubaPay)." },
+        ["fs_notfound"] = new() { Cat = ArchCategory.Fraud, Title = "Aucun PV trouvé", Text = "Aucun PV ne correspond aux critères saisis -- message d'erreur côté eBoutique." },
+        ["fs_multiple"] = new() { Cat = ArchCategory.Fraud, Title = "Plusieurs PV trouvés", Text = "Plusieurs PV correspondent aux critères saisis : ce cas n'est pas réglable en ligne." },
+        ["fs_found"] = new() { Cat = ArchCategory.Pipeline, Title = "Un PV trouvé", Text = "Un seul PV correspond : son identifiant (fineId) et son montant sont renvoyés, ce qui permet de poursuivre vers le paiement." },
+        ["fs_products"] = new() { Cat = ArchCategory.Pipeline, Title = "Sale API — Produits", Text = "Liste les produits vendables (GET Products, sellable=true) ; le client choisit un produit de type FinePayment appartenant à la même société que le PV (controleLineCompany). Si aucun produit de ce type n'existe pour cette société, le règlement en ligne n'est pas possible." },
+        ["fs_saleflow"] = new() { Cat = ArchCategory.Hub, Title = "Flux Sale API", Detail = "api_sales_internal", DetailSelect = "as_produits", Text = "Réutilise le flux standard de vente (panier → checkout → paiement → commande, voir le détail API Sales), avec un produit du panier portant une donnée spécifique (specificData=fineSettlement) reliée au fineId du PV à régler." },
 
         ["an_firehose"] = new() { Cat = ArchCategory.Integration, Title = "Kinesis Firehose", Text = "Un flux par type d'UD (Service, Stop, Validation, Inspection, Order...), alimenté en continu depuis l'archive UD Manager. Convertit les données en Parquet et les dépose sur S3." },
         ["an_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 (fichiers Parquet)", Text = "Fichiers Parquet déposés par tenant. Un job Glue distinct (« Jobs Glue JSON to Redshift ») existe aussi pour des fichiers JSON, pour d'autres cas d'intégration." },
