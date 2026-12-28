@@ -83,15 +83,36 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-                    <TextBlock Text="Tables" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
-                    <TextBlock
-                        Text="(cochez pour joindre)"
-                        Foreground="{StaticResource TextSecondaryBrush}"
-                        FontSize="11"
-                        Margin="8,0,0,0"
-                        VerticalAlignment="Center"/>
-                </StackPanel>
+                <Grid Grid.Row="0" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal">
+                        <TextBlock Text="Tables" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
+                        <TextBlock
+                            Text="(cochez pour joindre)"
+                            Foreground="{StaticResource TextSecondaryBrush}"
+                            FontSize="11"
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <Button
+                        Grid.Column="1"
+                        Width="26"
+                        Height="26"
+                        Padding="0"
+                        ToolTip="Modifier les libellés de valeurs (survol d'une colonne)"
+                        Click="OpenValueLabelsFile_Click">
+                        <Path
+                            Data="M3,12 L12,3 L19,3 L19,10 L10,19 L3,12 Z M15,7 A1.4,1.4 0 1 0 15,7.01"
+                            Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                            StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            Width="12" Height="12" Stretch="Uniform"/>
+                    </Button>
+                </Grid>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                     <ItemsControl x:Name="TablesItemsControl" ItemTemplate="{StaticResource TableRowTemplate}"/>
@@ -99,8 +120,7 @@
 
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
                     <Button Content="Recharger" Click="ReloadButton_Click" Margin="0,0,8,0"/>
-                    <Button Content="Ouvrir le lexique" Click="OpenCatalogFile_Click" Margin="0,0,8,0"/>
-                    <Button Content="Ouvrir les libellés de valeurs" Click="OpenValueLabelsFile_Click"/>
+                    <Button Content="Ouvrir le lexique" Click="OpenCatalogFile_Click"/>
                 </StackPanel>
             </Grid>
         </Border>
