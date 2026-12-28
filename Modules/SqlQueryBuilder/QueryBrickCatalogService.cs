@@ -69,6 +69,23 @@ public class QueryBrickCatalogService
             }
         };
 
+    // Added on an already migrated file by the Load() migration step below
+    // -- PAYE is NOT NULL, confirmed by the user: 0 = payé, 1 = non payé.
+    private static readonly QueryBrickDefinition ControlePaiementBrick =
+        new()
+        {
+            Id = "controle_paiement",
+            Name = "Paiement",
+            DataType = "controle",
+            Table = "T_CONTROLE",
+            Alias = "c",
+            Options = new List<BrickOptionDefinition>
+            {
+                new() { Label = "Payé (OK)", Condition = "c.PAYE = 0" },
+                new() { Label = "Non payé (KO)", Condition = "c.PAYE = 1" },
+            }
+        };
+
     // Oracle DATA_TYPE per column, confirmed against ALL_TAB_COLUMNS, for
     // every column of each DataType's base table. Drives the one generic
     // "Colonne : X" filter brick per column that Load() adds alongside the
@@ -136,7 +153,7 @@ public class QueryBrickCatalogService
     private static readonly Dictionary<string, HashSet<string>> ColumnsCoveredByCuratedBricks =
         new()
         {
-            ["controle"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "INFRACTION" },
+            ["controle"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "INFRACTION", "PAYE" },
         };
 
     private static List<TableColumnDefinition>
@@ -269,6 +286,14 @@ public class QueryBrickCatalogService
             if (oldInfractionBrickIndex >= 0)
             {
                 bricks[oldInfractionBrickIndex] = ControleResultatBrick;
+                needsRewrite = true;
+            }
+
+            // New brick added after the first options-based release -- an
+            // already migrated file doesn't have it yet.
+            if (!bricks.Any(b => string.Equals(b.Id, "controle_paiement", StringComparison.OrdinalIgnoreCase)))
+            {
+                bricks.Add(ControlePaiementBrick);
                 needsRewrite = true;
             }
 
@@ -535,6 +560,18 @@ public class QueryBrickCatalogService
               "options": [
                 { "label": "OK (sans infraction)", "condition": "(c.INFRACTION IS NULL OR c.INFRACTION = 0)" },
                 { "label": "KO (avec infraction)", "condition": "(c.INFRACTION IS NOT NULL AND c.INFRACTION <> 0)" }
+              ],
+              "parameters": []
+            },
+            {
+              "id": "controle_paiement",
+              "name": "Paiement",
+              "dataType": "controle",
+              "table": "T_CONTROLE",
+              "alias": "c",
+              "options": [
+                { "label": "Payé (OK)", "condition": "c.PAYE = 0" },
+                { "label": "Non payé (KO)", "condition": "c.PAYE = 1" }
               ],
               "parameters": []
             },
