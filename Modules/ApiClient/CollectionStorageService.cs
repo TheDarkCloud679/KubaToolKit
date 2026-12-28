@@ -850,12 +850,23 @@ public class CollectionStorageService
     // {{profile}} placeholder anywhere in the template -- a variable
     // value, or the Get Token request's URL/body/headers -- resolves
     // per-environment through the normal {{var}} substitution, with no
-    // templating logic needed here. Re-running this after editing the
-    // template updates the previously generated environment (matched by
+    // templating logic needed here.
+    //
+    // "baseName" is separate from the template's own Name on purpose: the
+    // template is typically one specific environment picked for its
+    // variable shape (e.g. "Grand Est Prod KubAPI"), which reads wrong
+    // once applied to every profile -- naming the result "{profile} --
+    // {baseName}", profile first, keeps the one thing that actually
+    // varies visible even in a narrow dropdown, instead of buried behind
+    // a long, now-inaccurate shared prefix.
+    //
+    // Re-running this after editing the template updates the previously
+    // generated environment (matched by the same "{profile} -- {baseName}"
     // name) in place instead of piling up "(2)", "(3)"... copies.
     public List<EnvironmentSet>
     CreateEnvironmentsPerProfile(
         EnvironmentSet template,
+        string baseName,
         IReadOnlyList<string> profiles,
         IReadOnlyList<EnvironmentSet> existingEnvironments)
     {
@@ -865,7 +876,7 @@ public class CollectionStorageService
 
         foreach (var profile in profiles)
         {
-            var name = $"{template.Name} ({profile})";
+            var name = $"{profile} — {baseName}";
 
             var variables =
                 template.Variables

@@ -12,6 +12,14 @@
         <TextBlock Text="Template environment" FontWeight="SemiBold" Margin="0,0,0,4"/>
         <ComboBox x:Name="TemplateCombo" Margin="0,0,0,14" DisplayMemberPath="Name"/>
 
+        <TextBlock Text="Base name" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <TextBox x:Name="BaseNameTextBox" Text="KubAPI" Margin="0,0,0,4"/>
+        <TextBlock
+            Text="Each generated environment is named &quot;{profile} — {base name}&quot;, profile first so it's still the visible part in a narrow dropdown -- the template's own name is only used to copy its variables, not as the name here."
+            TextWrapping="Wrap"
+            Opacity="0.75"
+            Margin="0,0,0,14"/>
+
         <TextBlock
             Text="One environment is created per AWS profile below, each with its own &quot;profile&quot; variable. Use {{profile}} anywhere in the template -- a variable value, or the Get Token request -- to have it resolve per environment (e.g. https://api.{{profile}}.kubapay.io)."
             TextWrapping="Wrap"

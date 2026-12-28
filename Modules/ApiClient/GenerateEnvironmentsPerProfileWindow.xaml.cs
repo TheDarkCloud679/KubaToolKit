@@ -57,6 +57,17 @@ public partial class GenerateEnvironmentsPerProfileWindow
             return;
         }
 
+        var baseName = BaseNameTextBox.Text.Trim();
+
+        if (string.IsNullOrWhiteSpace(baseName))
+        {
+            AppMessageBox.Show(
+                "Enter a base name first.",
+                "Generate per profile");
+
+            return;
+        }
+
         if (ProfilesList.ItemsSource is not List<string> profiles
             || profiles.Count == 0)
         {
@@ -70,6 +81,7 @@ public partial class GenerateEnvironmentsPerProfileWindow
         CreatedOrUpdatedEnvironments.AddRange(
             _storage.CreateEnvironmentsPerProfile(
                 template,
+                baseName,
                 profiles,
                 _existingEnvironments));
 
