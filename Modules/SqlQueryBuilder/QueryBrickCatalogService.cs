@@ -41,11 +41,78 @@ public class QueryBrickCatalogService
     private static readonly List<DataTypeDefinition> DefaultDataTypes =
         new()
         {
-            new DataTypeDefinition { Id = "controle", Label = "Contrôle" },
-            new DataTypeDefinition { Id = "session", Label = "Session" },
-            new DataTypeDefinition { Id = "vente", Label = "Vente" },
-            new DataTypeDefinition { Id = "validation", Label = "Validation (passage carte)" },
+            new DataTypeDefinition { Id = "controle", Label = "Contrôle", Table = "T_CONTROLE", Alias = "c" },
+            new DataTypeDefinition { Id = "session", Label = "Session", Table = "T_SESSION", Alias = "s" },
+            new DataTypeDefinition { Id = "vente", Label = "Vente", Table = "T_VENTE", Alias = "v" },
+            new DataTypeDefinition { Id = "validation", Label = "Validation (passage carte)", Table = "T_TRANSACTION_DELO", Alias = "t" },
         };
+
+    // Oracle DATA_TYPE per column, confirmed against ALL_TAB_COLUMNS, for
+    // every column of each DataType's base table. Drives the one generic
+    // "Colonne : X" filter brick per column that Load() adds alongside the
+    // hand-curated ones (see BuildColumnBricks) -- BLOB/unsupported columns
+    // (none in these four tables today) are left out rather than guessed
+    // into a broken equality filter.
+    private static readonly Dictionary<string, List<TableColumnDefinition>> DefaultColumnsByDataType =
+        new()
+        {
+            ["controle"] = Columns(
+                ("CODE_CONTROLE", "NUMBER"), ("CODE_LOCALISATION", "NUMBER"), ("CODERESULTAT", "NUMBER"),
+                ("NUMEROCARTE", "NUMBER"), ("TYPECONTROL", "NUMBER"), ("INFRACTION", "NUMBER"),
+                ("MOTIF", "NUMBER"), ("NUMINFRACTION", "NUMBER"), ("CODE_TITRE", "NUMBER"),
+                ("ID_TYPE_CARTE", "NUMBER"), ("ID_SOCIETE", "NUMBER"), ("SERIALPRDT", "NUMBER"),
+                ("NBPASS", "NUMBER"), ("DATE_CTL", "DATE"), ("ID_SOCIETE_SESSION", "NUMBER"),
+                ("ID_SOCIETE_LIGNE", "NUMBER"), ("COMPTEUR_TRANSACTION", "NUMBER"), ("NUM_EQUIPEMENT", "NUMBER"),
+                ("SYSTEMCODE", "NUMBER"), ("CODE_RESEAU", "NUMBER"), ("PAYE", "NUMBER"),
+                ("MODE_REGLEMENT", "NUMBER"), ("MONTANT_PV", "NUMBER"), ("MODIFIE", "NUMBER"),
+                ("FG_EXPORT", "NUMBER"), ("DT_AUTOLASTCHANGE", "DATE")),
+
+            ["session"] = Columns(
+                ("CODE_SESSION", "NUMBER"), ("HEURE_DATE_OUV", "DATE"), ("HEURE_DATE_FER", "DATE"),
+                ("ID_UTILISATEUR", "NUMBER"), ("CODE_EQUIPEMENT", "NUMBER"), ("CAISSE", "NUMBER"),
+                ("ANNULE", "NUMBER"), ("CLEDEVISE", "NUMBER"), ("MODIFIE", "NUMBER"),
+                ("TYPESESSION", "NUMBER"), ("ID_SOCIETE", "NUMBER"), ("NUM_SERV", "NUMBER"),
+                ("NUM_SESS", "NUMBER"), ("ID_DOMAINE", "NUMBER"), ("ID_VERSION_GT", "NUMBER"),
+                ("FILE_NAME", "NVARCHAR2"), ("ID_VERSION_CRD", "NUMBER"), ("MODE_SESS_OPEN", "NUMBER"),
+                ("MODE_SESS_CLOSE", "NUMBER"), ("DATA_IMPORTE", "NUMBER"), ("MODE_TRANSPORT", "NUMBER"),
+                ("NIVEAU_POLLUTION", "NUMBER"), ("CODE_EQUIPE", "NUMBER"), ("DATE_INTEGRATION", "DATE"),
+                ("P_WEEK_53", "NUMBER"), ("P_WEEK_106", "NUMBER"), ("BLOCK_ID", "NUMBER"),
+                ("ID_UTILISATEUR2", "NUMBER"), ("ID_SOCIETE2", "NUMBER"), ("LOCALISATION", "NUMBER"),
+                ("CO_EQUIPEMENT", "NUMBER"), ("CO_LOCALISATION", "NUMBER"), ("ID_SYSTEM_CODE", "NUMBER"),
+                ("CO_SERVICE_EXTERNAL_NAME", "NVARCHAR2"), ("NU_TURNOVER", "NUMBER"), ("DT_AUTOLASTCHANGE", "DATE")),
+
+            ["vente"] = Columns(
+                ("ID_VENTE", "NUMBER"), ("ID_LOCALISATION_TRF", "NUMBER"), ("ID_CLASSE_LOCALISATION", "NUMBER"),
+                ("ID_CLASSE_PRODUIT", "NUMBER"), ("ID_PRODUIT", "NUMBER"), ("DATE_AFFECTATION", "DATE"),
+                ("SIGNATURE", "NUMBER")),
+
+            ["validation"] = Columns(
+                ("CODE_TRANSACTION_DELO", "NUMBER"), ("CODE_SESSION", "NUMBER"), ("CODE_PRODUIT", "NUMBER"),
+                ("CODE_TYPE_TRANSACTION", "NUMBER"), ("NBRE_PASS", "NUMBER"), ("CLEDEVISE", "NUMBER"),
+                ("DEST", "NUMBER"), ("NUM_SERIE", "NUMBER"), ("MODIFIE", "NUMBER"),
+                ("CHRONOLOGIE", "NUMBER"), ("ID_TYPE_CARTE", "NUMBER"), ("ID_SOCIETE", "NUMBER"),
+                ("SERIALPRDT", "NUMBER"), ("DEBIT_PMT", "NUMBER"), ("DEBIT_UNITE", "NUMBER"),
+                ("DEBIT_SECTION", "NUMBER"), ("ID_SOCIETE_AT", "NUMBER"), ("ID_SOCIETE_SESSION", "NUMBER"),
+                ("ID_SOCIETE_MISSION", "NUMBER"), ("DFV_PRODUIT", "NUMBER"), ("SOLDE_RESTANT", "NUMBER"),
+                ("STATUS_CARTE", "NUMBER"), ("ID_COMMERCIAL", "NUMBER"), ("COMPTEUR_TRANSACTION", "NUMBER"),
+                ("CODE_RESEAU", "NUMBER"), ("NUM_POOLING", "NUMBER"), ("AGENT_VENTE", "NUMBER"),
+                ("NUM_EQUIPEMENT", "NUMBER"), ("SYSTEMCODE", "NUMBER"), ("NIVEAU_CORRESPONDANCE", "NUMBER"),
+                ("DT_AUTOLASTCHANGE", "DATE"), ("LB_PRODUCT_LABEL", "NVARCHAR2")),
+        };
+
+    // Oracle types this service knows how to turn into a safe, correctly
+    // quoted equality (or day-range, for dates) filter. Anything else --
+    // BLOB in particular -- is left out of the generated columns rather than
+    // guessed into a broken filter.
+    private static readonly HashSet<string> UnsupportedColumnTypes =
+        new(StringComparer.OrdinalIgnoreCase) { "BLOB", "CLOB", "RAW", "LONG RAW" };
+
+    private static List<TableColumnDefinition>
+    Columns(
+        params (string Name, string Type)[] columns) =>
+        columns
+            .Select(c => new TableColumnDefinition { Name = c.Name, Type = c.Type })
+            .ToList();
 
     public string? LastError { get; private set; }
 
@@ -108,6 +175,28 @@ public class QueryBrickCatalogService
 
             var needsRewrite = !hasDataTypes;
 
+            // A file upgraded by the previous release (v4.5.1) already has
+            // "dataTypes", but without Table/Alias (added since) -- backfill
+            // those too, from the well-known defaults, matched by Id.
+            foreach (var dataType in dataTypes)
+            {
+                if (!string.IsNullOrWhiteSpace(dataType.Table))
+                {
+                    continue;
+                }
+
+                var defaultDataType =
+                    DefaultDataTypes.FirstOrDefault(
+                        d => string.Equals(d.Id, dataType.Id, StringComparison.OrdinalIgnoreCase));
+
+                if (defaultDataType != null)
+                {
+                    dataType.Table = defaultDataType.Table;
+                    dataType.Alias = defaultDataType.Alias;
+                    needsRewrite = true;
+                }
+            }
+
             foreach (var brick in bricks)
             {
                 if (!string.IsNullOrWhiteSpace(brick.DataType))
@@ -126,9 +215,41 @@ public class QueryBrickCatalogService
                 }
             }
 
+            var hasColumns = document.RootElement.TryGetProperty("columns", out var columnsElement);
+
+            var columnsByDataType =
+                hasColumns
+                    ? JsonSerializer.Deserialize<Dictionary<string, List<TableColumnDefinition>>>(columnsElement.GetRawText())
+                        ?? new Dictionary<string, List<TableColumnDefinition>>()
+                    : new Dictionary<string, List<TableColumnDefinition>>();
+
+            foreach (var dataType in dataTypes)
+            {
+                if (columnsByDataType.ContainsKey(dataType.Id))
+                {
+                    continue;
+                }
+
+                if (DefaultColumnsByDataType.TryGetValue(dataType.Id, out var defaultColumns))
+                {
+                    columnsByDataType[dataType.Id] = defaultColumns;
+                    needsRewrite = true;
+                }
+            }
+
             if (needsRewrite)
             {
-                TryWriteUpgradedFile(document, dataTypes, bricks);
+                TryWriteUpgradedFile(document, dataTypes, bricks, columnsByDataType);
+            }
+
+            foreach (var dataType in dataTypes)
+            {
+                if (!columnsByDataType.TryGetValue(dataType.Id, out var columns))
+                {
+                    continue;
+                }
+
+                bricks.AddRange(BuildColumnBricks(dataType, columns));
             }
 
             return new QueryBrickCatalog
@@ -147,6 +268,75 @@ public class QueryBrickCatalogService
         }
     }
 
+    // One generic "Colonne : X" brick per column of a DataType's base table
+    // -- these are generated fresh on every Load() from "columns" rather
+    // than stored in the file's own "bricks" array, so that array stays
+    // focused on hand-curated, named business rules.
+    private static List<QueryBrickDefinition>
+    BuildColumnBricks(
+        DataTypeDefinition dataType,
+        List<TableColumnDefinition> columns)
+    {
+        var result = new List<QueryBrickDefinition>();
+
+        foreach (var column in columns)
+        {
+            if (UnsupportedColumnTypes.Contains(column.Type))
+            {
+                continue;
+            }
+
+            var parameterName = $"col_{column.Name}";
+            var qualifiedColumn = $"{dataType.Alias}.{column.Name}";
+
+            string condition;
+            string label;
+            string example;
+
+            if (string.Equals(column.Type, "DATE", StringComparison.OrdinalIgnoreCase))
+            {
+                condition =
+                    $"{qualifiedColumn} >= DATE '{{{{{parameterName}}}}}' AND {qualifiedColumn} < DATE '{{{{{parameterName}}}}}' + 1";
+                label = $"{column.Name} -- jour (AAAA-MM-JJ)";
+                example = "2026-10-16";
+            }
+            else if (string.Equals(column.Type, "NUMBER", StringComparison.OrdinalIgnoreCase))
+            {
+                condition = $"{qualifiedColumn} = {{{{{parameterName}}}}}";
+                label = column.Name;
+                example = "123";
+            }
+            else
+            {
+                condition = $"{qualifiedColumn} = '{{{{{parameterName}}}}}'";
+                label = column.Name;
+                example = "texte";
+            }
+
+            result.Add(
+                new QueryBrickDefinition
+                {
+                    Id = $"col_{dataType.Table}_{column.Name}",
+                    Name = $"Colonne : {column.Name}",
+                    DataType = dataType.Id,
+                    Table = dataType.Table,
+                    Alias = dataType.Alias,
+                    Condition = condition,
+                    Parameters = new List<BrickParameterDefinition>
+                    {
+                        new BrickParameterDefinition
+                        {
+                            Name = parameterName,
+                            Label = label,
+                            Example = example
+                        }
+                    }
+                });
+        }
+
+        return result;
+    }
+
     // Best effort -- if this fails, the in-memory catalog (already backfilled
     // above) is still usable for this run; the file just gets re-upgraded
     // again on the next Load().
@@ -154,7 +344,8 @@ public class QueryBrickCatalogService
     TryWriteUpgradedFile(
         JsonDocument original,
         List<DataTypeDefinition> dataTypes,
-        List<QueryBrickDefinition> bricks)
+        List<QueryBrickDefinition> bricks,
+        Dictionary<string, List<TableColumnDefinition>> columnsByDataType)
     {
         try
         {
@@ -166,6 +357,7 @@ public class QueryBrickCatalogService
             }
 
             root["dataTypes"] = JsonSerializer.SerializeToNode(dataTypes, SerializerOptions);
+            root["columns"] = JsonSerializer.SerializeToNode(columnsByDataType, SerializerOptions);
             root["bricks"] = JsonSerializer.SerializeToNode(bricks, SerializerOptions);
 
             File.WriteAllText(CatalogFile, root.ToJsonString(SerializerOptions));
@@ -191,16 +383,81 @@ public class QueryBrickCatalogService
     //     T_SESSION on CODE_SESSION, which is what validation_delo_date needs
     //     for its date filter; T_TRANSACTION has no such FK and no date
     //     column of its own, so a date filter for it isn't possible yet.
+    //
+    // "columns" below (one entry per DataType) is what Load() turns into a
+    // generic "Colonne : X" filter per column (see BuildColumnBricks) -- it's
+    // confirmed against ALL_TAB_COLUMNS, same as everything else here.
     private const string SeedContent =
         """
         {
-          "_comment": "Une brique = une condition nommée et réutilisable sur UNE table de base, rangée sous un dataType (le premier niveau du sélecteur : Contrôle, Session...). Plusieurs briques du même dataType se combinent en ET (voir SqlQueryComposer). Une brique peut avoir un \"join\" vers une table liée dont sa condition a besoin (ex : T_DETAIL_CONTROLE pour un matricule agent) -- plusieurs briques sélectionnées ensemble doivent rester sur la MÊME table de base. {{nom}} dans condition est remplacé par la valeur du paramètre du même nom. Ajoutez vos propres briques/dataTypes ici une fois confirmés contre le vrai schéma -- ne jamais deviner une colonne ou un code. Cette clé _comment est ignorée.",
+          "_comment": "Une brique = une condition nommée et réutilisable sur UNE table de base, rangée sous un dataType (le premier niveau du sélecteur : Contrôle, Session...). Plusieurs briques du même dataType se combinent en ET (voir SqlQueryComposer). Une brique peut avoir un \"join\" vers une table liée dont sa condition a besoin (ex : T_DETAIL_CONTROLE pour un matricule agent) -- plusieurs briques sélectionnées ensemble doivent rester sur la MÊME table de base. {{nom}} dans condition est remplacé par la valeur du paramètre du même nom. \"columns\" liste, pour chaque dataType, les colonnes de sa table -- un filtre générique \"Colonne : X\" est généré automatiquement pour chacune (voir QueryBrickCatalogService.BuildColumnBricks), inutile de les dupliquer dans \"bricks\". Ajoutez vos propres briques/dataTypes/columns ici une fois confirmés contre le vrai schéma -- ne jamais deviner une colonne ou un code. Cette clé _comment est ignorée.",
           "dataTypes": [
-            { "id": "controle", "label": "Contrôle" },
-            { "id": "session", "label": "Session" },
-            { "id": "vente", "label": "Vente" },
-            { "id": "validation", "label": "Validation (passage carte)" }
+            { "id": "controle", "label": "Contrôle", "table": "T_CONTROLE", "alias": "c" },
+            { "id": "session", "label": "Session", "table": "T_SESSION", "alias": "s" },
+            { "id": "vente", "label": "Vente", "table": "T_VENTE", "alias": "v" },
+            { "id": "validation", "label": "Validation (passage carte)", "table": "T_TRANSACTION_DELO", "alias": "t" }
           ],
+          "columns": {
+            "controle": [
+              { "name": "CODE_CONTROLE", "type": "NUMBER" }, { "name": "CODE_LOCALISATION", "type": "NUMBER" },
+              { "name": "CODERESULTAT", "type": "NUMBER" }, { "name": "NUMEROCARTE", "type": "NUMBER" },
+              { "name": "TYPECONTROL", "type": "NUMBER" }, { "name": "INFRACTION", "type": "NUMBER" },
+              { "name": "MOTIF", "type": "NUMBER" }, { "name": "NUMINFRACTION", "type": "NUMBER" },
+              { "name": "CODE_TITRE", "type": "NUMBER" }, { "name": "ID_TYPE_CARTE", "type": "NUMBER" },
+              { "name": "ID_SOCIETE", "type": "NUMBER" }, { "name": "SERIALPRDT", "type": "NUMBER" },
+              { "name": "NBPASS", "type": "NUMBER" }, { "name": "DATE_CTL", "type": "DATE" },
+              { "name": "ID_SOCIETE_SESSION", "type": "NUMBER" }, { "name": "ID_SOCIETE_LIGNE", "type": "NUMBER" },
+              { "name": "COMPTEUR_TRANSACTION", "type": "NUMBER" }, { "name": "NUM_EQUIPEMENT", "type": "NUMBER" },
+              { "name": "SYSTEMCODE", "type": "NUMBER" }, { "name": "CODE_RESEAU", "type": "NUMBER" },
+              { "name": "PAYE", "type": "NUMBER" }, { "name": "MODE_REGLEMENT", "type": "NUMBER" },
+              { "name": "MONTANT_PV", "type": "NUMBER" }, { "name": "MODIFIE", "type": "NUMBER" },
+              { "name": "FG_EXPORT", "type": "NUMBER" }, { "name": "DT_AUTOLASTCHANGE", "type": "DATE" }
+            ],
+            "session": [
+              { "name": "CODE_SESSION", "type": "NUMBER" }, { "name": "HEURE_DATE_OUV", "type": "DATE" },
+              { "name": "HEURE_DATE_FER", "type": "DATE" }, { "name": "ID_UTILISATEUR", "type": "NUMBER" },
+              { "name": "CODE_EQUIPEMENT", "type": "NUMBER" }, { "name": "CAISSE", "type": "NUMBER" },
+              { "name": "ANNULE", "type": "NUMBER" }, { "name": "CLEDEVISE", "type": "NUMBER" },
+              { "name": "MODIFIE", "type": "NUMBER" }, { "name": "TYPESESSION", "type": "NUMBER" },
+              { "name": "ID_SOCIETE", "type": "NUMBER" }, { "name": "NUM_SERV", "type": "NUMBER" },
+              { "name": "NUM_SESS", "type": "NUMBER" }, { "name": "ID_DOMAINE", "type": "NUMBER" },
+              { "name": "ID_VERSION_GT", "type": "NUMBER" }, { "name": "FILE_NAME", "type": "NVARCHAR2" },
+              { "name": "ID_VERSION_CRD", "type": "NUMBER" }, { "name": "MODE_SESS_OPEN", "type": "NUMBER" },
+              { "name": "MODE_SESS_CLOSE", "type": "NUMBER" }, { "name": "DATA_IMPORTE", "type": "NUMBER" },
+              { "name": "MODE_TRANSPORT", "type": "NUMBER" }, { "name": "NIVEAU_POLLUTION", "type": "NUMBER" },
+              { "name": "CODE_EQUIPE", "type": "NUMBER" }, { "name": "DATE_INTEGRATION", "type": "DATE" },
+              { "name": "P_WEEK_53", "type": "NUMBER" }, { "name": "P_WEEK_106", "type": "NUMBER" },
+              { "name": "BLOCK_ID", "type": "NUMBER" }, { "name": "ID_UTILISATEUR2", "type": "NUMBER" },
+              { "name": "ID_SOCIETE2", "type": "NUMBER" }, { "name": "LOCALISATION", "type": "NUMBER" },
+              { "name": "CO_EQUIPEMENT", "type": "NUMBER" }, { "name": "CO_LOCALISATION", "type": "NUMBER" },
+              { "name": "ID_SYSTEM_CODE", "type": "NUMBER" }, { "name": "CO_SERVICE_EXTERNAL_NAME", "type": "NVARCHAR2" },
+              { "name": "NU_TURNOVER", "type": "NUMBER" }, { "name": "DT_AUTOLASTCHANGE", "type": "DATE" }
+            ],
+            "vente": [
+              { "name": "ID_VENTE", "type": "NUMBER" }, { "name": "ID_LOCALISATION_TRF", "type": "NUMBER" },
+              { "name": "ID_CLASSE_LOCALISATION", "type": "NUMBER" }, { "name": "ID_CLASSE_PRODUIT", "type": "NUMBER" },
+              { "name": "ID_PRODUIT", "type": "NUMBER" }, { "name": "DATE_AFFECTATION", "type": "DATE" },
+              { "name": "SIGNATURE", "type": "NUMBER" }
+            ],
+            "validation": [
+              { "name": "CODE_TRANSACTION_DELO", "type": "NUMBER" }, { "name": "CODE_SESSION", "type": "NUMBER" },
+              { "name": "CODE_PRODUIT", "type": "NUMBER" }, { "name": "CODE_TYPE_TRANSACTION", "type": "NUMBER" },
+              { "name": "NBRE_PASS", "type": "NUMBER" }, { "name": "CLEDEVISE", "type": "NUMBER" },
+              { "name": "DEST", "type": "NUMBER" }, { "name": "NUM_SERIE", "type": "NUMBER" },
+              { "name": "MODIFIE", "type": "NUMBER" }, { "name": "CHRONOLOGIE", "type": "NUMBER" },
+              { "name": "ID_TYPE_CARTE", "type": "NUMBER" }, { "name": "ID_SOCIETE", "type": "NUMBER" },
+              { "name": "SERIALPRDT", "type": "NUMBER" }, { "name": "DEBIT_PMT", "type": "NUMBER" },
+              { "name": "DEBIT_UNITE", "type": "NUMBER" }, { "name": "DEBIT_SECTION", "type": "NUMBER" },
+              { "name": "ID_SOCIETE_AT", "type": "NUMBER" }, { "name": "ID_SOCIETE_SESSION", "type": "NUMBER" },
+              { "name": "ID_SOCIETE_MISSION", "type": "NUMBER" }, { "name": "DFV_PRODUIT", "type": "NUMBER" },
+              { "name": "SOLDE_RESTANT", "type": "NUMBER" }, { "name": "STATUS_CARTE", "type": "NUMBER" },
+              { "name": "ID_COMMERCIAL", "type": "NUMBER" }, { "name": "COMPTEUR_TRANSACTION", "type": "NUMBER" },
+              { "name": "CODE_RESEAU", "type": "NUMBER" }, { "name": "NUM_POOLING", "type": "NUMBER" },
+              { "name": "AGENT_VENTE", "type": "NUMBER" }, { "name": "NUM_EQUIPEMENT", "type": "NUMBER" },
+              { "name": "SYSTEMCODE", "type": "NUMBER" }, { "name": "NIVEAU_CORRESPONDANCE", "type": "NUMBER" },
+              { "name": "DT_AUTOLASTCHANGE", "type": "DATE" }, { "name": "LB_PRODUCT_LABEL", "type": "NVARCHAR2" }
+            ]
+          },
           "bricks": [
             {
               "id": "controle_sans_infraction",

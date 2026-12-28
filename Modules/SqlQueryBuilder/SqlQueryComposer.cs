@@ -91,7 +91,11 @@ public static class SqlQueryComposer
                     };
                 }
 
-                condition = condition.Replace("{{" + parameter.Name + "}}", value);
+                // Doubling any embedded single quote keeps a value like
+                // O'Brien from breaking a condition that wraps the token in
+                // SQL string literal quotes; harmless for a plain numeric or
+                // date value, which never contains one.
+                condition = condition.Replace("{{" + parameter.Name + "}}", value.Replace("'", "''"));
             }
 
             conditions.Add(condition);
