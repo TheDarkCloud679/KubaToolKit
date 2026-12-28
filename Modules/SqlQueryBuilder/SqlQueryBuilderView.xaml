@@ -81,7 +81,7 @@
                     <StackPanel>
                         <Expander
                             Header="Requêtes enregistrées"
-                            IsExpanded="True"
+                            IsExpanded="False"
                             Margin="0,0,0,10">
                             <ItemsControl
                                 x:Name="CuratedBricksItemsControl"
