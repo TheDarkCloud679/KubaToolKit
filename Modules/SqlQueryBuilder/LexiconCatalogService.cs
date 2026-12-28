@@ -101,6 +101,28 @@ public class LexiconCatalogService
                 ["29"] = "Carte bancaire en erreur",
                 ["30"] = "Ticket préjudice",
             },
+            ["T_SESSION_TOTAL.ID_MOYEN_PAIEMENT"] = new()
+            {
+                ["0"] = "Autre",
+                ["1"] = "Espèces",
+                ["2"] = "Chèque",
+                ["3"] = "Carte bancaire",
+                ["4"] = "Bon",
+                ["5"] = "Prélèvement automatique",
+                ["6"] = "Chèque transport",
+                ["7"] = "Chèque service",
+                ["8"] = "Offert",
+                ["9"] = "A facturer",
+                ["16"] = "Bon de caisse",
+                ["17"] = "Bon d'échange",
+                ["18"] = "Bon voyage",
+                ["19"] = "Bon de réduction",
+                ["20"] = "Versement préalable",
+                ["21"] = "Débit PME",
+                ["22"] = "Télé règlement",
+                ["29"] = "Carte bancaire en erreur",
+                ["30"] = "Ticket préjudice",
+            },
             ["T_SESSION.ID_DOMAINE"] = new()
             {
                 ["0"] = "Validation",
@@ -406,7 +428,10 @@ public class LexiconCatalogService
                 { "name": "FG_EXPORT", "type": "NUMBER", "description": "Exporté" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
               ],
-              "links": []
+              "links": [
+                { "targetId": "localisation", "on": "c.CODE_LOCALISATION = l.CODE_LOCALISATION", "description": "Localisation", "confirmedForeignKey": true },
+                { "targetId": "system_code", "on": "c.SYSTEMCODE = sc.ID_SYSTEM_CODE", "description": "Code système", "confirmedForeignKey": true }
+              ]
             },
             {
               "id": "detail_controle",
@@ -504,7 +529,8 @@ public class LexiconCatalogService
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
               ],
               "links": [
-                { "targetId": "utilisateurs", "on": "s.ID_UTILISATEUR = u.ID_UTILISATEUR", "description": "Agent (lien par nom, pas de FK)", "confirmedForeignKey": false }
+                { "targetId": "utilisateurs", "on": "s.ID_UTILISATEUR = u.ID_UTILISATEUR", "description": "Agent", "confirmedForeignKey": true },
+                { "targetId": "system_code", "on": "s.ID_SYSTEM_CODE = sc.ID_SYSTEM_CODE", "description": "Code système", "confirmedForeignKey": true }
               ]
             },
             {
@@ -525,13 +551,15 @@ public class LexiconCatalogService
                 { "name": "ACTIF", "type": "NUMBER", "description": "Compte actif" },
                 { "name": "CONNECTE", "type": "NUMBER", "description": "Connecté" }
               ],
-              "links": []
+              "links": [
+                { "targetId": "societe", "on": "u.ID_SOCIETE = so.ID_SOCIETE", "description": "Société", "confirmedForeignKey": true }
+              ]
             },
             {
               "id": "vente",
               "table": "T_VENTE",
               "alias": "v",
-              "description": "Vente (table incertaine -- voir T_CUMUL_VENTE)",
+              "description": "Vente (table incertaine -- voir T_CUMUL_VENTE et T_FACTURE)",
               "columns": [
                 { "name": "ID_VENTE", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "ID_LOCALISATION_TRF", "type": "NUMBER", "description": "Localisation tarif" },
@@ -583,8 +611,183 @@ public class LexiconCatalogService
                 { "name": "LB_PRODUCT_LABEL", "type": "NVARCHAR2", "description": "Libellé produit" }
               ],
               "links": [
-                { "targetId": "session", "on": "t.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
+                { "targetId": "session", "on": "t.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true },
+                { "targetId": "system_code", "on": "t.SYSTEMCODE = sc.ID_SYSTEM_CODE", "description": "Code système", "confirmedForeignKey": true }
               ]
+            },
+            {
+              "id": "facture",
+              "table": "T_FACTURE",
+              "alias": "f",
+              "description": "Vente (facture)",
+              "columns": [
+                { "name": "ID_FACTURE", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "NUMERO_FACTURE", "type": "NUMBER", "description": "N° facture" },
+                { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
+                { "name": "CLEDEVISE", "type": "NUMBER", "description": "Clé devise" },
+                { "name": "DEBIT", "type": "NUMBER", "description": "Montant débité" },
+                { "name": "DATE_FACTURE", "type": "DATE", "description": "Date facture" },
+                { "name": "ID_PAYEUR", "type": "NUMBER", "description": "Payeur" },
+                { "name": "MODIFIE", "type": "NUMBER", "description": "Modifié" },
+                { "name": "DUREE_VENTE", "type": "NUMBER", "description": "Durée vente" },
+                { "name": "DATE_INTEGRATION", "type": "DATE", "description": "Date intégration" },
+                { "name": "P_WEEK_53", "type": "NUMBER", "description": "Semaine 53" },
+                { "name": "RAPPORT_TEMPS", "type": "NUMBER", "description": "Rapport temps" },
+                { "name": "NU_TURNOVER", "type": "NUMBER", "description": "Chiffre d'affaires" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" },
+                { "name": "LB_RECEIPT_UNIQUE_ID", "type": "NVARCHAR2", "description": "Identifiant unique reçu" },
+                { "name": "NU_TOTAL_VAT_AMOUNT", "type": "NUMBER", "description": "Montant TVA total" },
+                { "name": "CO_SHOPPINGCART_HASH", "type": "NVARCHAR2", "description": "Hash panier" }
+              ],
+              "links": [
+                { "targetId": "session", "on": "f.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "cumul_controle",
+              "table": "T_CUMUL_CONTROLE",
+              "alias": "cc",
+              "description": "Cumul contrôle (par session)",
+              "columns": [
+                { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
+                { "name": "TYPECONTROL", "type": "NUMBER", "description": "Type de contrôle" },
+                { "name": "CODERESULTAT", "type": "NUMBER", "description": "Code résultat" },
+                { "name": "LIGNE", "type": "NUMBER", "description": "Ligne" },
+                { "name": "ID_SOCIETE", "type": "NUMBER", "description": "Société" },
+                { "name": "NBRE_PASS", "type": "NUMBER", "description": "Nombre de passages" },
+                { "name": "MODIFIE", "type": "NUMBER", "description": "Modifié" }
+              ],
+              "links": [
+                { "targetId": "session", "on": "cc.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "cumul_vente",
+              "table": "T_CUMUL_VENTE",
+              "alias": "cv",
+              "description": "Cumul vente (par session)",
+              "columns": [
+                { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
+                { "name": "CODE_TYPE_OPERATION", "type": "NUMBER", "description": "Type d'opération" },
+                { "name": "CLEDEVISE", "type": "NUMBER", "description": "Clé devise" },
+                { "name": "ID_SOCIETE_PRODUIT", "type": "NUMBER", "description": "Société produit" },
+                { "name": "NBRE_PASS", "type": "NUMBER", "description": "Nombre de passages" },
+                { "name": "PRIX", "type": "NUMBER", "description": "Prix" },
+                { "name": "QUANTITE", "type": "NUMBER", "description": "Quantité" },
+                { "name": "P_WEEK_53", "type": "NUMBER", "description": "Semaine 53" },
+                { "name": "MODIFIE", "type": "NUMBER", "description": "Modifié" }
+              ],
+              "links": [
+                { "targetId": "session", "on": "cv.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "mission",
+              "table": "T_MISSION",
+              "alias": "m",
+              "description": "Mission (course embarquée)",
+              "columns": [
+                { "name": "CODE_MIS", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
+                { "name": "NUM_MISS", "type": "NUMBER", "description": "N° mission" },
+                { "name": "NUM_LIG", "type": "NUMBER", "description": "N° ligne" },
+                { "name": "SENS", "type": "NUMBER", "description": "Sens" },
+                { "name": "HEURE_OUV", "type": "DATE", "description": "Heure ouverture" },
+                { "name": "HEURE_FER", "type": "DATE", "description": "Heure fermeture" },
+                { "name": "MODIFIE", "type": "NUMBER", "description": "Modifié" },
+                { "name": "ID_SOCIETE", "type": "NUMBER", "description": "Société" },
+                { "name": "NUM_CHAINAGE_SAE", "type": "NUMBER", "description": "N° chaînage SAE" },
+                { "name": "NUMERO_SAE", "type": "NUMBER", "description": "N° SAE" },
+                { "name": "NUM_SERVICE_MATERIEL_SAE", "type": "NVARCHAR2", "description": "N° service matériel SAE" },
+                { "name": "P_WEEK_53", "type": "NUMBER", "description": "Semaine 53" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ],
+              "links": [
+                { "targetId": "session", "on": "m.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "session_total",
+              "table": "T_SESSION_TOTAL",
+              "alias": "st",
+              "description": "Totaux session (par moyen de paiement)",
+              "columns": [
+                { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
+                { "name": "ID_MOYEN_PAIEMENT", "type": "NUMBER", "description": "Moyen de paiement (T_MOYEN_PAIEMENT)" },
+                { "name": "TOTAL_PRECEDENT", "type": "NUMBER", "description": "Total précédent" },
+                { "name": "TOTAL_COURANT", "type": "NUMBER", "description": "Total courant" }
+              ],
+              "links": [
+                { "targetId": "session", "on": "st.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "localisation",
+              "table": "T_LOCALISATION",
+              "alias": "l",
+              "description": "Localisation (arrêt du contrôle/session)",
+              "columns": [
+                { "name": "CODE_LOCALISATION", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "CODE_SESSION", "type": "NUMBER", "description": "Session (FK)" },
+                { "name": "DATE_LOCALISATION", "type": "DATE", "description": "Date localisation" },
+                { "name": "ID_SOCIETE", "type": "NUMBER", "description": "Société" },
+                { "name": "VEHICULE", "type": "NUMBER", "description": "N° véhicule" },
+                { "name": "COURSE", "type": "NUMBER", "description": "N° course" },
+                { "name": "ID_SOCIETE_LIGNE", "type": "NUMBER", "description": "Société ligne" },
+                { "name": "LIGNE", "type": "NUMBER", "description": "Ligne" },
+                { "name": "SENS", "type": "NUMBER", "description": "Sens" },
+                { "name": "ARRET", "type": "NUMBER", "description": "Arrêt" },
+                { "name": "MODESAISIE", "type": "NUMBER", "description": "Mode de saisie" },
+                { "name": "ID_SOCIETE_ARRET", "type": "NUMBER", "description": "Société arrêt" },
+                { "name": "MODIFIE", "type": "NUMBER", "description": "Modifié" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" },
+                { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" },
+                { "name": "NU_AT", "type": "NUMBER", "description": "N° AT" }
+              ],
+              "links": [
+                { "targetId": "session", "on": "l.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
+              ]
+            },
+            {
+              "id": "system_code",
+              "table": "T_SYSTEM_CODE",
+              "alias": "sc",
+              "description": "Code système (équipement)",
+              "columns": [
+                { "name": "ID_SYSTEM_CODE", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "ID_TYPEEQUIPEMENT", "type": "NUMBER", "description": "Type d'équipement" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ],
+              "links": []
+            },
+            {
+              "id": "societe",
+              "table": "T_SOCIETE",
+              "alias": "so",
+              "description": "Société (exploitant/réseau)",
+              "columns": [
+                { "name": "ID_SOCIETE", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "REPERTOIRE", "type": "NVARCHAR2", "description": "Répertoire" },
+                { "name": "SIGNATURE", "type": "NUMBER", "description": "Signature/checksum" },
+                { "name": "CODE_VILLE", "type": "NUMBER", "description": "Code ville" },
+                { "name": "ID_SOCIETE_TOPOLOGIE", "type": "NUMBER", "description": "Société topologie" },
+                { "name": "CODEAO", "type": "NVARCHAR2", "description": "Code AO" },
+                { "name": "ID_SBI", "type": "NUMBER", "description": "Identifiant SBI" },
+                { "name": "EMETTEUR_AUTORISE", "type": "NUMBER", "description": "Émetteur autorisé" },
+                { "name": "KID_BSC", "type": "NUMBER", "description": "Identifiant BSC" },
+                { "name": "CODE_RESEAU", "type": "NUMBER", "description": "Réseau" },
+                { "name": "ID_MODE_AFFICH_LIB_ARRET", "type": "NUMBER", "description": "Mode affichage libellé arrêt" },
+                { "name": "NOM_COURT", "type": "NVARCHAR2", "description": "Nom court" },
+                { "name": "CO_CULTURE_INFO", "type": "NVARCHAR2", "description": "Culture/locale" },
+                { "name": "ID_EMV_COMPANY", "type": "NUMBER", "description": "Société EMV" },
+                { "name": "LB_COMMERCIAL", "type": "NVARCHAR2", "description": "Libellé commercial" },
+                { "name": "FG_IS_A_MAIN_NETWORK", "type": "NUMBER", "description": "Réseau principal" },
+                { "name": "ID_DIRECT_DEBIT_COMPANY", "type": "NUMBER", "description": "Société prélèvement" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ],
+              "links": []
             }
           ]
         }
