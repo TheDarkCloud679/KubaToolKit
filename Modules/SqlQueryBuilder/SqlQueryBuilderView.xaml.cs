@@ -82,7 +82,8 @@ public partial class SqlQueryBuilderView
                 .Where(r => string.Equals(r.DataType, selectedDataType, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
-        BricksItemsControl.ItemsSource = _visibleRows;
+        CuratedBricksItemsControl.ItemsSource = _visibleRows.Where(r => !r.IsGenerated).ToList();
+        ColumnBricksItemsControl.ItemsSource = _visibleRows.Where(r => r.IsGenerated).ToList();
 
         SqlOutputTextBox.Text = "";
 

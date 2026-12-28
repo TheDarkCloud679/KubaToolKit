@@ -268,10 +268,12 @@ public class QueryBrickCatalogService
         }
     }
 
-    // One generic "Colonne : X" brick per column of a DataType's base table
-    // -- these are generated fresh on every Load() from "columns" rather
-    // than stored in the file's own "bricks" array, so that array stays
-    // focused on hand-curated, named business rules.
+    // One generic brick per column of a DataType's base table -- these are
+    // generated fresh on every Load() from "columns" rather than stored in
+    // the file's own "bricks" array, so that array stays focused on
+    // hand-curated, named business rules. IsGenerated lets the view show
+    // them under their own "Colonnes" group instead of repeating that word
+    // in every single row's own name.
     private static List<QueryBrickDefinition>
     BuildColumnBricks(
         DataTypeDefinition dataType,
@@ -317,10 +319,11 @@ public class QueryBrickCatalogService
                 new QueryBrickDefinition
                 {
                     Id = $"col_{dataType.Table}_{column.Name}",
-                    Name = $"Colonne : {column.Name}",
+                    Name = column.Name,
                     DataType = dataType.Id,
                     Table = dataType.Table,
                     Alias = dataType.Alias,
+                    IsGenerated = true,
                     Condition = condition,
                     Parameters = new List<BrickParameterDefinition>
                     {

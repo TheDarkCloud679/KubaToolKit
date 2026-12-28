@@ -4,6 +4,40 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+
+        <DataTemplate x:Key="BrickRowTemplate">
+            <Border
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="0,8">
+                <StackPanel>
+                    <CheckBox
+                        Content="{Binding Name}"
+                        IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                        FontWeight="SemiBold"/>
+
+                    <ItemsControl
+                        ItemsSource="{Binding ParameterInputs}"
+                        Margin="22,6,0,0"
+                        Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,6">
+                                    <TextBlock
+                                        Text="{Binding Label}"
+                                        Foreground="{StaticResource TextSecondaryBrush}"
+                                        FontSize="11"
+                                        Margin="0,0,0,2"/>
+                                    <TextBox
+                                        Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        ToolTip="{Binding Example, StringFormat='Exemple : {0}'}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Grid Margin="16">
@@ -36,54 +70,34 @@
                     <ComboBox x:Name="DataTypeCombo" HorizontalAlignment="Stretch"/>
                 </StackPanel>
 
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
-                    <TextBlock Text="Filtres" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
-                    <TextBlock
-                        Text="(cochez-en un ou plusieurs à ajouter)"
-                        Foreground="{StaticResource TextSecondaryBrush}"
-                        FontSize="11"
-                        Margin="8,0,0,0"
-                        VerticalAlignment="Center"/>
-                </StackPanel>
+                <TextBlock
+                    Grid.Row="1"
+                    Text="Filtres (cochez-en un ou plusieurs à ajouter)"
+                    Foreground="{StaticResource TextSecondaryBrush}"
+                    FontSize="11"
+                    Margin="0,0,0,6"/>
 
                 <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl x:Name="BricksItemsControl">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border
-                                    BorderBrush="{StaticResource BorderBrush}"
-                                    BorderThickness="0,0,0,1"
-                                    Padding="0,8">
-                                    <StackPanel>
-                                        <CheckBox
-                                            Content="{Binding Name}"
-                                            IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                            FontWeight="SemiBold"/>
+                    <StackPanel>
+                        <Expander
+                            Header="Requêtes enregistrées"
+                            IsExpanded="True"
+                            Margin="0,0,0,10">
+                            <ItemsControl
+                                x:Name="CuratedBricksItemsControl"
+                                ItemTemplate="{StaticResource BrickRowTemplate}"
+                                Margin="0,8,0,0"/>
+                        </Expander>
 
-                                        <ItemsControl
-                                            ItemsSource="{Binding ParameterInputs}"
-                                            Margin="22,6,0,0"
-                                            Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <StackPanel Margin="0,0,0,6">
-                                                        <TextBlock
-                                                            Text="{Binding Label}"
-                                                            Foreground="{StaticResource TextSecondaryBrush}"
-                                                            FontSize="11"
-                                                            Margin="0,0,0,2"/>
-                                                        <TextBox
-                                                            Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                            ToolTip="{Binding Example, StringFormat='Exemple : {0}'}"/>
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        <Expander
+                            Header="Colonnes"
+                            IsExpanded="False">
+                            <ItemsControl
+                                x:Name="ColumnBricksItemsControl"
+                                ItemTemplate="{StaticResource BrickRowTemplate}"
+                                Margin="0,8,0,0"/>
+                        </Expander>
+                    </StackPanel>
                 </ScrollViewer>
 
                 <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,10,0,0">

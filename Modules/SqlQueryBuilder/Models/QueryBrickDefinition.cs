@@ -41,6 +41,13 @@ public class QueryBrickDefinition
 
     [JsonPropertyName("parameters")]
     public List<BrickParameterDefinition> Parameters { get; set; } = new();
+
+    // True for a brick QueryBrickCatalogService.BuildColumnBricks generated
+    // from "columns" rather than read from the file's own "bricks" array --
+    // never deserialized, so a hand-curated brick is always false. Lets the
+    // view put curated and generated bricks under separate headers without
+    // relying on each one's Id happening to start with "col_".
+    public bool IsGenerated { get; set; }
 }
 
 public class QueryBrickJoin

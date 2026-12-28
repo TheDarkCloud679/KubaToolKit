@@ -15,6 +15,8 @@ public sealed class BrickRowViewModel : INotifyPropertyChanged
 
     public string DataType => Brick.DataType;
 
+    public bool IsGenerated => Brick.IsGenerated;
+
     public List<ParameterInputViewModel> ParameterInputs { get; }
 
     private bool _isSelected;
