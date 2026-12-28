@@ -134,6 +134,7 @@
                 <TextBox
                     x:Name="SqlOutputTextBox"
                     Grid.Row="3"
+                    Style="{StaticResource MultilineTextBoxStyle}"
                     IsReadOnly="True"
                     TextWrapping="NoWrap"
                     AcceptsReturn="True"
