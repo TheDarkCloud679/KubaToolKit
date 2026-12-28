@@ -836,6 +836,12 @@ public class AtlassianService
         const int maxImages = 40;
         const long maxImageBytes = 5 * 1024 * 1024;
 
+        // Bounded rather than firing all of them via Task.WhenAll at once --
+        // there's no documented Atlassian rate limit for plain authenticated
+        // GETs to check against, so this still fetches well ahead of one at
+        // a time while not bursting a full 40 concurrent requests at once.
+        const int maxConcurrentFetches = 8;
+
         var sources =
             System.Text.RegularExpressions.Regex.Matches(html, "src=\"([^\"]+)\"")
                 .Select(m => m.Groups[1].Value)
@@ -844,49 +850,91 @@ public class AtlassianService
                 .Take(maxImages)
                 .ToList();
 
-        foreach (var src in sources)
+        using var throttle = new SemaphoreSlim(maxConcurrentFetches);
+
+        var fetchTasks =
+            sources
+                .Select(async src =>
+                {
+                    await throttle.WaitAsync(cancellationToken);
+
+                    try
+                    {
+                        return await FetchInlineImage(
+                            settings,
+                            src,
+                            baseUri,
+                            maxImageBytes,
+                            cancellationToken);
+                    }
+                    finally
+                    {
+                        throttle.Release();
+                    }
+                })
+                .ToList();
+
+        var results = await Task.WhenAll(fetchTasks);
+
+        foreach (var result in results)
         {
-            try
+            if (result is { } image)
             {
-                if (!Uri.TryCreate(baseUri, src, out var absoluteUri))
-                {
-                    continue;
-                }
-
-                using var request = new HttpRequestMessage(HttpMethod.Get, absoluteUri);
-
-                request.Headers.Authorization = BuildAuthHeader(settings);
-
-                using var response = await Client.SendAsync(request, cancellationToken);
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    continue;
-                }
-
-                var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-
-                if (bytes.LongLength == 0 || bytes.LongLength > maxImageBytes)
-                {
-                    continue;
-                }
-
-                var contentType =
-                    response.Content.Headers.ContentType?.MediaType
-                    ?? GuessImageMediaType(absoluteUri.AbsolutePath)
-                    ?? "application/octet-stream";
-
-                var dataUri = $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
-
-                html = html.Replace($"src=\"{src}\"", $"src=\"{dataUri}\"");
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"AtlassianService: failed to inline image '{src}'.", ex);
+                html = html.Replace($"src=\"{image.Src}\"", $"src=\"{image.DataUri}\"");
             }
         }
 
         return html;
+    }
+
+    private async Task<(string Src, string DataUri)?>
+    FetchInlineImage(
+        AtlassianSettings settings,
+        string src,
+        Uri baseUri,
+        long maxImageBytes,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!Uri.TryCreate(baseUri, src, out var absoluteUri))
+            {
+                return null;
+            }
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, absoluteUri);
+
+            request.Headers.Authorization = BuildAuthHeader(settings);
+
+            using var response = await Client.SendAsync(request, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+
+            if (bytes.LongLength == 0 || bytes.LongLength > maxImageBytes)
+            {
+                return null;
+            }
+
+            var contentType =
+                response.Content.Headers.ContentType?.MediaType
+                ?? GuessImageMediaType(absoluteUri.AbsolutePath)
+                ?? "application/octet-stream";
+
+            var dataUri = $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
+
+            return (src, dataUri);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error($"AtlassianService: failed to inline image '{src}'.", ex);
+
+            return null;
+        }
     }
 
     private static string?

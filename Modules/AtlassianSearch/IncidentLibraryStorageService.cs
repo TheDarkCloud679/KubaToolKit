@@ -84,7 +84,13 @@ public class IncidentLibraryStorageService
 
                 incidents.Add(entry);
             }
-            catch (JsonException ex)
+            // Deliberately broad: a locked file (this folder is meant to
+            // be shared/synced, per the comment above) or a permissions
+            // error is just as much "this one file couldn't be read" as
+            // bad JSON is, and letting either escape uncaught here would
+            // abort the whole loop -- silently dropping every incident
+            // after it alphabetically too, not just this one.
+            catch (Exception ex)
             {
                 Logger.Error($"IncidentLibraryStorageService: failed to read {file}.", ex);
             }
