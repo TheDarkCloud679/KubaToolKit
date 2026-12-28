@@ -10,7 +10,6 @@ using KubaToolKit.Modules.Sqs;
 using KubaToolKit.Modules.StepFunctions;
 using KubaToolKit.Modules.Interpreter;
 using KubaToolKit.Modules.Architecture;
-using KubaToolKit.Modules.SqlQueryBuilder;
 using KubaToolKit.Shared.Behaviors;
 using KubaToolKit.Shared.Services;
 using System.ComponentModel;
@@ -37,7 +36,6 @@ public partial class MainWindow
     private readonly AtlassianSearchView _atlassianSearchView;
     private readonly InterpreterView _interpreterView;
     private readonly ArchitectureView _architectureView;
-    private readonly SqlQueryBuilderView _sqlQueryBuilderView;
 
     private readonly ProfileColorSettingsService _profileColorSettingsService = new();
     private ProfileColorSettings _profileColorSettings = new();
@@ -69,7 +67,6 @@ public partial class MainWindow
         _atlassianSearchView = _modules.OfType<AtlassianSearchModule>().Single().TypedView;
         _interpreterView = _modules.OfType<InterpreterModule>().Single().TypedView;
         _architectureView = _modules.OfType<ArchitectureModule>().Single().TypedView;
-        _sqlQueryBuilderView = _modules.OfType<SqlQueryBuilderModule>().Single().TypedView;
 
         Logger.Debug($"MainWindow: {_modules.Count} module(s) instantiated.");
 
@@ -289,9 +286,6 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
         {
         }
         else if (InterpreterModeRadio?.IsChecked == true)
-        {
-        }
-        else if (SqlQueryBuilderModeRadio?.IsChecked == true)
         {
         }
         else if (CloudWatchModeRadio?.IsChecked == true)
@@ -643,14 +637,9 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
                 ?.IsChecked
             == true;
 
-        bool isSqlQueryBuilder =
-            SqlQueryBuilderModeRadio
-                ?.IsChecked
-            == true;
-
         bool isCloudWatch =
             !isS3 && !isSqs && !isDashboard && !isStepFunctions && !isApiClient && !isAtlassianSearch && !isCloudTrail
-            && !isInterpreter && !isArchitecture && !isSqlQueryBuilder;
+            && !isInterpreter && !isArchitecture;
 
         _dashboardView.Visibility =
             isDashboard ? Visibility.Visible : Visibility.Collapsed;
@@ -681,9 +670,6 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
 
         _architectureView.Visibility =
             isArchitecture ? Visibility.Visible : Visibility.Collapsed;
-
-        _sqlQueryBuilderView.Visibility =
-            isSqlQueryBuilder ? Visibility.Visible : Visibility.Collapsed;
 
         UpdateProfileRowVisibility();
 
@@ -752,10 +738,9 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
         var isApiClient = ApiClientModeRadio?.IsChecked == true;
         var isInterpreter = InterpreterModeRadio?.IsChecked == true;
         var isArchitecture = ArchitectureModeRadio?.IsChecked == true;
-        var isSqlQueryBuilder = SqlQueryBuilderModeRadio?.IsChecked == true;
 
         ProfilePatternSearchRow.Visibility =
-            isApiClient || isInterpreter || isArchitecture || isSqlQueryBuilder
+            isApiClient || isInterpreter || isArchitecture
                 ? Visibility.Collapsed
                 : Visibility.Visible;
     }

@@ -17,6 +17,5 @@ public static class ToolModuleRegistry
             new Modules.AtlassianSearch.AtlassianSearchModule(),
             new Modules.Interpreter.InterpreterModule(),
             new Modules.Architecture.ArchitectureModule(),
-            new Modules.SqlQueryBuilder.SqlQueryBuilderModule(),
         };
 }

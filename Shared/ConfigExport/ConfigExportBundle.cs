@@ -1,5 +1,4 @@
 using KubaToolKit.Modules.AtlassianSearch.Models;
-using KubaToolKit.Modules.SqlQueryBuilder.Models;
 using KubaToolKit.Modules.Wiki.Models;
 using KubaToolKit.Shared.Services;
 using System.Text.Json.Nodes;
@@ -63,11 +62,6 @@ public class ConfigExportBundle
     // Interpreter's config-field-name -> tooltip description file, same
     // flat shape and merge rule as ArchitectureLabels.
     public Dictionary<string, string> ConfigFieldDescriptions { get; set; } = new();
-
-    // SQL Builder's own lexicon titles/descriptions, keyed by table id --
-    // same merge rule as ArchitectureLabels (a table's Description, or one
-    // of its Columns entries, already set locally is never overwritten).
-    public Dictionary<string, LexiconTableDescriptionOverride> LexiconDescriptions { get; set; } = new();
 
     // Each project's whole Config/ProjectFiles/{key} folder -- its
     // project-info.json, plus anything dropped in by hand (schemas,

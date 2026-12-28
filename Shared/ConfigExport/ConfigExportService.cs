@@ -2,7 +2,6 @@ using KubaToolKit.Modules.ApiClient;
 using KubaToolKit.Modules.ApiClient.Models;
 using KubaToolKit.Modules.AtlassianSearch;
 using KubaToolKit.Modules.ProjectInfo;
-using KubaToolKit.Modules.SqlQueryBuilder;
 using KubaToolKit.Modules.Wiki;
 using KubaToolKit.Shared.Services;
 using System.IO;
@@ -18,9 +17,8 @@ namespace KubaToolKit.Shared.ConfigExport;
 // (Config/ProjectFiles/{key}, including anything dropped in by hand), and
 // every hand- or app-edited labels file across the app (Architecture's
 // card/arrow/panel labels and dragged edge overrides, Table Viewer's and
-// API Client's value labels, Interpreter's config field descriptions, SQL
-// Builder's lexicon titles/descriptions) into one JSON file a colleague can
-// import in one shot, or as a backup.
+// API Client's value labels, Interpreter's config field descriptions) into
+// one JSON file a colleague can import in one shot, or as a backup.
 // The exported file contains real secrets (environment variable values
 // can hold API keys, tokens, passwords; a project's files folder can hold
 // whatever sensitive content someone put there, e.g. a FileZilla key
@@ -53,7 +51,6 @@ public class ConfigExportService
         CollectTableValueLabels(bundle);
         CollectApiClientValueLabels(bundle);
         CollectConfigFieldDescriptions(bundle);
-        CollectLexiconDescriptions(bundle);
 
         return bundle;
     }
@@ -93,7 +90,6 @@ public class ConfigExportService
         ImportTableValueLabels(bundle, summary);
         ImportApiClientValueLabels(bundle, summary);
         ImportConfigFieldDescriptions(bundle, summary);
-        ImportLexiconDescriptions(bundle, summary);
 
         return summary;
     }
@@ -235,15 +231,6 @@ public class ConfigExportService
     CollectConfigFieldDescriptions(
         ConfigExportBundle bundle) =>
         bundle.ConfigFieldDescriptions = new ConfigFieldDescriptionsService().Load();
-
-    private static void
-    CollectLexiconDescriptions(
-        ConfigExportBundle bundle)
-    {
-        var tables = new LexiconCatalogService().Load().Tables;
-
-        bundle.LexiconDescriptions = new LexiconDescriptionsService().Load(tables);
-    }
 
     private static void
     CollectProjectFolders(
@@ -752,13 +739,6 @@ public class ConfigExportService
         ConfigImportSummary summary) =>
         summary.ConfigFieldDescriptionsImported =
             new ConfigFieldDescriptionsService().ImportEntries(bundle.ConfigFieldDescriptions);
-
-    private static void
-    ImportLexiconDescriptions(
-        ConfigExportBundle bundle,
-        ConfigImportSummary summary) =>
-        summary.LexiconDescriptionsImported =
-            new LexiconDescriptionsService().ImportEntries(bundle.LexiconDescriptions);
 
     private static string
     MakeUniqueFilePath(
