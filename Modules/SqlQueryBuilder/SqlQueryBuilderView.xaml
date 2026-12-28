@@ -1,0 +1,142 @@
+<UserControl
+    x:Class="KubaToolKit.Modules.SqlQueryBuilder.SqlQueryBuilderView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+    </UserControl.Resources>
+
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="360"/>
+            <ColumnDefinition Width="12"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Left: catalog of bricks -->
+        <Border
+            Grid.Column="0"
+            BorderBrush="{StaticResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusMedium}"
+            Background="{StaticResource SurfaceBrush}"
+            Effect="{StaticResource CardShadowEffect}"
+            Padding="{StaticResource CardPadding}">
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                    <TextBlock Text="Briques" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
+                    <TextBlock
+                        Text="(cochez-en une ou plusieurs sur la même table)"
+                        Foreground="{StaticResource TextSecondaryBrush}"
+                        FontSize="11"
+                        Margin="8,0,0,0"
+                        VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="BricksItemsControl">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border
+                                    BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="0,0,0,1"
+                                    Padding="0,8">
+                                    <StackPanel>
+                                        <CheckBox
+                                            Content="{Binding Name}"
+                                            IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                            FontWeight="SemiBold"/>
+
+                                        <ItemsControl
+                                            ItemsSource="{Binding ParameterInputs}"
+                                            Margin="22,6,0,0"
+                                            Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,0,0,6">
+                                                        <TextBlock
+                                                            Text="{Binding Label}"
+                                                            Foreground="{StaticResource TextSecondaryBrush}"
+                                                            FontSize="11"
+                                                            Margin="0,0,0,2"/>
+                                                        <TextBox
+                                                            Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                            ToolTip="{Binding Example, StringFormat='Exemple : {0}'}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Content="Recharger" Click="ReloadButton_Click" Margin="0,0,8,0"/>
+                    <Button Content="Ouvrir le fichier des briques" Click="OpenCatalogFile_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Right: generated query -->
+        <Border
+            Grid.Column="2"
+            BorderBrush="{StaticResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusMedium}"
+            Background="{StaticResource SurfaceBrush}"
+            Effect="{StaticResource CardShadowEffect}"
+            Padding="{StaticResource CardPadding}">
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Button
+                    Grid.Row="0"
+                    Content="Générer la requête"
+                    Style="{StaticResource AccentButtonStyle}"
+                    HorizontalAlignment="Left"
+                    Click="GenerateButton_Click"/>
+
+                <TextBlock
+                    x:Name="ErrorTextBlock"
+                    Grid.Row="1"
+                    Foreground="{StaticResource DangerBrush}"
+                    TextWrapping="Wrap"
+                    Margin="0,10,0,0"
+                    Visibility="Collapsed"/>
+
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,14,0,6">
+                    <TextBlock Text="Requête générée" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button Content="Copier" Click="CopyButton_Click" Margin="10,0,0,0"/>
+                </StackPanel>
+
+                <TextBox
+                    x:Name="SqlOutputTextBox"
+                    Grid.Row="3"
+                    IsReadOnly="True"
+                    TextWrapping="NoWrap"
+                    AcceptsReturn="True"
+                    FontFamily="Consolas"
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Auto"
+                    Background="{StaticResource SurfaceAltBrush}"
+                    BorderBrush="{StaticResource BorderBrush}"/>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
