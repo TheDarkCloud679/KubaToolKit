@@ -78,8 +78,9 @@ public sealed class LexiconTableRowViewModel : INotifyPropertyChanged
 
 // A LexiconColumnEntry plus its known value labels (if any), pulled from
 // TableValueLabelsService and shown as a hover tooltip instead of an
-// always-visible list -- keeps the column row itself to one short line.
-public sealed class LexiconColumnRowViewModel
+// always-visible list -- keeps the column row's own title/description
+// toggle (IsExpanded) to one short line when collapsed.
+public sealed class LexiconColumnRowViewModel : INotifyPropertyChanged
 {
     public string Name { get; }
 
@@ -88,6 +89,24 @@ public sealed class LexiconColumnRowViewModel
     // Null when no value labels are known for this column -- the view
     // only attaches a ToolTip when this is non-null.
     public string? ValueLabelsTooltip { get; }
+
+    private bool _isExpanded;
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded == value)
+            {
+                return;
+            }
+
+            _isExpanded = value;
+
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
+        }
+    }
 
     public LexiconColumnRowViewModel(
         string name,
@@ -98,6 +117,8 @@ public sealed class LexiconColumnRowViewModel
         Description = description;
         ValueLabelsTooltip = valueLabelsTooltip;
     }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
 
 // A LexiconLinkEntry resolved against the catalog's other tables, so the UI

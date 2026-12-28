@@ -29,11 +29,74 @@
                         <ItemsControl ItemsSource="{Binding Columns}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,3" ToolTip="{Binding ValueLabelsTooltip}">
-                                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/>
-                                        <Run Text=": "/>
-                                        <Run Text="{Binding Description, Mode=OneWay}"/>
-                                    </TextBlock>
+                                    <StackPanel Margin="0,0,0,2">
+                                        <ToggleButton
+                                            IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                            OverridesDefaultStyle="True"
+                                            Cursor="Hand"
+                                            ToolTip="{Binding ValueLabelsTooltip}">
+                                            <ToggleButton.Template>
+                                                <ControlTemplate TargetType="ToggleButton">
+                                                    <Grid Background="Transparent" Margin="0,2">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Path
+                                                            x:Name="Arrow"
+                                                            Grid.Column="0"
+                                                            Data="M0,0 L4,4 L8,0"
+                                                            Stroke="{StaticResource TextSecondaryBrush}"
+                                                            StrokeThickness="1.6"
+                                                            StrokeStartLineCap="Round"
+                                                            StrokeEndLineCap="Round"
+                                                            StrokeLineJoin="Round"
+                                                            Width="8"
+                                                            Height="5"
+                                                            Margin="0,0,6,0"
+                                                            VerticalAlignment="Center"
+                                                            RenderTransformOrigin="0.5,0.5">
+                                                            <Path.RenderTransform>
+                                                                <RotateTransform x:Name="ArrowRotate" Angle="-90"/>
+                                                            </Path.RenderTransform>
+                                                        </Path>
+                                                        <TextBlock
+                                                            Grid.Column="1"
+                                                            Text="{Binding Name}"
+                                                            FontWeight="SemiBold"
+                                                            FontSize="12"
+                                                            VerticalAlignment="Center"/>
+                                                    </Grid>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsChecked" Value="True">
+                                                            <Trigger.EnterActions>
+                                                                <BeginStoryboard>
+                                                                    <Storyboard>
+                                                                        <DoubleAnimation Storyboard.TargetName="ArrowRotate" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.16"/>
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </Trigger.EnterActions>
+                                                            <Trigger.ExitActions>
+                                                                <BeginStoryboard>
+                                                                    <Storyboard>
+                                                                        <DoubleAnimation Storyboard.TargetName="ArrowRotate" Storyboard.TargetProperty="Angle" To="-90" Duration="0:0:0.16"/>
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </Trigger.ExitActions>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </ToggleButton.Template>
+                                        </ToggleButton>
+
+                                        <TextBlock
+                                            Text="{Binding Description}"
+                                            FontSize="12"
+                                            Foreground="{StaticResource TextSecondaryBrush}"
+                                            TextWrapping="Wrap"
+                                            Margin="14,1,0,2"
+                                            Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                    </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

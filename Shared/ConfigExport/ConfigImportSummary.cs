@@ -31,6 +31,7 @@ public class ConfigImportSummary
     public int TableValueLabelsImported { get; set; }
     public int ApiClientValueLabelsImported { get; set; }
     public int ConfigFieldDescriptionsImported { get; set; }
+    public int LexiconDescriptionsImported { get; set; }
 
     public string
     ToDisplayText()
@@ -73,7 +74,8 @@ public class ConfigImportSummary
         lines.AppendLine($"Architecture edge overrides: {ArchitectureEdgeOverridesImported} added.");
         lines.AppendLine($"Table value labels: {TableValueLabelsImported} added.");
         lines.AppendLine($"API Client value labels: {ApiClientValueLabelsImported} added.");
-        lines.Append($"Config field descriptions: {ConfigFieldDescriptionsImported} added.");
+        lines.AppendLine($"Config field descriptions: {ConfigFieldDescriptionsImported} added.");
+        lines.Append($"SQL Builder lexicon descriptions: {LexiconDescriptionsImported} added.");
 
         return lines.ToString();
     }

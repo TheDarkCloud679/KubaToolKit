@@ -79,6 +79,8 @@ public class LexiconCatalogService
                 JsonSerializer.Deserialize<List<LexiconTableEntry>>(tablesElement.GetRawText())
                 ?? new List<LexiconTableEntry>();
 
+            ApplyDescriptionOverrides(tables);
+
             return new LexiconCatalog { Tables = tables };
         }
         catch (Exception ex)
@@ -88,6 +90,41 @@ public class LexiconCatalogService
             Logger.Error("LexiconCatalogService: failed to load sql-lexicon.json.", ex);
 
             return new LexiconCatalog();
+        }
+    }
+
+    // Overlays the editable titles/descriptions from
+    // Config/sql-lexicon-descriptions.json onto this file's own built-in
+    // ones -- that file is seeded from `tables` the first time it's read,
+    // so the built-in text here always stays the fallback if an override
+    // is missing or blank (e.g. a column added to the schema before the
+    // descriptions file is updated for it).
+    private static void
+    ApplyDescriptionOverrides(
+        List<LexiconTableEntry> tables)
+    {
+        var overrides = new LexiconDescriptionsService().Load(tables);
+
+        foreach (var table in tables)
+        {
+            if (!overrides.TryGetValue(table.Id, out var tableOverride))
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(tableOverride.Description))
+            {
+                table.Description = tableOverride.Description;
+            }
+
+            foreach (var column in table.Columns)
+            {
+                if (tableOverride.Columns.TryGetValue(column.Name, out var columnDescription)
+                    && !string.IsNullOrWhiteSpace(columnDescription))
+                {
+                    column.Description = columnDescription;
+                }
+            }
         }
     }
 
