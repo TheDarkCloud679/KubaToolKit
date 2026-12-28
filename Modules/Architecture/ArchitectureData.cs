@@ -159,6 +159,7 @@ public static class ArchitectureData
     public static readonly IReadOnlyDictionary<string, string> DefaultSelection = new Dictionary<string, string>
     {
         ["general"] = "udmanager",
+        ["api_sales_internal"] = "as_panier",
         ["udm"] = "udm_ecs",
         ["udm_ecs_internal"] = "ecsi_valtech",
         ["nexum"] = "ni_valproc",
@@ -251,7 +252,7 @@ public static class ArchitectureData
         Nodes = new List<ArchNode>
         {
             new() { Id = "terminaux", X = 20, Y = 20, W = 200, H = 90, Cat = ArchCategory.Source, Label = "Terminaux\nPAX, EMB, TPV, EMV", DetailOptions = TerminauxDetailOptions },
-            new() { Id = "api_sales", X = 380, Y = 20, W = 180, H = 90, Cat = ArchCategory.Integration, Label = "API Sales\n(panier, vente)" },
+            new() { Id = "api_sales", X = 380, Y = 20, W = 180, H = 90, Cat = ArchCategory.Integration, Label = "API Sales\n(panier, vente)", Detail = "api_sales_internal" },
             new() { Id = "wsvente", X = 20, Y = 130, W = 200, H = 90, Cat = ArchCategory.Source, Label = "WebServices (legacy)\nVente, GDS, Customer...", DetailOptions = WebServiceDetailOptions },
             new() { Id = "nexum", X = 20, Y = 240, W = 200, H = 90, Cat = ArchCategory.Nexum, Label = "Nexum" },
             new() { Id = "nexumint", X = 340, Y = 230, W = 180, H = 110, Cat = ArchCategory.Integration, Label = "NexumIntegration\n(AWS)", Detail = "nexum" },
@@ -278,6 +279,42 @@ public static class ArchitectureData
             new() { From = "udmanager", To = "fraud", Points = Pts((790,360),(990,360)), Label = "SNS", LabelX = 890, LabelY = 350 },
             new() { From = "nexum", To = "kubapay", Points = Pts((120,330),(120,445),(480,445),(480,460)), Label = "Distribution / Customer / Media (API)", LabelX = 300, LabelY = 435 },
             new() { From = "pipeline_lgt", To = "kubapay", Points = Pts((1465,230),(1465,520),(750,520)), Dashed = true, Label = "→ KubaPay", LabelX = 1465, LabelY = 378 }
+        }
+    };
+
+    // Internal breakdown of api_sales (API Sales), itself unchanged. Sourced
+    // from the same confirmed facts as the single-box description it
+    // replaces : panier → produits → paiement → commande (plusieurs appels
+    // successifs partageant un contexte, id du panier) ; la commande crée
+    // le contrat, pas l'API Contract elle-même ; après-vente : remboursement,
+    // libération, annulation, échange. Pas de nouvelle recherche Confluence
+    // -- simple éclatement visuel d'un texte déjà confirmé.
+    private static ArchDiagram BuildApiSalesInternal() => new()
+    {
+        Key = "api_sales_internal",
+        Title = "API Sales — panier, commande et après-vente",
+        W = 1100,
+        H = 500,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "as_panier", X = 20, Y = 150, W = 190, H = 100, Cat = ArchCategory.Pipeline, Label = "Création du panier" },
+            new() { Id = "as_produits", X = 240, Y = 150, W = 190, H = 100, Cat = ArchCategory.Pipeline, Label = "Ajout des produits" },
+            new() { Id = "as_paiement", X = 460, Y = 150, W = 170, H = 100, Cat = ArchCategory.Pipeline, Label = "Paiement" },
+            new() { Id = "as_commande", X = 660, Y = 140, W = 230, H = 120, Cat = ArchCategory.Hub, Label = "Commande\n(crée le contrat)", Detail = "kubapay", DetailSelect = "kp_contract" },
+            new() { Id = "as_remboursement", X = 40, Y = 350, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "Remboursement\n(partiel/total)" },
+            new() { Id = "as_liberation", X = 300, Y = 350, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "Libération\n(rétractation)" },
+            new() { Id = "as_annulation", X = 560, Y = 350, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "Annulation\n(titres émis)" },
+            new() { Id = "as_echange", X = 820, Y = 350, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "Échange\n(autre produit)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "as_panier", To = "as_produits", Points = Pts((210,200),(240,200)), Label = "contexte partagé (id panier)", LabelX = 225, LabelY = 110, PinLabel = true },
+            new() { From = "as_produits", To = "as_paiement", Points = Pts((430,200),(460,200)) },
+            new() { From = "as_paiement", To = "as_commande", Points = Pts((630,200),(660,200)) },
+            new() { From = "as_commande", To = "as_remboursement", Points = Pts((775,260),(775,300),(150,300),(150,350)), Dashed = true, Label = "remboursement", LabelX = 150, LabelY = 320, PinLabel = true },
+            new() { From = "as_commande", To = "as_liberation", Points = Pts((775,260),(775,300),(410,300),(410,350)), Dashed = true, Label = "libération", LabelX = 410, LabelY = 320, PinLabel = true },
+            new() { From = "as_commande", To = "as_annulation", Points = Pts((775,260),(775,300),(670,300),(670,350)), Dashed = true, Label = "annulation", LabelX = 670, LabelY = 320, PinLabel = true },
+            new() { From = "as_commande", To = "as_echange", Points = Pts((775,260),(775,300),(930,300),(930,350)), Dashed = true, Label = "échange", LabelX = 930, LabelY = 320, PinLabel = true }
         }
     };
 
@@ -1306,6 +1343,7 @@ public static class ArchitectureData
     public static readonly IReadOnlyDictionary<string, ArchDiagram> Views = new Dictionary<string, ArchDiagram>
     {
         ["general"] = BuildGeneral(),
+        ["api_sales_internal"] = BuildApiSalesInternal(),
         ["udm"] = BuildUdm(),
         ["udm_ecs_internal"] = BuildUdmEcsInternal(),
         ["nexum"] = BuildNexum(),
@@ -1333,7 +1371,15 @@ public static class ArchitectureData
     public static readonly IReadOnlyDictionary<string, ArchDescription> Descriptions = new Dictionary<string, ArchDescription>
     {
         ["terminaux"] = new() { Cat = ArchCategory.Source, Title = "Terminaux", DetailOptions = TerminauxDetailOptions, Text = "PAX (PDC, TPVS, PDVV), EMB (pupitres et valideurs), TPV, eO : les équipements à bord ou en guichet qui génèrent les ventes, validations et contrôles — les « UD » (unités de données). Chaque UD part en JSON vers UD Manager, via l'API Sales (voir ci-contre). En sens inverse, les terminaux reçoivent leur propre paramétrage : certains (DAT) le récupèrent directement sur un bucket S3 dédié (devices-project-config), en cache local rafraîchi périodiquement (24h par défaut, ou à la demande via un fichier de commande déposé sur ce même bucket) ; l'import GTFS central fait aussi correspondre chaque course à sa « référence SAE » (via le TripId), pour que les équipements embarqués recoupent le SAE du véhicule avec la topologie Kuba. Cas à part : le tap EMV (carte bancaire sans contact, Open Payment) sur un équipement eO ne part pas directement vers UD Manager, mais vers LittlePay puis le KSI. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée : DAT (architecture interne, prise comme exemple), TPV (chemin legacy WS Vente / SDD, pour les TPV antérieurs à KP1.2 2303), EMV (tap EMV sur eO / LittlePay), PDC (Portable de Contrôle : statistiques de contrôle vers Fraud, et PV bruts vers Titan, deux chemins indépendants). PAX et EMB n'ont pas (encore) leur propre vue détaillée. Les webservices legacy eux-mêmes (GDS, Customer...) ont leur propre nœud WebServices, ci-contre." },
-        ["api_sales"] = new() { Cat = ArchCategory.Integration, Title = "API Sales", Text = "Point d'entrée réel des ventes modernes (PAX, EMB, TPV depuis KP1.2 2303, DAT, eBoutique...) : création du panier, ajout des produits, paiement, puis commande -- plusieurs appels successifs qui partagent un contexte (id du panier, etc). C'est elle qui crée le contrat, et non l'API Contract elle-même (voir le domaine Contract dans le détail KubaPay). Gère aussi l'après-vente : remboursement partiel ou total (avec ou sans frais selon la flexibilité du produit), libération sans frais pendant le délai de rétractation, annulation de titres déjà émis, et échange contre un autre produit." },
+        ["api_sales"] = new() { Cat = ArchCategory.Integration, Title = "API Sales", Detail = "api_sales_internal", Text = "Point d'entrée réel des ventes modernes (PAX, EMB, TPV depuis KP1.2 2303, DAT, eBoutique...) : création du panier, ajout des produits, paiement, puis commande -- plusieurs appels successifs qui partagent un contexte (id du panier, etc). C'est elle qui crée le contrat, et non l'API Contract elle-même (voir le domaine Contract dans le détail KubaPay). Gère aussi l'après-vente : remboursement partiel ou total (avec ou sans frais selon la flexibilité du produit), libération sans frais pendant le délai de rétractation, annulation de titres déjà émis, et échange contre un autre produit." },
+        ["as_panier"] = new() { Cat = ArchCategory.Pipeline, Title = "Création du panier", Text = "Première étape de la vente via API Sales, commune à tous les canaux modernes (PAX, EMB, TPV depuis KP1.2 2303, DAT, eBoutique...). Les appels suivants partagent son contexte (id du panier, etc)." },
+        ["as_produits"] = new() { Cat = ArchCategory.Pipeline, Title = "Ajout des produits", Text = "Ajoute les produits au panier créé à l'étape précédente, dans le même contexte (id du panier)." },
+        ["as_paiement"] = new() { Cat = ArchCategory.Pipeline, Title = "Paiement", Text = "Paiement du panier, avant la commande proprement dite." },
+        ["as_commande"] = new() { Cat = ArchCategory.Hub, Title = "Commande", Detail = "kubapay", DetailSelect = "kp_contract", Text = "Dernière étape de la vente : la commande. C'est elle qui crée le contrat -- pas l'API Contract elle-même (voir le détail KubaPay, domaine Contract)." },
+        ["as_remboursement"] = new() { Cat = ArchCategory.Pipeline, Title = "Remboursement", Text = "Après-vente : remboursement partiel ou total, avec ou sans frais selon la flexibilité du produit." },
+        ["as_liberation"] = new() { Cat = ArchCategory.Pipeline, Title = "Libération", Text = "Après-vente : libération sans frais, pendant le délai de rétractation." },
+        ["as_annulation"] = new() { Cat = ArchCategory.Pipeline, Title = "Annulation", Text = "Après-vente : annulation de titres déjà émis." },
+        ["as_echange"] = new() { Cat = ArchCategory.Pipeline, Title = "Échange", Text = "Après-vente : échange contre un autre produit." },
         ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WebServices (legacy)", DetailOptions = WebServiceDetailOptions, Text = "Famille de webservices et exécutables legacy, héritée du socle d'origine (VIX/eBrio, pré-Kuba), colocalisée en IIS sur les serveurs on-premise COM et APP : WS Vente (vente elle-même, jusqu'à KP1.2 2303, serveur COM) et son compagnon SDD (un exécutable, pas un webservice, sur le Serveur FLOW), GDS (gestion des stocks, serveur APP), WS Customer (recherche et fiche client, serveur COM), WS Media (porteur, attribution, création de carte, serveur COM), WS GA (authentification, « Gestion des Accès », serveur COM), PublicAPI (façade REST/OAuth2 vers plusieurs de ces mêmes webservices, serveur COM) et WS QRV (billets 1 voyage QR pour la vente mobile, serveur COM) -- au moins. Le moteur de vente (WSSales) appelle d'ailleurs directement la plupart de ces webservices (Customer, Media, Fraud, GDS, DirectDebit...) lors d'une vente, en plus des TPV qui les appellent via l'API Gateway. Seul WS Vente alimente UD Manager (voir ci-contre, « Flux legacy ») ; les autres sont des services CRUD indépendants, appelés directement par les TPV via l'API Gateway. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée." },
         ["wv_wsvente"] = new() { Cat = ArchCategory.Pipeline, Title = "WS Vente", Text = "Webservice legacy (VIX_Sale) hébergé en IIS sur le serveur on-premise COM -- distinct de SDD, un exécutable qui tourne sur le Serveur FLOW. Reçoit du TPV la vente elle-même (jusqu'à KP1.2 2303) et la transmet à Prepare+ au format XML ; une option (NewUdManager) permet aussi un envoi direct à UD Manager au format JSON, sans passer par Prepare+. Colocalisé sur la même instance IIS que WS Customer, WS Media et un service d'authentification (famille VIX, héritage du socle d'origine, pré-Kuba)." },
         ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Terminal Point de Vente (legacy, routier). Envoie la vente elle-même (jusqu'à KP1.2 2303) par webservice à WS Vente (serveur COM). Envoie séparément à SDD (exécutable sur le Serveur FLOW, via SyncBackPro, relais SFTP SFTPGo) ses accusés de réception, l'image carte et les alarmes ; reçoit en retour la gamme tarifaire, le paramétrage et les VPC en attente. Peut aussi initier une VPC (vente par correspondance) : rechargement à distance d'un contrat, sans présence de la carte, exécuté ensuite par les équipements embarqués ou le TPV lui-même." },
