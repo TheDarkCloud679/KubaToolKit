@@ -112,4 +112,58 @@ public class ArchitectureEdgeOverridesService
             Logger.Error("ArchitectureEdgeOverridesService: failed to save architecture-edge-overrides.json.", ex);
         }
     }
+
+    // Brings in a colleague's edge drags from an exported config bundle
+    // (ConfigExportService): a key this file doesn't already have is
+    // added, so a locally-dragged arrow's own override is never
+    // overwritten by an import. Returns how many were actually added, for
+    // the import summary.
+    public int
+    ImportEntries(
+        IReadOnlyDictionary<string, ArchEdgeOverride> incoming)
+    {
+        if (incoming.Count == 0)
+        {
+            return 0;
+        }
+
+        var current = Load();
+        var imported = 0;
+
+        foreach (var (key, value) in incoming)
+        {
+            if (current.ContainsKey(key))
+            {
+                continue;
+            }
+
+            current[key] = value;
+            imported++;
+        }
+
+        if (imported > 0)
+        {
+            var directory = Path.GetDirectoryName(OverridesFile);
+
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            try
+            {
+                File.WriteAllText(OverridesFile, JsonSerializer.Serialize(current, SerializerOptions));
+            }
+            catch (Exception ex)
+            {
+                LastError = ex.Message;
+
+                Logger.Error("ArchitectureEdgeOverridesService: failed to import entries.", ex);
+
+                return 0;
+            }
+        }
+
+        return imported;
+    }
 }

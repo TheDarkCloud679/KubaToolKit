@@ -1,5 +1,6 @@
 using KubaToolKit.Modules.AtlassianSearch.Models;
 using KubaToolKit.Modules.Wiki.Models;
+using KubaToolKit.Shared.Services;
 using System.Text.Json.Nodes;
 
 namespace KubaToolKit.Shared.ConfigExport;
@@ -42,6 +43,25 @@ public class ConfigExportBundle
     // colleague's import only adds a key they don't already have, so
     // re-importing identical defaults is a harmless no-op.
     public Dictionary<string, string> ArchitectureLabels { get; set; } = new();
+
+    // Where the user has dragged an Architecture edge's endpoint to, keyed
+    // the same way ArchitectureEdgeOverridesService itself keys them
+    // ("{viewKey}|{from}->{to}"). Unlike ArchitectureLabels above, this
+    // file has no seed content -- it's empty on a fresh install, only ever
+    // written by a drag -- so there's nothing to merge defaults against,
+    // just whatever the exporting machine's own overrides are.
+    public Dictionary<string, ArchEdgeOverride> ArchitectureEdgeOverrides { get; set; } = new();
+
+    // Table Viewer's and API Client's own "map a decoded field's value to
+    // a label" files -- same shape and same merge rule as
+    // ArchitectureLabels, just keyed field -> {raw value -> label}
+    // instead of a flat id -> text.
+    public Dictionary<string, Dictionary<string, string>> TableValueLabels { get; set; } = new();
+    public Dictionary<string, Dictionary<string, string>> ApiClientValueLabels { get; set; } = new();
+
+    // Interpreter's config-field-name -> tooltip description file, same
+    // flat shape and merge rule as ArchitectureLabels.
+    public Dictionary<string, string> ConfigFieldDescriptions { get; set; } = new();
 
     // Each project's whole Config/ProjectFiles/{key} folder -- its
     // project-info.json, plus anything dropped in by hand (schemas,

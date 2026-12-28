@@ -13,11 +13,14 @@ namespace KubaToolKit.Shared.ConfigExport;
 
 // Bundles the API Client (collections + environments, including variable
 // values), the Atlassian-adjacent modules (Wiki, Incident Library,
-// non-personal Atlassian settings), and every project's files folder
-// (Config/ProjectFiles/{key}, including anything dropped in by hand) into
-// one JSON file a colleague can import in one shot, or as a backup. The
-// exported file contains real secrets (environment variable values can
-// hold API keys, tokens, passwords; a project's files folder can hold
+// non-personal Atlassian settings), every project's files folder
+// (Config/ProjectFiles/{key}, including anything dropped in by hand), and
+// every hand- or app-edited labels file across the app (Architecture's
+// card/arrow/panel labels and dragged edge overrides, Table Viewer's and
+// API Client's value labels, Interpreter's config field descriptions)
+// into one JSON file a colleague can import in one shot, or as a backup.
+// The exported file contains real secrets (environment variable values
+// can hold API keys, tokens, passwords; a project's files folder can hold
 // whatever sensitive content someone put there, e.g. a FileZilla key
 // file) -- it's on the person doing the export/import to handle that
 // file as carefully as the credentials it carries.
@@ -44,6 +47,10 @@ public class ConfigExportService
         CollectIncidents(bundle);
         CollectProjectFolders(bundle);
         CollectArchitectureLabels(bundle);
+        CollectArchitectureEdgeOverrides(bundle);
+        CollectTableValueLabels(bundle);
+        CollectApiClientValueLabels(bundle);
+        CollectConfigFieldDescriptions(bundle);
 
         return bundle;
     }
@@ -79,6 +86,10 @@ public class ConfigExportService
         ImportIncidents(bundle, summary);
         ImportProjectFolders(bundle, summary);
         ImportArchitectureLabels(bundle, summary);
+        ImportArchitectureEdgeOverrides(bundle, summary);
+        ImportTableValueLabels(bundle, summary);
+        ImportApiClientValueLabels(bundle, summary);
+        ImportConfigFieldDescriptions(bundle, summary);
 
         return summary;
     }
@@ -200,6 +211,26 @@ public class ConfigExportService
     CollectArchitectureLabels(
         ConfigExportBundle bundle) =>
         bundle.ArchitectureLabels = new ArchitectureCardLabelsService().Load();
+
+    private static void
+    CollectArchitectureEdgeOverrides(
+        ConfigExportBundle bundle) =>
+        bundle.ArchitectureEdgeOverrides = new ArchitectureEdgeOverridesService().Load();
+
+    private static void
+    CollectTableValueLabels(
+        ConfigExportBundle bundle) =>
+        bundle.TableValueLabels = new TableValueLabelsService().Load();
+
+    private static void
+    CollectApiClientValueLabels(
+        ConfigExportBundle bundle) =>
+        bundle.ApiClientValueLabels = new CollectionStorageService().LoadValueLabels();
+
+    private static void
+    CollectConfigFieldDescriptions(
+        ConfigExportBundle bundle) =>
+        bundle.ConfigFieldDescriptions = new ConfigFieldDescriptionsService().Load();
 
     private static void
     CollectProjectFolders(
@@ -681,6 +712,33 @@ public class ConfigExportService
         ConfigExportBundle bundle,
         ConfigImportSummary summary) =>
         summary.ArchitectureLabelsImported = new ArchitectureCardLabelsService().ImportEntries(bundle.ArchitectureLabels);
+
+    private static void
+    ImportArchitectureEdgeOverrides(
+        ConfigExportBundle bundle,
+        ConfigImportSummary summary) =>
+        summary.ArchitectureEdgeOverridesImported =
+            new ArchitectureEdgeOverridesService().ImportEntries(bundle.ArchitectureEdgeOverrides);
+
+    private static void
+    ImportTableValueLabels(
+        ConfigExportBundle bundle,
+        ConfigImportSummary summary) =>
+        summary.TableValueLabelsImported = new TableValueLabelsService().ImportEntries(bundle.TableValueLabels);
+
+    private static void
+    ImportApiClientValueLabels(
+        ConfigExportBundle bundle,
+        ConfigImportSummary summary) =>
+        summary.ApiClientValueLabelsImported =
+            new CollectionStorageService().ImportValueLabels(bundle.ApiClientValueLabels);
+
+    private static void
+    ImportConfigFieldDescriptions(
+        ConfigExportBundle bundle,
+        ConfigImportSummary summary) =>
+        summary.ConfigFieldDescriptionsImported =
+            new ConfigFieldDescriptionsService().ImportEntries(bundle.ConfigFieldDescriptions);
 
     private static string
     MakeUniqueFilePath(

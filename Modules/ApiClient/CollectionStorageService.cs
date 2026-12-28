@@ -725,6 +725,77 @@ public class CollectionStorageService
         return result;
     }
 
+    // Brings in a colleague's labels from an exported config bundle
+    // (ConfigExportService): a field this file doesn't have yet is added
+    // whole, and within a field already here, only a code it doesn't
+    // already have a label for is added -- an existing label, custom or
+    // seeded, is never overwritten. Returns how many labels were actually
+    // added, for the import summary.
+    public int
+    ImportValueLabels(
+        IReadOnlyDictionary<string, Dictionary<string, string>> incoming)
+    {
+        if (incoming.Count == 0)
+        {
+            return 0;
+        }
+
+        LoadValueLabels();
+
+        try
+        {
+            var documentOptions =
+                new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+            if (JsonNode.Parse(File.ReadAllText(ValueLabelsFile), documentOptions: documentOptions) is not JsonObject root)
+            {
+                return 0;
+            }
+
+            var imported = 0;
+
+            foreach (var (field, codes) in incoming)
+            {
+                if (field == "_comment")
+                {
+                    continue;
+                }
+
+                if (root[field] is not JsonObject existingCodes)
+                {
+                    existingCodes = new JsonObject();
+                    root[field] = existingCodes;
+                }
+
+                foreach (var (code, label) in codes)
+                {
+                    if (existingCodes.ContainsKey(code))
+                    {
+                        continue;
+                    }
+
+                    existingCodes[code] = label;
+                    imported++;
+                }
+            }
+
+            if (imported > 0)
+            {
+                File.WriteAllText(ValueLabelsFile, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            }
+
+            return imported;
+        }
+        catch (Exception ex)
+        {
+            LastValueLabelsError = ex.Message;
+
+            Logger.Error("CollectionStorageService: failed to import ValueLabels.json entries.", ex);
+
+            return 0;
+        }
+    }
+
     public void
     SaveEnvironment(
         EnvironmentSet environment)

@@ -83,6 +83,66 @@ public class ConfigFieldDescriptionsService
         return result;
     }
 
+    // Brings in a colleague's field descriptions from an exported config
+    // bundle (ConfigExportService), the same way MergeNewSeedEntries
+    // brings in the app's own new defaults: only a key this file doesn't
+    // already have is added, so an existing description -- yours or a
+    // seeded default -- is never overwritten. Returns how many keys were
+    // actually added, for the import summary.
+    public int
+    ImportEntries(
+        IReadOnlyDictionary<string, string> incoming)
+    {
+        if (incoming.Count == 0)
+        {
+            return 0;
+        }
+
+        Load();
+
+        try
+        {
+            var documentOptions =
+                new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+            if (JsonNode.Parse(File.ReadAllText(DescriptionsFile), documentOptions: documentOptions) is not JsonObject root)
+            {
+                return 0;
+            }
+
+            var imported = 0;
+
+            foreach (var (key, value) in incoming)
+            {
+                if (key == "_comment" || root.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                root[key] = value;
+                imported++;
+            }
+
+            if (imported > 0)
+            {
+                File.WriteAllText(
+                    DescriptionsFile,
+                    root.ToJsonString(
+                        new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+            }
+
+            return imported;
+        }
+        catch (Exception ex)
+        {
+            LastError = ex.Message;
+
+            Logger.Error("ConfigFieldDescriptionsService: failed to import entries.", ex);
+
+            return 0;
+        }
+    }
+
     // Fills in any seed entry the file doesn't already have a key for
     // (e.g. one added to a later version of this app), without ever
     // touching an existing key -- a field the user has already
