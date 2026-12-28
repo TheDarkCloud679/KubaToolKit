@@ -10,31 +10,7 @@
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="0,8">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-
-                    <CheckBox
-                        Grid.Column="0"
-                        IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                        VerticalAlignment="Top"
-                        Margin="0,9,8,0"
-                        ToolTip="Inclure dans la jointure"/>
-
-                    <ComboBox
-                        Grid.Column="1"
-                        ItemsSource="{Binding JoinTypeOptions}"
-                        SelectedItem="{Binding SelectedJoinType, Mode=TwoWay}"
-                        DisplayMemberPath="Label"
-                        Width="130"
-                        VerticalAlignment="Top"
-                        Margin="0,5,8,0"
-                        Visibility="{Binding ShowJoinTypePicker, Converter={StaticResource BoolToVisibilityConverter}}"/>
-
-                    <Expander Grid.Column="2" Header="{Binding Description}">
+                <Expander Header="{Binding Description}">
                     <StackPanel Margin="0,8,0,0">
                         <ItemsControl ItemsSource="{Binding Columns}">
                             <ItemsControl.ItemTemplate>
@@ -110,25 +86,8 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-
-                        <ItemsControl
-                            ItemsSource="{Binding Links}"
-                            Margin="0,6,0,0"
-                            Visibility="{Binding HasLinks, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock
-                                        Text="{Binding Summary}"
-                                        FontSize="12"
-                                        Foreground="{StaticResource TextSecondaryBrush}"
-                                        TextWrapping="Wrap"
-                                        Margin="0,0,0,3"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
                     </StackPanel>
-                    </Expander>
-                </Grid>
+                </Expander>
             </Border>
         </DataTemplate>
 
@@ -137,21 +96,11 @@
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <CheckBox
-                        Grid.Column="0"
-                        IsThreeState="True"
-                        IsChecked="{Binding IsAllSelected, Mode=OneWay}"
-                        Click="GroupCheckBox_Click"
-                        VerticalAlignment="Center"
-                        Margin="0,0,8,0"
-                        ToolTip="Inclure/exclure toutes les tables de ce thème"/>
-
                     <ToggleButton
-                        Grid.Column="1"
+                        Grid.Column="0"
                         IsChecked="{Binding IsExpanded, Mode=TwoWay}"
                         OverridesDefaultStyle="True"
                         Cursor="Hand"
@@ -196,7 +145,7 @@
                     </ToggleButton>
 
                     <TextBlock
-                        Grid.Column="2"
+                        Grid.Column="1"
                         Text="{Binding Name}"
                         FontWeight="SemiBold"
                         FontSize="13"
@@ -222,149 +171,79 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid Margin="16">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="420"/>
-            <ColumnDefinition Width="12"/>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
+    <Border
+        Margin="16"
+        BorderBrush="{StaticResource BorderBrush}"
+        BorderThickness="1"
+        CornerRadius="{StaticResource RadiusMedium}"
+        Background="{StaticResource SurfaceBrush}"
+        Effect="{StaticResource CardShadowEffect}"
+        Padding="{StaticResource CardPadding}">
 
-        <!-- Left: lexicon of tables -->
-        <Border
-            Grid.Column="0"
-            BorderBrush="{StaticResource BorderBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource RadiusMedium}"
-            Background="{StaticResource SurfaceBrush}"
-            Effect="{StaticResource CardShadowEffect}"
-            Padding="{StaticResource CardPadding}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
+            <Grid Grid.Row="0" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
 
-                <Grid Grid.Row="0" Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="Tables" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
 
-                    <StackPanel Grid.Column="0" Orientation="Horizontal">
-                        <TextBlock Text="Tables" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
-                        <TextBlock
-                            Text="(cochez pour joindre)"
-                            Foreground="{StaticResource TextSecondaryBrush}"
-                            FontSize="11"
-                            Margin="8,0,0,0"
-                            VerticalAlignment="Center"/>
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <Button
-                            Width="26"
-                            Height="26"
-                            Padding="0"
-                            ToolTip="Recharger"
-                            Click="ReloadButton_Click">
-                            <Path
-                                Data="M20,11 A8,8 0 1 0 18.5,15.5 M20,5 L20,11 L14,11"
-                                Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                Width="11" Height="11" Stretch="Uniform"/>
-                        </Button>
-                        <Button
-                            Width="26"
-                            Height="26"
-                            Padding="0"
-                            Margin="6,0,0,0"
-                            ToolTip="Modifier les titres et descriptions des tables/colonnes"
-                            Click="OpenDescriptionsFile_Click">
-                            <Path
-                                Data="M3,12 L12,3 L19,3 L19,10 L10,19 L3,12 Z M15,7 A1.4,1.4 0 1 0 15,7.01"
-                                Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                Width="12" Height="12" Stretch="Uniform"/>
-                        </Button>
-                        <Button
-                            Width="26"
-                            Height="26"
-                            Padding="0"
-                            Margin="6,0,0,0"
-                            ToolTip="Modifier les libellés de valeurs (survol d'une colonne)"
-                            Click="OpenValueLabelsFile_Click">
-                            <Path
-                                Data="M3,12 L12,3 L19,3 L19,10 L10,19 L3,12 Z M15,7 A1.4,1.4 0 1 0 15,7.01"
-                                Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                Width="12" Height="12" Stretch="Uniform"/>
-                        </Button>
-                    </StackPanel>
-                </Grid>
-
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl x:Name="TablesItemsControl" ItemTemplate="{StaticResource GroupTemplate}"/>
-                </ScrollViewer>
-
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
-                    <Button Content="Ouvrir le lexique" Click="OpenCatalogFile_Click"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button
+                        Width="26"
+                        Height="26"
+                        Padding="0"
+                        ToolTip="Recharger"
+                        Click="ReloadButton_Click">
+                        <Path
+                            Data="M20,11 A8,8 0 1 0 18.5,15.5 M20,5 L20,11 L14,11"
+                            Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                            StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            Width="11" Height="11" Stretch="Uniform"/>
+                    </Button>
+                    <Button
+                        Width="26"
+                        Height="26"
+                        Padding="0"
+                        Margin="6,0,0,0"
+                        ToolTip="Modifier les titres et descriptions des tables/colonnes"
+                        Click="OpenDescriptionsFile_Click">
+                        <Path
+                            Data="M3,12 L12,3 L19,3 L19,10 L10,19 L3,12 Z M15,7 A1.4,1.4 0 1 0 15,7.01"
+                            Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                            StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            Width="12" Height="12" Stretch="Uniform"/>
+                    </Button>
+                    <Button
+                        Width="26"
+                        Height="26"
+                        Padding="0"
+                        Margin="6,0,0,0"
+                        ToolTip="Modifier les libellés de valeurs (survol d'une colonne)"
+                        Click="OpenValueLabelsFile_Click">
+                        <Path
+                            Data="M3,12 L12,3 L19,3 L19,10 L10,19 L3,12 Z M15,7 A1.4,1.4 0 1 0 15,7.01"
+                            Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                            StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            Width="12" Height="12" Stretch="Uniform"/>
+                    </Button>
                 </StackPanel>
             </Grid>
-        </Border>
 
-        <!-- Right: generated query -->
-        <Border
-            Grid.Column="2"
-            BorderBrush="{StaticResource BorderBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource RadiusMedium}"
-            Background="{StaticResource SurfaceBrush}"
-            Effect="{StaticResource CardShadowEffect}"
-            Padding="{StaticResource CardPadding}">
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="TablesItemsControl" ItemTemplate="{StaticResource GroupTemplate}"/>
+            </ScrollViewer>
 
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-
-                <Button
-                    Grid.Row="0"
-                    Content="Générer la jointure"
-                    Style="{StaticResource AccentButtonStyle}"
-                    HorizontalAlignment="Left"
-                    Click="GenerateButton_Click"/>
-
-                <TextBlock
-                    x:Name="ErrorTextBlock"
-                    Grid.Row="1"
-                    Foreground="{StaticResource DangerBrush}"
-                    TextWrapping="Wrap"
-                    Margin="0,10,0,0"
-                    Visibility="Collapsed"/>
-
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,14,0,6">
-                    <TextBlock Text="Requête générée" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <Button Content="Copier" Click="CopyButton_Click" Margin="10,0,0,0"/>
-                </StackPanel>
-
-                <TextBox
-                    x:Name="SqlOutputTextBox"
-                    Grid.Row="3"
-                    Style="{StaticResource MultilineTextBoxStyle}"
-                    IsReadOnly="True"
-                    TextWrapping="NoWrap"
-                    AcceptsReturn="True"
-                    FontFamily="Consolas"
-                    VerticalScrollBarVisibility="Auto"
-                    HorizontalScrollBarVisibility="Auto"
-                    Background="{StaticResource SurfaceAltBrush}"
-                    BorderBrush="{StaticResource BorderBrush}"/>
-            </Grid>
-        </Border>
-    </Grid>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
+                <Button Content="Ouvrir le lexique" Click="OpenCatalogFile_Click"/>
+            </StackPanel>
+        </Grid>
+    </Border>
 </UserControl>

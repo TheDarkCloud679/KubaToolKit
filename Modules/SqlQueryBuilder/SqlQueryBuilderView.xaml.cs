@@ -1,7 +1,6 @@
 using KubaToolKit.Modules.SqlQueryBuilder.Models;
 using KubaToolKit.Shared.Services;
 using KubaToolKit.Shared.Windows;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,18 +12,12 @@ public partial class SqlQueryBuilderView
 {
     private readonly LexiconCatalogService _catalogService = new();
     private readonly TableValueLabelsService _valueLabelsService = new();
-    private List<LexiconTableRowViewModel> _rows = new();
 
     // Display order for the themed sections -- any group name the catalog
     // doesn't list here (shouldn't happen) is appended at the end instead
     // of being silently dropped.
     private static readonly string[] GroupOrder =
-        { "Topologie", "Gamme tarifaire", "Vente", "Validation", "Contrôle", "Commun" };
-
-    // Tables the user checked, in the order checked -- the first is the
-    // base FROM table for Compose(); every later one gets its own join-type
-    // picker (see Row_PropertyChanged).
-    private readonly List<LexiconTableRowViewModel> _checkedOrder = new();
+        { "Topologie", "Gamme tarifaire", "Vente", "Client", "Validation", "Contrôle", "Commun" };
 
     public SqlQueryBuilderView()
     {
@@ -42,10 +35,7 @@ public partial class SqlQueryBuilderView
         // same file before returning, so this always has them.
         var valueLabels = _valueLabelsService.Load();
 
-        var tableById =
-            catalog.Tables.ToDictionary(t => t.Id, t => t, StringComparer.OrdinalIgnoreCase);
-
-        _rows =
+        var rows =
             catalog.Tables
                 .Select(t =>
                 {
@@ -64,32 +54,12 @@ public partial class SqlQueryBuilderView
                             })
                             .ToList();
 
-                    var links =
-                        t.Links
-                            .Select(l => new LinkDisplayViewModel
-                            {
-                                TargetDescription =
-                                    tableById.TryGetValue(l.TargetId, out var target)
-                                        ? target.Description
-                                        : l.TargetId,
-                                On = l.On,
-                                LinkDescription = l.Description,
-                                ConfirmedForeignKey = l.ConfirmedForeignKey
-                            })
-                            .ToList();
-
-                    var row = new LexiconTableRowViewModel(t, columns, links);
-
-                    row.PropertyChanged += Row_PropertyChanged;
-
-                    return row;
+                    return new LexiconTableRowViewModel(t, columns);
                 })
                 .ToList();
 
-        _checkedOrder.Clear();
-
         var rowsByGroup =
-            _rows
+            rows
                 .GroupBy(r => string.IsNullOrWhiteSpace(r.Table.Group) ? "Autres" : r.Table.Group)
                 .ToDictionary(g => g.Key, g => g.ToList());
 
@@ -114,66 +84,11 @@ public partial class SqlQueryBuilderView
 
         TablesItemsControl.ItemsSource = groups;
 
-        SqlOutputTextBox.Text = "";
-
-        ErrorTextBlock.Visibility = Visibility.Collapsed;
-
         if (!string.IsNullOrWhiteSpace(_catalogService.LastError))
         {
             AppMessageBox.Show(
                 $"Erreur de lecture de {LexiconCatalogService.CatalogFile} :\n\n{_catalogService.LastError}",
                 "Lexique des tables");
-        }
-    }
-
-    private void
-    Row_PropertyChanged(
-        object? sender,
-        PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(LexiconTableRowViewModel.IsSelected)
-            || sender is not LexiconTableRowViewModel row)
-        {
-            return;
-        }
-
-        if (row.IsSelected)
-        {
-            if (!_checkedOrder.Contains(row))
-            {
-                _checkedOrder.Add(row);
-            }
-        }
-        else
-        {
-            _checkedOrder.Remove(row);
-        }
-
-        for (var i = 0; i < _checkedOrder.Count; i++)
-        {
-            _checkedOrder[i].ShowJoinTypePicker = i > 0;
-        }
-    }
-
-    // Handles the click itself instead of relying on WPF's own three-state
-    // toggling (see LexiconGroupViewModel's own comment) -- partial or no
-    // selection selects every row in the group, full selection clears it.
-    private void
-    GroupCheckBox_Click(
-        object sender,
-        RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement element
-            || element.DataContext is not LexiconGroupViewModel group)
-        {
-            return;
-        }
-
-        var selectAll = group.IsAllSelected != true;
-
-        foreach (var row in group.Rows)
-        {
-            row.IsSelected = selectAll;
         }
     }
 
@@ -230,45 +145,5 @@ public partial class SqlQueryBuilderView
                 FileName = TableValueLabelsService.ValueLabelsFile,
                 UseShellExecute = true
             });
-    }
-
-    private void
-    GenerateButton_Click(
-        object sender,
-        RoutedEventArgs e)
-    {
-        var joinTypeByTableId =
-            _checkedOrder.ToDictionary(
-                r => r.Table.Id,
-                r => r.SelectedJoinType.Type,
-                StringComparer.OrdinalIgnoreCase);
-
-        var result =
-            JoinComposer.Compose(
-                _checkedOrder.Select(r => r.Table).ToList(),
-                joinTypeByTableId);
-
-        if (result.Error != null)
-        {
-            ErrorTextBlock.Text = result.Error;
-            ErrorTextBlock.Visibility = Visibility.Visible;
-            SqlOutputTextBox.Text = "";
-
-            return;
-        }
-
-        ErrorTextBlock.Visibility = Visibility.Collapsed;
-        SqlOutputTextBox.Text = result.Sql;
-    }
-
-    private void
-    CopyButton_Click(
-        object sender,
-        RoutedEventArgs e)
-    {
-        if (!string.IsNullOrWhiteSpace(SqlOutputTextBox.Text))
-        {
-            Clipboard.SetText(SqlOutputTextBox.Text);
-        }
     }
 }

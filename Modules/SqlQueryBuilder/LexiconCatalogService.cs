@@ -385,11 +385,13 @@ public class LexiconCatalogService
         }
     }
 
-    // Six tables confirmed against ALL_TAB_COLUMNS/ALL_CONS_COLUMNS this
-    // session. T_UTILISATEURS is deliberately partial -- only the columns
-    // actually confirmed, not the whole table. Descriptions are kept short
-    // on purpose; where a column's own code values aren't confirmed, that's
-    // said directly rather than guessed.
+    // Tables confirmed against ALL_TAB_COLUMNS (and, for several, user-supplied
+    // DBeaver schema screenshots), grouped by theme (see each table's "group").
+    // T_UTILISATEURS is deliberately partial -- only the columns actually
+    // confirmed, not the whole table. Descriptions are kept short on purpose;
+    // where a column's own code values aren't confirmed, that's said directly
+    // rather than guessed. No join/link data here anymore -- this is a pure
+    // browsable lexicon of table/column definitions and their known values.
     private const string SeedContent =
         """
         {
@@ -398,7 +400,6 @@ public class LexiconCatalogService
             {
               "id": "controle",
               "table": "T_CONTROLE",
-              "alias": "c",
               "description": "Contrôle",
               "group": "Contrôle",
               "columns": [
@@ -428,16 +429,11 @@ public class LexiconCatalogService
                 { "name": "MODIFIE", "type": "NUMBER", "description": "Modifié" },
                 { "name": "FG_EXPORT", "type": "NUMBER", "description": "Exporté" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
-              ],
-              "links": [
-                { "targetId": "localisation", "on": "c.CODE_LOCALISATION = l.CODE_LOCALISATION", "description": "Localisation", "confirmedForeignKey": true },
-                { "targetId": "system_code", "on": "c.SYSTEMCODE = sc.ID_SYSTEM_CODE", "description": "Code système", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "detail_controle",
               "table": "T_DETAIL_CONTROLE",
-              "alias": "d",
               "description": "Détail contrôle",
               "group": "Contrôle",
               "columns": [
@@ -481,16 +477,11 @@ public class LexiconCatalogService
                 { "name": "LB_STREET_NAME", "type": "NVARCHAR2", "description": "Nom rue (normalisé)" },
                 { "name": "LB_STREET_NUM_IDEN_TITLE", "type": "NVARCHAR2", "description": "N° rue pièce (normalisé)" },
                 { "name": "LB_STREET_NAME_IDEN_TITLE", "type": "NVARCHAR2", "description": "Nom rue pièce (normalisé)" }
-              ],
-              "links": [
-                { "targetId": "controle", "on": "d.CODE_CONTROLE = c.CODE_CONTROLE", "description": "Contrôle", "confirmedForeignKey": true },
-                { "targetId": "utilisateurs", "on": "d.MATRICULE = u.MATRICULE", "description": "Agent (lien par nom, pas de FK)", "confirmedForeignKey": false }
               ]
             },
             {
               "id": "session",
               "table": "T_SESSION",
-              "alias": "s",
               "description": "Session",
               "group": "Commun",
               "columns": [
@@ -530,16 +521,11 @@ public class LexiconCatalogService
                 { "name": "CO_SERVICE_EXTERNAL_NAME", "type": "NVARCHAR2", "description": "Service externe" },
                 { "name": "NU_TURNOVER", "type": "NUMBER", "description": "Chiffre d'affaires" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
-              ],
-              "links": [
-                { "targetId": "utilisateurs", "on": "s.ID_UTILISATEUR = u.ID_UTILISATEUR", "description": "Agent", "confirmedForeignKey": true },
-                { "targetId": "system_code", "on": "s.ID_SYSTEM_CODE = sc.ID_SYSTEM_CODE", "description": "Code système", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "utilisateurs",
               "table": "T_UTILISATEURS",
-              "alias": "u",
               "description": "Utilisateurs (partiel)",
               "group": "Commun",
               "columns": [
@@ -554,15 +540,11 @@ public class LexiconCatalogService
                 { "name": "ID_SOCIETE", "type": "NUMBER", "description": "Société (FK)" },
                 { "name": "ACTIF", "type": "NUMBER", "description": "Compte actif" },
                 { "name": "CONNECTE", "type": "NUMBER", "description": "Connecté" }
-              ],
-              "links": [
-                { "targetId": "societe", "on": "u.ID_SOCIETE = so.ID_SOCIETE", "description": "Société", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "vente",
               "table": "T_VENTE",
-              "alias": "v",
               "description": "Vente (table incertaine -- voir T_CUMUL_VENTE et T_FACTURE)",
               "group": "Vente",
               "columns": [
@@ -573,13 +555,11 @@ public class LexiconCatalogService
                 { "name": "ID_PRODUIT", "type": "NUMBER", "description": "Produit" },
                 { "name": "DATE_AFFECTATION", "type": "DATE", "description": "Date vente" },
                 { "name": "SIGNATURE", "type": "NUMBER", "description": "Signature/checksum" }
-              ],
-              "links": []
+              ]
             },
             {
               "id": "validation",
               "table": "T_TRANSACTION_DELO",
-              "alias": "t",
               "description": "Validation",
               "group": "Validation",
               "columns": [
@@ -615,16 +595,11 @@ public class LexiconCatalogService
                 { "name": "NIVEAU_CORRESPONDANCE", "type": "NUMBER", "description": "Niveau correspondance" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" },
                 { "name": "LB_PRODUCT_LABEL", "type": "NVARCHAR2", "description": "Libellé produit" }
-              ],
-              "links": [
-                { "targetId": "session", "on": "t.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true },
-                { "targetId": "system_code", "on": "t.SYSTEMCODE = sc.ID_SYSTEM_CODE", "description": "Code système", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "facture",
               "table": "T_FACTURE",
-              "alias": "f",
               "description": "Vente (facture)",
               "group": "Vente",
               "columns": [
@@ -645,15 +620,11 @@ public class LexiconCatalogService
                 { "name": "LB_RECEIPT_UNIQUE_ID", "type": "NVARCHAR2", "description": "Identifiant unique reçu" },
                 { "name": "NU_TOTAL_VAT_AMOUNT", "type": "NUMBER", "description": "Montant TVA total" },
                 { "name": "CO_SHOPPINGCART_HASH", "type": "NVARCHAR2", "description": "Hash panier" }
-              ],
-              "links": [
-                { "targetId": "session", "on": "f.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "cumul_controle",
               "table": "T_CUMUL_CONTROLE",
-              "alias": "cc",
               "description": "Cumul contrôle (par session)",
               "group": "Contrôle",
               "columns": [
@@ -664,15 +635,11 @@ public class LexiconCatalogService
                 { "name": "ID_SOCIETE", "type": "NUMBER", "description": "Société" },
                 { "name": "NBRE_PASS", "type": "NUMBER", "description": "Nombre de passages" },
                 { "name": "MODIFIE", "type": "NUMBER", "description": "Modifié" }
-              ],
-              "links": [
-                { "targetId": "session", "on": "cc.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "cumul_vente",
               "table": "T_CUMUL_VENTE",
-              "alias": "cv",
               "description": "Cumul vente (par session)",
               "group": "Vente",
               "columns": [
@@ -685,15 +652,11 @@ public class LexiconCatalogService
                 { "name": "QUANTITE", "type": "NUMBER", "description": "Quantité" },
                 { "name": "P_WEEK_53", "type": "NUMBER", "description": "Semaine 53" },
                 { "name": "MODIFIE", "type": "NUMBER", "description": "Modifié" }
-              ],
-              "links": [
-                { "targetId": "session", "on": "cv.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "mission",
               "table": "T_MISSION",
-              "alias": "m",
               "description": "Mission (course embarquée)",
               "group": "Topologie",
               "columns": [
@@ -711,15 +674,11 @@ public class LexiconCatalogService
                 { "name": "NUM_SERVICE_MATERIEL_SAE", "type": "NVARCHAR2", "description": "N° service matériel SAE" },
                 { "name": "P_WEEK_53", "type": "NUMBER", "description": "Semaine 53" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
-              ],
-              "links": [
-                { "targetId": "session", "on": "m.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "session_total",
               "table": "T_SESSION_TOTAL",
-              "alias": "st",
               "description": "Totaux session (par moyen de paiement)",
               "group": "Vente",
               "columns": [
@@ -727,15 +686,11 @@ public class LexiconCatalogService
                 { "name": "ID_MOYEN_PAIEMENT", "type": "NUMBER", "description": "Moyen de paiement (T_MOYEN_PAIEMENT)" },
                 { "name": "TOTAL_PRECEDENT", "type": "NUMBER", "description": "Total précédent" },
                 { "name": "TOTAL_COURANT", "type": "NUMBER", "description": "Total courant" }
-              ],
-              "links": [
-                { "targetId": "session", "on": "st.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "localisation",
               "table": "T_LOCALISATION",
-              "alias": "l",
               "description": "Localisation (arrêt du contrôle/session)",
               "group": "Contrôle",
               "columns": [
@@ -755,15 +710,11 @@ public class LexiconCatalogService
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" },
                 { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" },
                 { "name": "NU_AT", "type": "NUMBER", "description": "N° AT" }
-              ],
-              "links": [
-                { "targetId": "session", "on": "l.CODE_SESSION = s.CODE_SESSION", "description": "Session", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "system_code",
               "table": "T_SYSTEM_CODE",
-              "alias": "sc",
               "description": "Code système (équipement)",
               "group": "Commun",
               "columns": [
@@ -771,13 +722,11 @@ public class LexiconCatalogService
                 { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
                 { "name": "ID_TYPEEQUIPEMENT", "type": "NUMBER", "description": "Type d'équipement" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
-              ],
-              "links": []
+              ]
             },
             {
               "id": "societe",
               "table": "T_SOCIETE",
-              "alias": "so",
               "description": "Société (exploitant/réseau)",
               "group": "Commun",
               "columns": [
@@ -800,13 +749,11 @@ public class LexiconCatalogService
                 { "name": "FG_IS_A_MAIN_NETWORK", "type": "NUMBER", "description": "Réseau principal" },
                 { "name": "ID_DIRECT_DEBIT_COMPANY", "type": "NUMBER", "description": "Société prélèvement" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
-              ],
-              "links": []
+              ]
             },
             {
               "id": "ligne",
               "table": "GL",
-              "alias": "gl",
               "description": "Topologie -- Ligne",
               "group": "Topologie",
               "columns": [
@@ -834,16 +781,11 @@ public class LexiconCatalogService
                 { "name": "CO_REFERENCE_SAE", "type": "NVARCHAR2", "description": "Référence SAE" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" },
                 { "name": "FG_IS_ON_DEMAND_TRANSIT_LINE", "type": "NUMBER", "description": "Transport à la demande" }
-              ],
-              "links": [
-                { "targetId": "societe", "on": "gl.REFSOCIETE = so.ID_SOCIETE", "description": "Société", "confirmedForeignKey": true },
-                { "targetId": "type_ligne", "on": "gl.TYPE = tl.CO_TYPE_LINE", "description": "Type de ligne", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "arret_tarifaire",
               "table": "AT",
-              "alias": "at",
               "description": "Topologie -- Arrêt tarifaire",
               "group": "Topologie",
               "columns": [
@@ -858,15 +800,11 @@ public class LexiconCatalogService
                 { "name": "LB_INFORMATION", "type": "NVARCHAR2", "description": "Information" },
                 { "name": "CO_EXTERNAL", "type": "NVARCHAR2", "description": "Référence externe" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
-              ],
-              "links": [
-                { "targetId": "zone", "on": "at.REFZO = zo.CLEZO", "description": "Zone", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "arret_logique",
               "table": "AL",
-              "alias": "al",
               "description": "Topologie -- Arrêt logique",
               "group": "Topologie",
               "columns": [
@@ -887,15 +825,11 @@ public class LexiconCatalogService
                 { "name": "CO_EXTERNAL", "type": "NVARCHAR2", "description": "Référence externe" },
                 { "name": "CO_REFERENCE_SAE", "type": "NVARCHAR2", "description": "Référence SAE" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
-              ],
-              "links": [
-                { "targetId": "arret_tarifaire", "on": "al.REFAT = at.CLEAT", "description": "Arrêt tarifaire", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "zone",
               "table": "ZO",
-              "alias": "zo",
               "description": "Topologie -- Zone",
               "group": "Topologie",
               "columns": [
@@ -912,13 +846,11 @@ public class LexiconCatalogService
                 { "name": "NUMAT_TRUNK_ZONE", "type": "NUMBER", "description": "Arrêt trunk (zone)" },
                 { "name": "CODE_LIGNE_LIE", "type": "NVARCHAR2", "description": "Ligne liée" },
                 { "name": "CO_EXTERNAL", "type": "NVARCHAR2", "description": "Référence externe" }
-              ],
-              "links": []
+              ]
             },
             {
               "id": "course",
               "table": "CO",
-              "alias": "co",
               "description": "Topologie -- Course",
               "group": "Topologie",
               "columns": [
@@ -947,16 +879,11 @@ public class LexiconCatalogService
                 { "name": "CO_EXTERNAL", "type": "NVARCHAR2", "description": "Référence externe" },
                 { "name": "CO_REFERENCE_SAE", "type": "NVARCHAR2", "description": "Référence SAE" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
-              ],
-              "links": [
-                { "targetId": "ligne", "on": "co.REFGL = gl.CLEGL", "description": "Ligne", "confirmedForeignKey": true },
-                { "targetId": "itineraire", "on": "co.REFITINERAIRE = it.CLEITINERAIRE", "description": "Itinéraire", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "correspondance_ligne",
               "table": "LI",
-              "alias": "li",
               "description": "Topologie -- Correspondance de ligne",
               "group": "Topologie",
               "columns": [
@@ -967,15 +894,11 @@ public class LexiconCatalogService
                 { "name": "OLDREFAL", "type": "NUMBER", "description": "Ancien arrêt logique" },
                 { "name": "OLDRANG", "type": "NUMBER", "description": "Ancien rang" },
                 { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" }
-              ],
-              "links": [
-                { "targetId": "ligne", "on": "li.REFGL = gl.CLEGL", "description": "Ligne", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "topologie_application",
               "table": "RAD",
-              "alias": "rad",
               "description": "Topologie -- Statut de diffusion/application",
               "group": "Topologie",
               "columns": [
@@ -990,13 +913,11 @@ public class LexiconCatalogService
                 { "name": "REFRAD_TOPOLOGIE", "type": "NUMBER", "description": "Topologie liée" },
                 { "name": "DT_APPLICATION_DATE", "type": "DATE", "description": "Date d'application" },
                 { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
-              ],
-              "links": []
+              ]
             },
             {
               "id": "itineraire",
               "table": "ITINERAIRES",
-              "alias": "it",
               "description": "Topologie -- Itinéraire",
               "group": "Topologie",
               "columns": [
@@ -1012,15 +933,11 @@ public class LexiconCatalogService
                 { "name": "SERVICE_TYPE_ID", "type": "NUMBER", "description": "Type de service" },
                 { "name": "TIME_DURATION", "type": "NUMBER", "description": "Durée" },
                 { "name": "CO_EXTERNAL", "type": "NVARCHAR2", "description": "Référence externe" }
-              ],
-              "links": [
-                { "targetId": "ligne", "on": "it.REFGL = gl.CLEGL", "description": "Ligne", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "trajet",
               "table": "TRAJET",
-              "alias": "tj",
               "description": "Topologie -- Trajet (séquence d'arrêts)",
               "group": "Topologie",
               "columns": [
@@ -1032,15 +949,11 @@ public class LexiconCatalogService
                 { "name": "IS_ARRET_PREF", "type": "NUMBER", "description": "Arrêt préférentiel" },
                 { "name": "DELTADISTANCE", "type": "NUMBER", "description": "Décalage distance" },
                 { "name": "ID_VERSION", "type": "NUMBER", "description": "Version" }
-              ],
-              "links": [
-                { "targetId": "arret_logique", "on": "tj.REFAL = al.CLEAL", "description": "Arrêt logique", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "tracking_point",
               "table": "T_TRACKING_POINT",
-              "alias": "tp",
               "description": "Topologie -- Point de tracé GPS",
               "group": "Topologie",
               "columns": [
@@ -1053,50 +966,405 @@ public class LexiconCatalogService
                 { "name": "RANG", "type": "NUMBER", "description": "Rang" },
                 { "name": "COORD_X", "type": "NUMBER", "description": "Coordonnée X" },
                 { "name": "COORD_Y", "type": "NUMBER", "description": "Coordonnée Y" }
-              ],
-              "links": [
-                { "targetId": "arret_logique", "on": "tp.REFIDALAVT = al.CLEAL", "description": "Arrêt logique avant", "confirmedForeignKey": true },
-                { "targetId": "arret_logique", "on": "tp.REFIDALAP = al.CLEAL", "description": "Arrêt logique après", "confirmedForeignKey": true }
               ]
             },
             {
               "id": "type_vehicule",
               "table": "T_TYPE_VEHICULE",
-              "alias": "tv",
               "description": "Topologie -- Type de véhicule",
               "group": "Topologie",
               "columns": [
                 { "name": "ID_TYPE_VEHICULE", "type": "NUMBER", "description": "Identifiant (PK)" },
                 { "name": "LIBELLE", "type": "NVARCHAR2", "description": "Libellé" },
                 { "name": "BITMAP_VALUE", "type": "NUMBER", "description": "Valeur bitmap" }
-              ],
-              "links": []
+              ]
             },
             {
               "id": "type_arret_physique",
               "table": "TR_TYPE_PHYS_STOP",
-              "alias": "tps",
               "description": "Topologie -- Type d'arrêt physique",
               "group": "Topologie",
               "columns": [
                 { "name": "CO_TYPE_PHYS_STOP", "type": "NVARCHAR2", "description": "Identifiant (PK)" },
                 { "name": "LB_TYPE_PHYS_STOP_DEFAULT", "type": "NVARCHAR2", "description": "Libellé" },
                 { "name": "DT_LAST_UPDATE", "type": "DATE", "description": "Dernière modif. (technique)" }
-              ],
-              "links": []
+              ]
             },
             {
               "id": "type_ligne",
               "table": "TR_TYPE_LINE",
-              "alias": "tl",
               "description": "Topologie -- Type de ligne",
               "group": "Topologie",
               "columns": [
                 { "name": "CO_TYPE_LINE", "type": "NVARCHAR2", "description": "Identifiant (PK)" },
                 { "name": "LB_LINE_DEFAULT", "type": "NVARCHAR2", "description": "Libellé" },
                 { "name": "DT_LAST_UPDATE", "type": "DATE", "description": "Dernière modif. (technique)" }
-              ],
-              "links": []
+              ]
+            },
+            {
+              "id": "crd",
+              "table": "CRD",
+              "description": "Carte",
+              "group": "Client",
+              "columns": [
+                { "name": "CRDID", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "CRDCUSTID", "type": "NUMBER", "description": "Client (FK)" },
+                { "name": "CRDSERIAL", "type": "NVARCHAR2", "description": "N° série" },
+                { "name": "CRDDATEDERVALIDATION", "type": "DATE", "description": "Date dernière validation" },
+                { "name": "CRDSTATUS", "type": "NUMBER", "description": "Statut (FK)" },
+                { "name": "CRDFLAG", "type": "NUMBER", "description": "Indicateur" },
+                { "name": "CRDVERSMAP", "type": "NUMBER", "description": "Version mapping" },
+                { "name": "CRDTELEMDF", "type": "NUMBER", "description": "Télé-MDF" },
+                { "name": "ID_TYPE_CARTE", "type": "NUMBER", "description": "Type de carte" },
+                { "name": "CRDDFV", "type": "DATE", "description": "Fin de validité" },
+                { "name": "CRDISSUERID", "type": "NUMBER", "description": "Émetteur" },
+                { "name": "CRDDATEATTRIBUTION", "type": "DATE", "description": "Date d'attribution" },
+                { "name": "DATE_INTEGRATION", "type": "DATE", "description": "Date intégration" },
+                { "name": "COMMENTAIRE", "type": "NVARCHAR2", "description": "Commentaire" },
+                { "name": "COMMERCIAL_ID", "type": "NUMBER", "description": "Identifiant commercial" },
+                { "name": "NETWORK_ID", "type": "NUMBER", "description": "Identifiant réseau" },
+                { "name": "VERSION_APPLICATION", "type": "NUMBER", "description": "Version application (FK)" },
+                { "name": "NU_HOLDERDATACARDSTATUS", "type": "NUMBER", "description": "Statut données porteur" },
+                { "name": "DT_HOLDER_BIRTHDATE", "type": "DATE", "description": "Date naissance porteur" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ]
+            },
+            {
+              "id": "crdizone",
+              "table": "CRDIZONE",
+              "description": "Zone carte",
+              "group": "Client",
+              "columns": [
+                { "name": "CRDIZONEID", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "CRDID", "type": "NUMBER", "description": "Carte (FK)" },
+                { "name": "CRDCZONEID", "type": "NUMBER", "description": "Type de zone (FK)" },
+                { "name": "CRDIZONEKEY", "type": "NVARCHAR2", "description": "Clé" },
+                { "name": "CRDIZONEKEYEXT", "type": "NVARCHAR2", "description": "Clé externe" },
+                { "name": "CRDIZONEFLAG", "type": "NUMBER", "description": "Indicateur" },
+                { "name": "CRDIZONESTAT", "type": "NUMBER", "description": "Statut" },
+                { "name": "CRDIZONECODEIM", "type": "NVARCHAR2", "description": "Code IM" },
+                { "name": "ID_PAYEUR", "type": "NUMBER", "description": "Payeur" },
+                { "name": "TLMMDF", "type": "NVARCHAR2", "description": "Télé-MDF" },
+                { "name": "CRDIZONESERIALPRDT", "type": "NUMBER", "description": "N° série produit" },
+                { "name": "CRDIZONEDATECREATION", "type": "DATE", "description": "Date création" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ]
+            },
+            {
+              "id": "crdczone",
+              "table": "CRDCZONE",
+              "description": "Type de zone carte (référence)",
+              "group": "Client",
+              "columns": [
+                { "name": "CRDCZONEID", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "CRDCZONELBL", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "CRDCZONETYP", "type": "NUMBER", "description": "Type" },
+                { "name": "CRDCZONEVMAPP", "type": "NUMBER", "description": "Version mapping" },
+                { "name": "NUM_MSG", "type": "NUMBER", "description": "N° message" }
+              ]
+            },
+            {
+              "id": "crdizonefld",
+              "table": "CRDIZONEFLD",
+              "description": "Champ de zone carte",
+              "group": "Client",
+              "columns": [
+                { "name": "CRDIZONEID", "type": "NUMBER", "description": "Zone carte (FK)" },
+                { "name": "CRDCZONEFLDID", "type": "NUMBER", "description": "Champ (FK)" },
+                { "name": "CRDIZONEFLDVALUE", "type": "NVARCHAR2", "description": "Valeur" },
+                { "name": "CHRONOLOGIE", "type": "NUMBER", "description": "N° chronologique" },
+                { "name": "DATEDERMODIF", "type": "DATE", "description": "Date dernière modif." },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ]
+            },
+            {
+              "id": "crdizonehst",
+              "table": "CRDIZONEHST",
+              "description": "Historique zone carte",
+              "group": "Client",
+              "columns": [
+                { "name": "CRDIZONEHSTID", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "CRDIZONEID", "type": "NUMBER", "description": "Zone carte (FK)" },
+                { "name": "CRDIZONEHSTTYPE", "type": "NUMBER", "description": "Type" },
+                { "name": "CRDIZONEHSTDATE", "type": "DATE", "description": "Date" },
+                { "name": "CRDIZONEHSTPRM1", "type": "NUMBER", "description": "Paramètre 1" },
+                { "name": "CRDIZONEHSTPRM2", "type": "NUMBER", "description": "Paramètre 2" },
+                { "name": "CRDIZONEHSTPRM3", "type": "NUMBER", "description": "Paramètre 3" }
+              ]
+            },
+            {
+              "id": "tr_card_status",
+              "table": "TR_CARD_STATUS",
+              "description": "Statut de carte (référence)",
+              "group": "Client",
+              "columns": [
+                { "name": "ID", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "LB_DEFAULT_NAME", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "LB_DEFAULT_DESCRIPTION", "type": "NVARCHAR2", "description": "Description" },
+                { "name": "NU_MESSAGE_NAME", "type": "NUMBER", "description": "N° message (nom)" },
+                { "name": "NU_MESSAGE_DESCRIPTION", "type": "NUMBER", "description": "N° message (description)" },
+                { "name": "NU_GROUP", "type": "NUMBER", "description": "Groupe" }
+              ]
+            },
+            {
+              "id": "t_version_application",
+              "table": "T_VERSION_APPLICATION",
+              "description": "Version d'application (référence)",
+              "group": "Client",
+              "columns": [
+                { "name": "VERSION_APPLICATION", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "LABEL", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "NUM_MSG", "type": "NUMBER", "description": "N° message" },
+                { "name": "BITMAP_VALUE", "type": "NUMBER", "description": "Valeur bitmap" },
+                { "name": "VERSION_NUMBER", "type": "NUMBER", "description": "N° version" },
+                { "name": "META_SUPPORT", "type": "NUMBER", "description": "Support (méta)" }
+              ]
+            },
+            {
+              "id": "tj_direct_debit_card_to_create",
+              "table": "TJ_DIRECT_DEBIT_CARD_TO_CREATE",
+              "description": "Carte à créer (prélèvement)",
+              "group": "Client",
+              "columns": [
+                { "name": "ID_PRELEVEMENT_DIRECT_DEBIT", "type": "NUMBER", "description": "Identifiant prélèvement (PK)" },
+                { "name": "CRDID_CRD", "type": "NUMBER", "description": "Carte (PK)" }
+              ]
+            },
+            {
+              "id": "client",
+              "table": "T_CLIENT",
+              "description": "Client",
+              "group": "Client",
+              "columns": [
+                { "name": "ID_CLIENT", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "ID_ETAT_CIVIL", "type": "NUMBER", "description": "État civil" },
+                { "name": "ID_CSP", "type": "NUMBER", "description": "Catégorie socio-pro" },
+                { "name": "ID_CIVILITE", "type": "NUMBER", "description": "Civilité" },
+                { "name": "ID_PAYEUR", "type": "NUMBER", "description": "Payeur" },
+                { "name": "ID_UTILISATEUR", "type": "NUMBER", "description": "Utilisateur (FK)" },
+                { "name": "ID_ETABLISSEMENT", "type": "NUMBER", "description": "Établissement" },
+                { "name": "ID_NIVEAUSCOLAIRE", "type": "NUMBER", "description": "Niveau scolaire" },
+                { "name": "NOM", "type": "NVARCHAR2", "description": "Nom" },
+                { "name": "PRENOM", "type": "NVARCHAR2", "description": "Prénom" },
+                { "name": "LIBELLESOCIETE", "type": "NVARCHAR2", "description": "Libellé société" },
+                { "name": "NOM_JF", "type": "NVARCHAR2", "description": "Nom jeune fille" },
+                { "name": "DATE_NAISSANCE", "type": "DATE", "description": "Date de naissance" },
+                { "name": "NUMVOIE", "type": "NVARCHAR2", "description": "N° voie" },
+                { "name": "NOMVOIE", "type": "NVARCHAR2", "description": "Nom voie" },
+                { "name": "ADRESSE1", "type": "NVARCHAR2", "description": "Adresse" },
+                { "name": "COMMUNE", "type": "NVARCHAR2", "description": "Commune" },
+                { "name": "CODEQUARTIER", "type": "NUMBER", "description": "Code quartier" },
+                { "name": "QUARTIER", "type": "NVARCHAR2", "description": "Quartier" },
+                { "name": "CP", "type": "NVARCHAR2", "description": "Code postal" },
+                { "name": "VILLE", "type": "NVARCHAR2", "description": "Ville" },
+                { "name": "PAYS", "type": "NVARCHAR2", "description": "Pays" },
+                { "name": "NUMTELPRO", "type": "NVARCHAR2", "description": "Téléphone pro" },
+                { "name": "NUMTELPER", "type": "NVARCHAR2", "description": "Téléphone personnel" },
+                { "name": "DATEMODIFICATION", "type": "DATE", "description": "Date modification" },
+                { "name": "DATESUPPRESSION", "type": "DATE", "description": "Date suppression" },
+                { "name": "FLAGSUPPRESSION", "type": "NUMBER", "description": "Supprimé" },
+                { "name": "EMAIL", "type": "NVARCHAR2", "description": "Email" },
+                { "name": "NUMTELPOR", "type": "NVARCHAR2", "description": "Téléphone portable" },
+                { "name": "FLAGPRELEVEMENT", "type": "NUMBER", "description": "Prélèvement activé" },
+                { "name": "INFO1", "type": "NVARCHAR2", "description": "Info libre 1" },
+                { "name": "INFO2", "type": "NVARCHAR2", "description": "Info libre 2" },
+                { "name": "INFO3", "type": "NVARCHAR2", "description": "Info libre 3" },
+                { "name": "INFO4", "type": "NVARCHAR2", "description": "Info libre 4" },
+                { "name": "FLAGINFO", "type": "NUMBER", "description": "Indicateur info" },
+                { "name": "FLAGPAYEUR", "type": "NUMBER", "description": "Est payeur" },
+                { "name": "DATECREATION", "type": "DATE", "description": "Date création" },
+                { "name": "NBFIDELITE", "type": "NUMBER", "description": "N° fidélité" },
+                { "name": "NUMTPV", "type": "NUMBER", "description": "N° TPV" },
+                { "name": "CUSTFLAG", "type": "NUMBER", "description": "Indicateur client" },
+                { "name": "CUSTNUMSCOL", "type": "NVARCHAR2", "description": "N° scolaire" },
+                { "name": "MATRICULE", "type": "NUMBER", "description": "Matricule" },
+                { "name": "NBDUPLICATA", "type": "NUMBER", "description": "Nb duplicata" },
+                { "name": "TYPE_GSM", "type": "NVARCHAR2", "description": "Type GSM" },
+                { "name": "HORAIRE_DOMICILE_1", "type": "NUMBER", "description": "Horaire domicile 1" },
+                { "name": "HORAIRE_DOMICILE_2", "type": "NUMBER", "description": "Horaire domicile 2" },
+                { "name": "HORAIRE_DOMICILE_3", "type": "NUMBER", "description": "Horaire domicile 3" },
+                { "name": "HORAIRE_DOMICILE_4", "type": "NUMBER", "description": "Horaire domicile 4" },
+                { "name": "LIEU_CARTE_SAV", "type": "NVARCHAR2", "description": "Lieu carte SAV" },
+                { "name": "ID_CLIENT_ANCIEN", "type": "NVARCHAR2", "description": "Ancien client" },
+                { "name": "MODIFIER", "type": "NUMBER", "description": "Modifié" },
+                { "name": "NBRELANCEIMPAYE", "type": "NUMBER", "description": "Nb relances impayé" },
+                { "name": "MATRICULE2", "type": "NVARCHAR2", "description": "Matricule (2)" },
+                { "name": "CODE_SOCIETE_AGENT", "type": "NUMBER", "description": "Société agent" },
+                { "name": "STATUTDOSSIER", "type": "NUMBER", "description": "Statut dossier" },
+                { "name": "ORIGINE", "type": "NVARCHAR2", "description": "Origine" },
+                { "name": "DESTINATION", "type": "NVARCHAR2", "description": "Destination" },
+                { "name": "CALENDRIER", "type": "NUMBER", "description": "Calendrier" },
+                { "name": "SUBVENTION", "type": "NUMBER", "description": "Subvention" },
+                { "name": "FLAGINCOMPLET", "type": "NUMBER", "description": "Dossier incomplet" },
+                { "name": "ADRESSE2", "type": "NVARCHAR2", "description": "Adresse (2)" },
+                { "name": "SERVPOSTSPECIF", "type": "NVARCHAR2", "description": "Service postal spécifique" },
+                { "name": "PASSWORD", "type": "NVARCHAR2", "description": "Mot de passe" },
+                { "name": "FLAGPWD", "type": "NUMBER", "description": "Indicateur mot de passe" },
+                { "name": "FLAGFACTURABLE", "type": "NUMBER", "description": "Facturable" },
+                { "name": "FLAGPHOTO", "type": "NUMBER", "description": "Photo présente" },
+                { "name": "PHOTO", "type": "BLOB", "description": "Photo" },
+                { "name": "NOM_RECHERCHE", "type": "NVARCHAR2", "description": "Nom (recherche)" },
+                { "name": "PRENOM_RECHERCHE", "type": "NVARCHAR2", "description": "Prénom (recherche)" },
+                { "name": "LIBELLE_SOCIETE_RECHERCHE", "type": "NVARCHAR2", "description": "Société (recherche)" },
+                { "name": "NOM_JF_RECHERCHE", "type": "NVARCHAR2", "description": "Nom jeune fille (recherche)" },
+                { "name": "ID_IBO_CLIENT", "type": "NUMBER", "description": "Client IBO" },
+                { "name": "FLAGDONNEEPERSO", "type": "NUMBER", "description": "Données perso" },
+                { "name": "SOMMEIL", "type": "NUMBER", "description": "Compte en sommeil" },
+                { "name": "RIB_PRESENT", "type": "NUMBER", "description": "RIB présent" },
+                { "name": "FLAG_MODE_ENVOI_FACTURE", "type": "NUMBER", "description": "Mode envoi facture" },
+                { "name": "NUMVOIE2", "type": "NVARCHAR2", "description": "N° voie (2)" },
+                { "name": "NOMVOIE2", "type": "NVARCHAR2", "description": "Nom voie (2)" },
+                { "name": "COMPLEMENTADRESSE2", "type": "NVARCHAR2", "description": "Complément adresse (2)" },
+                { "name": "CODEPOSTAL2", "type": "NVARCHAR2", "description": "Code postal (2)" },
+                { "name": "VILLE2", "type": "NVARCHAR2", "description": "Ville (2)" },
+                { "name": "MAIL2", "type": "NVARCHAR2", "description": "Email (2)" },
+                { "name": "TELPORTABLE2", "type": "NVARCHAR2", "description": "Téléphone portable (2)" },
+                { "name": "ARRET_PREF_1", "type": "NUMBER", "description": "Arrêt préféré 1" },
+                { "name": "ARRET_PREF_2", "type": "NUMBER", "description": "Arrêt préféré 2" },
+                { "name": "ARRET_PREF_3", "type": "NUMBER", "description": "Arrêt préféré 3" },
+                { "name": "ARRET_PREF_4", "type": "NUMBER", "description": "Arrêt préféré 4" },
+                { "name": "FLAG_FACTURE_POSTPAIEMENT", "type": "NUMBER", "description": "Facture post-paiement" },
+                { "name": "EXTERNAL_ID", "type": "NVARCHAR2", "description": "Identifiant externe" },
+                { "name": "MIDDLE_INITIAL", "type": "NVARCHAR2", "description": "Initiale (2e prénom)" },
+                { "name": "REGION", "type": "NVARCHAR2", "description": "Région" },
+                { "name": "ID_CSP_SOUS_TYPE", "type": "NUMBER", "description": "Sous-type CSP" },
+                { "name": "IS_COMPANY", "type": "NUMBER", "description": "Est une société" },
+                { "name": "RCS_NUMBER", "type": "NVARCHAR2", "description": "N° RCS" },
+                { "name": "SIGNATORY_NAME", "type": "NVARCHAR2", "description": "Nom signataire" },
+                { "name": "SIGNATORY_GRADE", "type": "NVARCHAR2", "description": "Fonction signataire" },
+                { "name": "PAYS2", "type": "NVARCHAR2", "description": "Pays (2)" },
+                { "name": "SERVPOSTSPECIF2", "type": "NVARCHAR2", "description": "Service postal spécifique (2)" },
+                { "name": "COMPLEMENTADRESSE2_2", "type": "NVARCHAR2", "description": "Complément adresse 2 (bis)" },
+                { "name": "BL_IS_ANONYMIZED", "type": "NUMBER", "description": "Anonymisé" },
+                { "name": "BL_SHARE_PERSONAL_DATA", "type": "NUMBER", "description": "Partage données perso" },
+                { "name": "BL_LIMITED_DATA_SHARING", "type": "NUMBER", "description": "Partage limité" },
+                { "name": "BL_COMMERCIAL_OPPOSITION", "type": "NUMBER", "description": "Opposition commerciale" },
+                { "name": "DT_AUTOLASTCHANGE", "type": "DATE", "description": "Dernière modif. (technique)" }
+              ]
+            },
+            {
+              "id": "dernieres_ventes",
+              "table": "T_DERNIERES_VENTES",
+              "description": "Dernières ventes (par client)",
+              "group": "Client",
+              "columns": [
+                { "name": "ID_DERNIERES_VENTES", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "ID_CLIENT", "type": "NUMBER", "description": "Client (FK)" },
+                { "name": "ID_UTILISATEUR", "type": "NUMBER", "description": "Utilisateur" },
+                { "name": "CLEDEVISE", "type": "NUMBER", "description": "Clé devise" },
+                { "name": "CODE_TYPE_OPERATION", "type": "NUMBER", "description": "Type d'opération (FK)" },
+                { "name": "QUANTITE", "type": "NUMBER", "description": "Quantité" },
+                { "name": "DATE_VENTE", "type": "DATE", "description": "Date vente" },
+                { "name": "DEBIT", "type": "NUMBER", "description": "Montant débité" },
+                { "name": "CODE_EQUIPEMENT", "type": "NUMBER", "description": "Équipement" },
+                { "name": "CODE_PRODUIT", "type": "NUMBER", "description": "Produit" },
+                { "name": "NUM_SERIE", "type": "NUMBER", "description": "N° série" },
+                { "name": "FLAGVENTE", "type": "NUMBER", "description": "Indicateur vente" },
+                { "name": "NUMERO_FACTURE", "type": "NUMBER", "description": "N° facture" },
+                { "name": "ID_TYPE_CARTE", "type": "NUMBER", "description": "Type de carte" },
+                { "name": "ID_SOCIETE", "type": "NUMBER", "description": "Société" },
+                { "name": "NUM_PRODUIT", "type": "NUMBER", "description": "N° produit" },
+                { "name": "ID_SOCIETE_AGENT", "type": "NUMBER", "description": "Société agent" },
+                { "name": "NUM_EQUIPEMENT", "type": "NUMBER", "description": "N° équipement" },
+                { "name": "REF_ID_TYPE_SESSION", "type": "NUMBER", "description": "Type de session" },
+                { "name": "REF_ID_SYSTEM_CODE", "type": "NUMBER", "description": "Code système" },
+                { "name": "REF_ID_SOCIETE_EQUIPEMENT", "type": "NUMBER", "description": "Société équipement" },
+                { "name": "LB_PRODUCT_LABEL", "type": "NVARCHAR2", "description": "Libellé produit" },
+                { "name": "LB_VOUCHER_LABEL", "type": "NVARCHAR2", "description": "Libellé bon" },
+                { "name": "NU_BALANCE_CHANGE", "type": "NUMBER", "description": "Variation solde" },
+                { "name": "NU_SOLDE_RESTANT", "type": "NUMBER", "description": "Solde restant" }
+              ]
+            },
+            {
+              "id": "operation",
+              "table": "T_OPERATION",
+              "description": "Type d'opération (référence)",
+              "group": "Client",
+              "columns": [
+                { "name": "CODE_TYPE_OPERATION", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "LIBELLE_OPERATION", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "ID_CLASSE_PRODUIT", "type": "NUMBER", "description": "Classe produit" },
+                { "name": "NUM_MSG", "type": "NUMBER", "description": "N° message" },
+                { "name": "CO_TYPE_OPERATION", "type": "NVARCHAR2", "description": "Code type d'opération" }
+              ]
+            },
+            {
+              "id": "famille",
+              "table": "T_FAMILLE",
+              "description": "Lien familial",
+              "group": "Client",
+              "columns": [
+                { "name": "ID_FAMILLE", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "ID_CLIENT", "type": "NUMBER", "description": "Client (FK)" },
+                { "name": "ID_FRATERIE", "type": "NUMBER", "description": "Fratrie" },
+                { "name": "DATE_NAISSANCE", "type": "DATE", "description": "Date de naissance" },
+                { "name": "MODIFIE", "type": "NUMBER", "description": "Modifié" },
+                { "name": "NOM", "type": "NVARCHAR2", "description": "Nom" },
+                { "name": "PRENOM", "type": "NVARCHAR2", "description": "Prénom" },
+                { "name": "IDTYPEPARENTE", "type": "NUMBER", "description": "Type de parenté" },
+                { "name": "ID_CLIENT_PARENT", "type": "NUMBER", "description": "Client parent" },
+                { "name": "LIEN_PARENTE", "type": "NVARCHAR2", "description": "Lien de parenté" }
+              ]
+            },
+            {
+              "id": "client_hst",
+              "table": "T_CLIENT_HST",
+              "description": "Historique client",
+              "group": "Client",
+              "columns": [
+                { "name": "ID_CLIENT_HST", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "TYPE_HST", "type": "NUMBER", "description": "Type d'action (FK)" },
+                { "name": "ID_CLIENT", "type": "NUMBER", "description": "Client (FK)" },
+                { "name": "DATE_HST", "type": "DATE", "description": "Date" },
+                { "name": "DESCRIPTION", "type": "NVARCHAR2", "description": "Description" },
+                { "name": "ID_USER", "type": "NUMBER", "description": "Utilisateur (FK)" }
+              ]
+            },
+            {
+              "id": "action_history_type",
+              "table": "T_ACTION_HISTORY_TYPE",
+              "description": "Type d'action historique (référence)",
+              "group": "Client",
+              "columns": [
+                { "name": "ID", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "DEFAULT_LABEL", "type": "NVARCHAR2", "description": "Libellé" },
+                { "name": "NUM_MSG", "type": "NUMBER", "description": "N° message" },
+                { "name": "ACTIVE", "type": "NUMBER", "description": "Actif" }
+              ]
+            },
+            {
+              "id": "crdcreate",
+              "table": "CRDCREATE",
+              "description": "Demande de création de carte",
+              "group": "Client",
+              "columns": [
+                { "name": "CRDCREATEID", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "CRDCREATECRDID", "type": "NUMBER", "description": "Carte créée" },
+                { "name": "CRDCREATESTAT", "type": "NUMBER", "description": "Statut" },
+                { "name": "CRDCREATEDATEDEB", "type": "DATE", "description": "Date début" },
+                { "name": "CRDCREATEDATEFIN", "type": "DATE", "description": "Date fin" },
+                { "name": "CRDCREATEFROM", "type": "NUMBER", "description": "Origine" },
+                { "name": "CRDCREATEUSER", "type": "NUMBER", "description": "Utilisateur" },
+                { "name": "CRDCREATERES", "type": "NUMBER", "description": "Résultat" },
+                { "name": "CRDSERIAL", "type": "NVARCHAR2", "description": "N° série" },
+                { "name": "ID_TYPE_CARTE", "type": "NUMBER", "description": "Type de carte" }
+              ]
+            },
+            {
+              "id": "vpi_dossier",
+              "table": "T_VPI_DOSSIER",
+              "description": "Dossier VPI",
+              "group": "Client",
+              "columns": [
+                { "name": "ID_VPI_DOSSIER", "type": "NUMBER", "description": "Identifiant (PK)" },
+                { "name": "ID_CLIENT", "type": "NUMBER", "description": "Client (FK)" },
+                { "name": "TPV_FABRICATION", "type": "NUMBER", "description": "TPV de fabrication" },
+                { "name": "CRDCREATEID", "type": "NUMBER", "description": "Demande de création (FK)" },
+                { "name": "STATUS", "type": "NUMBER", "description": "Statut" },
+                { "name": "ID_SITE_DEPOT", "type": "NUMBER", "description": "Site de dépôt" },
+                { "name": "VPI_PRODUCT_ID", "type": "NUMBER", "description": "Produit VPI" },
+                { "name": "JS_EXTRA_DATA", "type": "NVARCHAR2", "description": "Données complémentaires (JSON)" }
+              ]
             }
           ]
         }
