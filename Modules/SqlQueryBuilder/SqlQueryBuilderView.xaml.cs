@@ -148,6 +148,23 @@ public partial class SqlQueryBuilderView
     }
 
     private void
+    OpenDescriptionsFile_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        // Make sure the file exists (and is seeded from the current
+        // schema's own descriptions) before trying to open it.
+        new LexiconDescriptionsService().Load(_catalogService.Load().Tables);
+
+        Process.Start(
+            new ProcessStartInfo
+            {
+                FileName = LexiconDescriptionsService.DescriptionsFile,
+                UseShellExecute = true
+            });
+    }
+
+    private void
     OpenValueLabelsFile_Click(
         object sender,
         RoutedEventArgs e)
