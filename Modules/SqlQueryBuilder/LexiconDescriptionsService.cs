@@ -24,6 +24,16 @@ public class LexiconDescriptionsService
     private static readonly JsonDocumentOptions DocumentOptions =
         new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
 
+    // Set once this file's entries have been reset to the current (short)
+    // seed text. A file seeded before descriptions were shortened copied
+    // the old, full-sentence text straight from the structural catalog it
+    // was seeded from -- and since this overlay always wins over that
+    // catalog's own text, fixing the catalog alone wouldn't be enough.
+    // Nobody could have hand-customized this file before that shortening
+    // (the ability to edit it didn't exist yet), so there's nothing of the
+    // user's own to lose by resetting it once.
+    private const string MigratedVerboseDescriptionsFlag = "_migratedVerboseDescriptions";
+
     public string? LastError { get; private set; }
 
     public Dictionary<string, LexiconTableDescriptionOverride>
@@ -52,6 +62,8 @@ public class LexiconDescriptionsService
         }
 
         var result = new Dictionary<string, LexiconTableDescriptionOverride>(StringComparer.OrdinalIgnoreCase);
+        string? comment = null;
+        var alreadyMigrated = false;
 
         try
         {
@@ -59,9 +71,16 @@ public class LexiconDescriptionsService
 
             using var document = JsonDocument.Parse(json, DocumentOptions);
 
+            if (document.RootElement.TryGetProperty("_comment", out var commentElement))
+            {
+                comment = commentElement.GetString();
+            }
+
+            alreadyMigrated = document.RootElement.TryGetProperty(MigratedVerboseDescriptionsFlag, out _);
+
             foreach (var property in document.RootElement.EnumerateObject())
             {
-                if (property.NameEquals("_comment"))
+                if (property.NameEquals("_comment") || property.NameEquals(MigratedVerboseDescriptionsFlag))
                 {
                     continue;
                 }
@@ -79,9 +98,60 @@ public class LexiconDescriptionsService
             LastError = ex.Message;
 
             Logger.Error("LexiconDescriptionsService: failed to load sql-lexicon-descriptions.json.", ex);
+
+            return result;
+        }
+
+        if (!alreadyMigrated && defaultTables.Count > 0)
+        {
+            foreach (var table in defaultTables)
+            {
+                if (!result.TryGetValue(table.Id, out var tableOverride))
+                {
+                    continue;
+                }
+
+                tableOverride.Description = table.Description;
+
+                foreach (var column in table.Columns)
+                {
+                    tableOverride.Columns[column.Name] = column.Description;
+                }
+            }
+
+            WriteAll(result, comment);
         }
 
         return result;
+    }
+
+    private static void
+    WriteAll(
+        Dictionary<string, LexiconTableDescriptionOverride> entries,
+        string? comment)
+    {
+        try
+        {
+            var root = new JsonObject();
+
+            if (comment != null)
+            {
+                root["_comment"] = comment;
+            }
+
+            root[MigratedVerboseDescriptionsFlag] = true;
+
+            foreach (var (id, entry) in entries)
+            {
+                root[id] = JsonSerializer.SerializeToNode(entry, SerializerOptions);
+            }
+
+            File.WriteAllText(DescriptionsFile, root.ToJsonString(SerializerOptions));
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("LexiconDescriptionsService: failed to migrate stale descriptions.", ex);
+        }
     }
 
     private static string

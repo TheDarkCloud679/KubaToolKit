@@ -10,22 +10,32 @@
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="0,8">
-                <Expander Header="{Binding Description}">
-                    <StackPanel Margin="0,8,0,0">
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <CheckBox
-                                Content="Inclure dans la jointure"
-                                IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                VerticalAlignment="Center"/>
-                            <ComboBox
-                                ItemsSource="{Binding JoinTypeOptions}"
-                                SelectedItem="{Binding SelectedJoinType, Mode=TwoWay}"
-                                DisplayMemberPath="Label"
-                                Width="140"
-                                Margin="10,0,0,0"
-                                Visibility="{Binding ShowJoinTypePicker, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                        </StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
 
+                    <CheckBox
+                        Grid.Column="0"
+                        IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                        VerticalAlignment="Top"
+                        Margin="0,9,8,0"
+                        ToolTip="Inclure dans la jointure"/>
+
+                    <ComboBox
+                        Grid.Column="1"
+                        ItemsSource="{Binding JoinTypeOptions}"
+                        SelectedItem="{Binding SelectedJoinType, Mode=TwoWay}"
+                        DisplayMemberPath="Label"
+                        Width="130"
+                        VerticalAlignment="Top"
+                        Margin="0,5,8,0"
+                        Visibility="{Binding ShowJoinTypePicker, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+                    <Expander Grid.Column="2" Header="{Binding Description}">
+                    <StackPanel Margin="0,8,0,0">
                         <ItemsControl ItemsSource="{Binding Columns}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -117,7 +127,8 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
-                </Expander>
+                    </Expander>
+                </Grid>
             </Border>
         </DataTemplate>
     </UserControl.Resources>

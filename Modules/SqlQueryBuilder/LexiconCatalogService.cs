@@ -2,6 +2,7 @@ using KubaToolKit.Modules.SqlQueryBuilder.Models;
 using KubaToolKit.Shared.Services;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace KubaToolKit.Modules.SqlQueryBuilder;
 
@@ -16,6 +17,17 @@ public class LexiconCatalogService
 
     private static readonly JsonDocumentOptions DocumentOptions =
         new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+    private static readonly JsonSerializerOptions SerializerOptions =
+        new() { WriteIndented = true };
+
+    // Set once this file's own descriptions have been reset to the current
+    // (short) seed text -- see MigrateStaleDescriptions. A file created
+    // before that shortening has the old, full-sentence descriptions baked
+    // in (e.g. "Un contrôle effectué par un agent sur le terrain...") and
+    // nothing else would ever update them, since this file is otherwise
+    // only ever seeded once.
+    private const string DescriptionsShortenedFlag = "descriptionsShortened";
 
     // Coded columns confirmed this session, seeded into the app's shared
     // table-viewer-value-labels.json (same file/edit-your-own-copy pattern
@@ -79,6 +91,11 @@ public class LexiconCatalogService
                 JsonSerializer.Deserialize<List<LexiconTableEntry>>(tablesElement.GetRawText())
                 ?? new List<LexiconTableEntry>();
 
+            if (MigrateStaleDescriptions(document, tables))
+            {
+                WriteTables(document, tables);
+            }
+
             ApplyDescriptionOverrides(tables);
 
             return new LexiconCatalog { Tables = tables };
@@ -90,6 +107,84 @@ public class LexiconCatalogService
             Logger.Error("LexiconCatalogService: failed to load sql-lexicon.json.", ex);
 
             return new LexiconCatalog();
+        }
+    }
+
+    // One-time reset of this file's own descriptions to the current seed
+    // text, gated by DescriptionsShortenedFlag so it only ever runs once --
+    // these descriptions were never meant to be hand-customized here (that
+    // moved to the separate, genuinely editable overlay file once this
+    // module stopped being brick-based), so there's nothing of the user's
+    // own to lose by resetting them.
+    private static bool
+    MigrateStaleDescriptions(
+        JsonDocument document,
+        List<LexiconTableEntry> tables)
+    {
+        if (document.RootElement.TryGetProperty(DescriptionsShortenedFlag, out _))
+        {
+            return false;
+        }
+
+        var defaultById =
+            ParseSeedTables().ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var table in tables)
+        {
+            if (!defaultById.TryGetValue(table.Id, out var defaultTable))
+            {
+                continue;
+            }
+
+            table.Description = defaultTable.Description;
+
+            var defaultColumnsByName =
+                defaultTable.Columns.ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var column in table.Columns)
+            {
+                if (defaultColumnsByName.TryGetValue(column.Name, out var defaultColumn))
+                {
+                    column.Description = defaultColumn.Description;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static List<LexiconTableEntry>
+    ParseSeedTables()
+    {
+        using var document = JsonDocument.Parse(SeedContent, DocumentOptions);
+
+        return
+            JsonSerializer.Deserialize<List<LexiconTableEntry>>(document.RootElement.GetProperty("tables").GetRawText())
+            ?? new List<LexiconTableEntry>();
+    }
+
+    private static void
+    WriteTables(
+        JsonDocument originalDocument,
+        List<LexiconTableEntry> tables)
+    {
+        try
+        {
+            var root = new JsonObject();
+
+            if (originalDocument.RootElement.TryGetProperty("_comment", out var commentElement))
+            {
+                root["_comment"] = commentElement.GetString();
+            }
+
+            root[DescriptionsShortenedFlag] = true;
+            root["tables"] = JsonSerializer.SerializeToNode(tables, SerializerOptions);
+
+            File.WriteAllText(CatalogFile, root.ToJsonString(SerializerOptions));
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("LexiconCatalogService: failed to migrate stale descriptions.", ex);
         }
     }
 
