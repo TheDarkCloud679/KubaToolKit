@@ -946,6 +946,37 @@ public partial class ApiClientView
     }
 
     private void
+    GeneratePerProfileEnvironments_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        SettingsPopup.IsOpen = false;
+
+        var existingEnvironments = _collectionStorage.LoadEnvironments();
+
+        if (existingEnvironments.Count == 0)
+        {
+            AppMessageBox.Show(
+                "Create an environment first -- its variables are the template "
+                + "each per-profile copy starts from.",
+                "Generate per profile");
+
+            return;
+        }
+
+        var window =
+            new GenerateEnvironmentsPerProfileWindow(_collectionStorage, existingEnvironments)
+            {
+                Owner = Window.GetWindow(this)
+            };
+
+        if (window.ShowDialog() == true && window.CreatedOrUpdatedEnvironments.Count > 0)
+        {
+            LoadCollectionsAndEnvironments(window.CreatedOrUpdatedEnvironments[0].Name);
+        }
+    }
+
+    private void
     AddEnvironment_Click(
         object sender,
         RoutedEventArgs e)

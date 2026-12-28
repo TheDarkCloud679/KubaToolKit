@@ -840,6 +840,86 @@ public class CollectionStorageService
         return environment;
     }
 
+    // Unlike CreateEnvironment above, this copies the template's variable
+    // VALUES too, not just their keys -- on purpose: this is for
+    // environments whose values are shared infrastructure config (a base
+    // URL that only differs by a region prefix, say), not per-user
+    // secrets, and the whole point is ending up with that config already
+    // filled in rather than blank. Each generated environment also gets
+    // its own "profile" variable set to that profile's name, so a
+    // {{profile}} placeholder anywhere in the template -- a variable
+    // value, or the Get Token request's URL/body/headers -- resolves
+    // per-environment through the normal {{var}} substitution, with no
+    // templating logic needed here. Re-running this after editing the
+    // template updates the previously generated environment (matched by
+    // name) in place instead of piling up "(2)", "(3)"... copies.
+    public List<EnvironmentSet>
+    CreateEnvironmentsPerProfile(
+        EnvironmentSet template,
+        IReadOnlyList<string> profiles,
+        IReadOnlyList<EnvironmentSet> existingEnvironments)
+    {
+        EnsureFoldersExist();
+
+        var result = new List<EnvironmentSet>();
+
+        foreach (var profile in profiles)
+        {
+            var name = $"{template.Name} ({profile})";
+
+            var variables =
+                template.Variables
+                    .Select(v => new HeaderItem { Enabled = v.Enabled, Key = v.Key, Value = v.Value })
+                    .ToList();
+
+            var profileVariable =
+                variables.FirstOrDefault(v =>
+                    string.Equals(v.Key, "profile", StringComparison.OrdinalIgnoreCase));
+
+            if (profileVariable != null)
+            {
+                profileVariable.Value = profile;
+            }
+            else
+            {
+                variables.Add(new HeaderItem { Enabled = true, Key = "profile", Value = profile });
+            }
+
+            var existing =
+                existingEnvironments.FirstOrDefault(env =>
+                    string.Equals(env.Name, name, StringComparison.OrdinalIgnoreCase));
+
+            EnvironmentSet environment;
+
+            if (existing != null)
+            {
+                existing.Variables = variables;
+                existing.TokenRequestConfig = template.TokenRequestConfig?.Clone();
+
+                environment = existing;
+            }
+            else
+            {
+                var fileName = MakeUniqueFileName(EnvironmentsFolder, SanitizeFileName(name));
+
+                environment =
+                    new EnvironmentSet
+                    {
+                        Name = name,
+                        FilePath = Path.Combine(EnvironmentsFolder, fileName),
+                        Variables = variables,
+                        TokenRequestConfig = template.TokenRequestConfig?.Clone()
+                    };
+            }
+
+            SaveEnvironment(environment);
+
+            result.Add(environment);
+        }
+
+        return result;
+    }
+
     // Moved into a Backup subfolder rather than actually deleted -- once
     // Collections live in a folder several colleagues can write to,
     // anyone's accidental (or not) delete would otherwise be

@@ -698,6 +698,16 @@
                                                 <TextBlock Text="New environment..." VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
+                                        <Button Style="{StaticResource SettingsMenuItemStyle}" Click="GeneratePerProfileEnvironments_Click">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path
+                                                    Data="M4,4 L13,4 L13,13 L4,13 Z M9,9 L18,9 L18,18 L9,18 Z"
+                                                    Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                    StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                    Width="13" Height="13" Stretch="Uniform" Margin="0,0,8,0"/>
+                                                <TextBlock Text="Generate per profile..." VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
                                         <Button Style="{StaticResource SettingsMenuItemStyle}" Click="AddEnvironment_Click">
                                             <StackPanel Orientation="Horizontal">
                                                 <Path
