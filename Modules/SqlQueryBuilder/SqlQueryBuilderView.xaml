@@ -5,95 +5,6 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
 
-        <DataTemplate x:Key="GroupHeaderTemplate">
-            <Border Padding="0,8,0,8">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-
-                    <CheckBox
-                        Grid.Column="0"
-                        IsThreeState="True"
-                        IsChecked="{Binding IsAllSelected, Mode=OneWay}"
-                        Click="GroupCheckBox_Click"
-                        VerticalAlignment="Center"
-                        Margin="0,0,8,0"
-                        ToolTip="Inclure/exclure toutes les tables de ce thème"/>
-
-                    <ToggleButton
-                        Grid.Column="1"
-                        IsChecked="{Binding IsExpanded, Mode=TwoWay}"
-                        OverridesDefaultStyle="True"
-                        Cursor="Hand"
-                        VerticalAlignment="Center">
-                        <ToggleButton.Template>
-                            <ControlTemplate TargetType="ToggleButton">
-                                <Path
-                                    x:Name="Arrow"
-                                    Data="M0,0 L4,4 L8,0"
-                                    Stroke="{StaticResource TextSecondaryBrush}"
-                                    StrokeThickness="1.6"
-                                    StrokeStartLineCap="Round"
-                                    StrokeEndLineCap="Round"
-                                    StrokeLineJoin="Round"
-                                    Width="8"
-                                    Height="5"
-                                    RenderTransformOrigin="0.5,0.5">
-                                    <Path.RenderTransform>
-                                        <RotateTransform x:Name="ArrowRotate" Angle="-90"/>
-                                    </Path.RenderTransform>
-                                </Path>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsChecked" Value="True">
-                                        <Trigger.EnterActions>
-                                            <BeginStoryboard>
-                                                <Storyboard>
-                                                    <DoubleAnimation Storyboard.TargetName="ArrowRotate" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.16"/>
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </Trigger.EnterActions>
-                                        <Trigger.ExitActions>
-                                            <BeginStoryboard>
-                                                <Storyboard>
-                                                    <DoubleAnimation Storyboard.TargetName="ArrowRotate" Storyboard.TargetProperty="Angle" To="-90" Duration="0:0:0.16"/>
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </Trigger.ExitActions>
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </ToggleButton.Template>
-                    </ToggleButton>
-
-                    <TextBlock
-                        Grid.Column="2"
-                        Text="{Binding Name}"
-                        FontWeight="SemiBold"
-                        FontSize="13"
-                        VerticalAlignment="Center"
-                        Margin="8,0,0,0"/>
-                </Grid>
-            </Border>
-        </DataTemplate>
-
-        <DataTemplate x:Key="GroupTemplate">
-            <StackPanel Margin="0,0,0,4">
-                <ContentControl
-                    Content="{Binding}"
-                    ContentTemplate="{StaticResource GroupHeaderTemplate}"
-                    Focusable="False"/>
-
-                <ItemsControl
-                    ItemsSource="{Binding Rows}"
-                    ItemTemplate="{StaticResource TableRowTemplate}"
-                    Margin="22,0,0,0"
-                    Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibilityConverter}}"/>
-            </StackPanel>
-        </DataTemplate>
-
         <DataTemplate x:Key="TableRowTemplate">
             <Border
                 BorderBrush="{StaticResource BorderBrush}"
@@ -219,6 +130,95 @@
                     </Expander>
                 </Grid>
             </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="GroupHeaderTemplate">
+            <Border Padding="0,8,0,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <CheckBox
+                        Grid.Column="0"
+                        IsThreeState="True"
+                        IsChecked="{Binding IsAllSelected, Mode=OneWay}"
+                        Click="GroupCheckBox_Click"
+                        VerticalAlignment="Center"
+                        Margin="0,0,8,0"
+                        ToolTip="Inclure/exclure toutes les tables de ce thème"/>
+
+                    <ToggleButton
+                        Grid.Column="1"
+                        IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                        OverridesDefaultStyle="True"
+                        Cursor="Hand"
+                        VerticalAlignment="Center">
+                        <ToggleButton.Template>
+                            <ControlTemplate TargetType="ToggleButton">
+                                <Path
+                                    x:Name="Arrow"
+                                    Data="M0,0 L4,4 L8,0"
+                                    Stroke="{StaticResource TextSecondaryBrush}"
+                                    StrokeThickness="1.6"
+                                    StrokeStartLineCap="Round"
+                                    StrokeEndLineCap="Round"
+                                    StrokeLineJoin="Round"
+                                    Width="8"
+                                    Height="5"
+                                    RenderTransformOrigin="0.5,0.5">
+                                    <Path.RenderTransform>
+                                        <RotateTransform x:Name="ArrowRotate" Angle="-90"/>
+                                    </Path.RenderTransform>
+                                </Path>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Trigger.EnterActions>
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="ArrowRotate" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.16"/>
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </Trigger.EnterActions>
+                                        <Trigger.ExitActions>
+                                            <BeginStoryboard>
+                                                <Storyboard>
+                                                    <DoubleAnimation Storyboard.TargetName="ArrowRotate" Storyboard.TargetProperty="Angle" To="-90" Duration="0:0:0.16"/>
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </Trigger.ExitActions>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </ToggleButton.Template>
+                    </ToggleButton>
+
+                    <TextBlock
+                        Grid.Column="2"
+                        Text="{Binding Name}"
+                        FontWeight="SemiBold"
+                        FontSize="13"
+                        VerticalAlignment="Center"
+                        Margin="8,0,0,0"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="GroupTemplate">
+            <StackPanel Margin="0,0,0,4">
+                <ContentControl
+                    Content="{Binding}"
+                    ContentTemplate="{StaticResource GroupHeaderTemplate}"
+                    Focusable="False"/>
+
+                <ItemsControl
+                    ItemsSource="{Binding Rows}"
+                    ItemTemplate="{StaticResource TableRowTemplate}"
+                    Margin="22,0,0,0"
+                    Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibilityConverter}}"/>
+            </StackPanel>
         </DataTemplate>
     </UserControl.Resources>
 
