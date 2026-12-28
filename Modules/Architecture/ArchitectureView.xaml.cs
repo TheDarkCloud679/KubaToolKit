@@ -307,7 +307,7 @@ public partial class ArchitectureView
         {
             foreach (var option in options)
             {
-                var item = new MenuItem { Header = $"Voir le détail {option.Label} \u2192" };
+                var item = new MenuItem { Header = option.Label };
                 var optionDetail = option.Detail;
                 var optionSelect = option.DetailSelect;
 
@@ -1112,7 +1112,7 @@ public partial class ArchitectureView
                 var optionButton =
                     new Button
                     {
-                        Content = $"Voir le détail {option.Label} \u2192",
+                        Content = option.Label,
                         Style = (Style)FindResource("AccentButtonStyle"),
                         HorizontalAlignment = HorizontalAlignment.Stretch,
                         Margin = new Thickness(0, first ? 14 : 8, 0, 0)
