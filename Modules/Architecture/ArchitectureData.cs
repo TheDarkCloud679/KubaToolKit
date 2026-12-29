@@ -159,6 +159,7 @@ public static class ArchitectureData
     public static readonly IReadOnlyDictionary<string, string> DefaultSelection = new Dictionary<string, string>
     {
         ["general"] = "udmanager",
+        ["cityway"] = "cw_export",
         ["api_sales_internal"] = "as_panier",
         ["udm"] = "udm_ecs",
         ["udm_ecs_internal"] = "ecsi_valtech",
@@ -252,7 +253,7 @@ public static class ArchitectureData
     {
         Key = "general",
         Title = "Vue générale",
-        W = 1640,
+        W = 1900,
         H = 600,
         Nodes = new List<ArchNode>
         {
@@ -267,7 +268,9 @@ public static class ArchitectureData
             new() { Id = "pipeline_lgt", X = 1390, Y = 150, W = 150, H = 80, Cat = ArchCategory.Pipeline, Label = "Logitran (LGT)", Detail = "sil", DetailSelect = "lgt_session" },
             new() { Id = "analytic", X = 990, Y = 235, W = 260, H = 80, Cat = ArchCategory.Report, Label = "Analytic → Redshift\n→ QuickSight", Detail = "analytic", DetailSelect = "an_glue" },
             new() { Id = "fraud", X = 990, Y = 320, W = 260, H = 80, Cat = ArchCategory.Fraud, Label = "Fraud", Detail = "pdc", DetailSelect = "pdc_fraud" },
-            new() { Id = "kubapay", X = 330, Y = 460, W = 420, H = 110, Cat = ArchCategory.KubaPay, Label = "KubaPay\nContract · Finance · WebHook · Titan · CCH · Compensation", Detail = "kubapay", DetailSelect = "kp_webhook" }
+            new() { Id = "kubapay", X = 330, Y = 460, W = 420, H = 110, Cat = ArchCategory.KubaPay, Label = "KubaPay\nContract · Finance · WebHook · Titan · CCH · Compensation", Detail = "kubapay", DetailSelect = "kp_webhook" },
+            new() { Id = "cityway_integration", X = 1560, Y = 240, W = 260, H = 110, Cat = ArchCategory.Integration, Label = "KP Cityway Integration", Detail = "cityway" },
+            new() { Id = "cityway", X = 1570, Y = 400, W = 240, H = 90, Cat = ArchCategory.Partner, Label = "Cityway" }
         },
         Edges = new List<ArchEdge>
         {
@@ -283,7 +286,44 @@ public static class ArchitectureData
             new() { From = "udmanager", To = "analytic", Points = Pts((790,275),(990,275)), Label = "Extraction Analytic (majoritaire)", LabelX = 890, LabelY = 265 },
             new() { From = "udmanager", To = "fraud", Points = Pts((790,360),(990,360)), Label = "SNS", LabelX = 890, LabelY = 350 },
             new() { From = "nexum", To = "kubapay", Points = Pts((120,330),(120,445),(480,445),(480,460)), Label = "Distribution / Customer / Media (API)", LabelX = 300, LabelY = 435 },
-            new() { From = "pipeline_lgt", To = "kubapay", Points = Pts((1465,230),(1465,520),(750,520)), Dashed = true, Label = "→ KubaPay", LabelX = 1465, LabelY = 378 }
+            new() { From = "pipeline_lgt", To = "kubapay", Points = Pts((1465,230),(1465,520),(750,520)), Dashed = true, Label = "→ KubaPay", LabelX = 1465, LabelY = 378 },
+            new() { From = "analytic", To = "cityway_integration", Points = Pts((1250,275),(1400,275),(1400,295),(1560,295)), Dashed = true, Label = "export quotidien de données analytiques (JSON zippé) -- voir le détail", LabelX = 1400, LabelY = 220, PinLabel = true },
+            new() { From = "cityway_integration", To = "cityway", Points = Pts((1690,350),(1690,400)) }
+        }
+    };
+
+    // KP Cityway Integration: daily export of reporting data (JSON, zipped)
+    // for the Cityway partner to pull via AWS CLI, sourced from a Stoplight
+    // "Flows" page the user shared. The exact technical source feeding the
+    // daily export is named "KubaPay"/"KubaPay_API" there, not Analytic or
+    // Redshift specifically -- the dashed edge from "analytic" in
+    // BuildGeneral() is illustrative (closest conceptual match, since both
+    // deal in "reporting tables"), not a confirmed technical link.
+    private static ArchDiagram BuildCityway() => new()
+    {
+        Key = "cityway",
+        Title = "KP Cityway Integration — export quotidien",
+        W = 1360,
+        H = 460,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "cw_export", X = 20, Y = 150, W = 220, H = 100, Cat = ArchCategory.Pipeline, Label = "Export quotidien\n(tables reporting → JSON → .zip)" },
+            new() { Id = "cw_mains3", X = 280, Y = 150, W = 220, H = 100, Cat = ArchCategory.Integration, Label = "S3 principal\n(Main_S3)" },
+            new() { Id = "cw_auth", X = 540, Y = 150, W = 220, H = 100, Cat = ArchCategory.Integration, Label = "Authentification\n(KubaPay_API)" },
+            new() { Id = "cw_sync", X = 800, Y = 150, W = 240, H = 100, Cat = ArchCategory.Partner, Label = "Cityway\n(AWS CLI sync + download)" },
+            new() { Id = "cw_ack", X = 1080, Y = 150, W = 220, H = 100, Cat = ArchCategory.Integration, Label = "Ack_API\n(accusé de réception)" },
+            new() { Id = "cw_temps3", X = 280, Y = 320, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "S3 tampon\n(Temp_S3)" },
+            new() { Id = "cw_glacier", X = 540, Y = 320, W = 220, H = 90, Cat = ArchCategory.Report, Label = "Glacier\n(archivage)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "cw_export", To = "cw_mains3", Points = Pts((240,200),(280,200)) },
+            new() { From = "cw_sync", To = "cw_auth", Points = Pts((800,185),(760,185)), Label = "Auth request", LabelX = 780, LabelY = 110, PinLabel = true },
+            new() { From = "cw_auth", To = "cw_sync", Points = Pts((760,215),(800,215)), Label = "Auth response", LabelX = 780, LabelY = 285, PinLabel = true },
+            new() { From = "cw_sync", To = "cw_mains3", Points = Pts((800,250),(800,280),(390,280),(390,250)), Label = "AWS CLI sync + download <timestamp>.zip", LabelX = 595, LabelY = 295, PinLabel = true },
+            new() { From = "cw_sync", To = "cw_ack", Points = Pts((1040,200),(1080,200)), Label = "Ack file <timestamp>.zip", LabelX = 1060, LabelY = 110, PinLabel = true },
+            new() { From = "cw_mains3", To = "cw_temps3", Points = Pts((390,250),(390,320)), Label = "Move file <timestamp>.zip (après ack)", LabelX = 410, LabelY = 285, PinLabel = true },
+            new() { From = "cw_temps3", To = "cw_glacier", Points = Pts((500,365),(540,365)), Label = "Archive file <timestamp>.zip (après rétention)", LabelX = 520, LabelY = 285, PinLabel = true }
         }
     };
 
@@ -1531,6 +1571,7 @@ public static class ArchitectureData
     public static readonly IReadOnlyDictionary<string, ArchDiagram> Views = new Dictionary<string, ArchDiagram>
     {
         ["general"] = BuildGeneral(),
+        ["cityway"] = BuildCityway(),
         ["api_sales_internal"] = BuildApiSalesInternal(),
         ["udm"] = BuildUdm(),
         ["udm_ecs_internal"] = BuildUdmEcsInternal(),
@@ -1641,6 +1682,8 @@ public static class ArchitectureData
         ["analytic"] = new() { Cat = ArchCategory.Report, Title = "Analytic → Redshift → QuickSight", Detail = "analytic", DetailSelect = "an_glue", Text = "Depuis l'archive UD Manager : Kinesis Firehose (un flux par type d'UD) convertit en Parquet sur S3, puis des jobs AWS Glue chargent quotidiennement (J+1) le schéma analytics de Redshift, avec cloisonnement Tenant / CGM / Délégataire. QuickSight expose ensuite 16 tableaux de bord standards (ventes, fréquentation, contrôles...). En KP1.2, c'est le chemin majoritaire pour la donnée consolidée -- la pipeline historique Bulk/SIL/LGT ne traite plus qu'une minorité des flux. CCH et KubaView ont chacun leur propre pipeline de reporting, distinct de celui-ci." },
         ["fraud"] = new() { Cat = ArchCategory.Fraud, Title = "Fraud", Detail = "pdc", DetailSelect = "pdc_fraud", Text = "Notifié via SNS à chaque UD consolidée pertinente, pour la détection de fraude -- confirmé par la state machine AWS d'ingestion (un Lambda Validator par type d'UD, voir le détail Fraud/Inspection). Le domaine Fraud exporte aussi, depuis sa propre base PostgreSQL vers S3 (kpm-<env>-reporting-export-data/<env>/<flux>/), des flux dont « inspection » fait partie. Titan traite séparément les PV et contrôles (relais Concentrateur public ↔ Serveur Flow ↔ S3 ↔ Titan, intégré côté AWS depuis l'itération CDK 2502) -- voir le détail PDC, qui réunit ces deux entrées. Troisième entrée, confirmée côté TPV (table de fonctionnalités TPV KP 1.2) : l'amende saisie au TPV part directement vers API Fraud, indépendamment des deux autres." },
         ["kubapay"] = new() { Cat = ArchCategory.KubaPay, Title = "KubaPay", Detail = "kubapay", DetailSelect = "kp_webhook", Text = "Le back-office produit : une fois l'UD distribuée par la Queue SNS, le domaine Financial l'archive et déclenche les événements métier (Finance : order.received ; Contract : validation.received). Un WebHook interne redistribue ensuite ces événements vers Titan (ventes), CCH (répartition des recettes) et Compensation." },
+        ["cityway_integration"] = new() { Cat = ArchCategory.Integration, Title = "KP Cityway Integration", Detail = "cityway", Text = "Export quotidien des tables de reporting (JSON, zippé par timestamp) vers un bucket S3 dédié, synchronisé par Cityway via AWS CLI après authentification -- voir le détail pour le cycle de vie complet (accusé de réception, S3 tampon, archivage Glacier)." },
+        ["cityway"] = new() { Cat = ArchCategory.Partner, Title = "Cityway", Text = "Partenaire qui vient chercher les données analytiques exportées quotidiennement par KubaPay, à la fréquence de son choix, via l'AWS CLI." },
 
         ["udm_sources"] = new() { Cat = ArchCategory.Source, Title = "Sources", Text = "Terminaux, Nexum (côté NexumIntegration) et WS Vente appellent chacun leur propre API Gateway." },
         ["udm_apigw"] = new() { Cat = ArchCategory.Integration, Title = "API Gateway", Text = "DataIntegration-API (terminaux, WS Vente) et DataIntegrationPrivate-API (Nexum, eO) : un point d'entrée HTTP par type de source. Remplace une architecture plus ancienne (URI vers SQS directement) depuis simplifiée." },
@@ -1836,7 +1879,14 @@ public static class ArchitectureData
         ["dd_media"] = new() { Cat = ArchCategory.Pipeline, Title = "Distribution — Media", Text = "Pour une distribution de type Media, un simple accusé de traitement suffit (ProcessDistribution), sans écriture de carte." },
         ["dd_transport_get"] = new() { Cat = ArchCategory.Pipeline, Title = "Distribution — TransportProduct", Text = "Pour une distribution de type TransportProduct, les données de haut niveau du contrat sont d'abord récupérées (GetDistribution → DistributionInfo), avant l'écriture proprement dite sur la carte." },
         ["dd_write"] = new() { Cat = ArchCategory.Hub, Title = "Écriture de la carte", Text = "Distribue le contrat sur la carte (Distribute), l'écrit physiquement (Write card), puis calcule le résultat de distribution -- qui contient le buffer brut du contrat au format Calypso." },
-        ["dd_ack"] = new() { Cat = ArchCategory.Pipeline, Title = "Accusé de distribution", Text = "Confirme la distribution auprès de l'API Distribution (AcknowledgeDistributions), en lui transmettant le résultat -- y compris, pour un TransportProduct, le buffer Calypso." }
+        ["dd_ack"] = new() { Cat = ArchCategory.Pipeline, Title = "Accusé de distribution", Text = "Confirme la distribution auprès de l'API Distribution (AcknowledgeDistributions), en lui transmettant le résultat -- y compris, pour un TransportProduct, le buffer Calypso." },
+        ["cw_export"] = new() { Cat = ArchCategory.Pipeline, Title = "Export quotidien", Text = "Chaque jour, une automatisation exporte les tables de reporting sous forme de fichiers JSON, archivés dans un seul fichier .zip nommé par timestamp." },
+        ["cw_mains3"] = new() { Cat = ArchCategory.Integration, Title = "S3 principal (Main_S3)", Text = "Dépôt du fichier .zip exporté, mis à disposition de Cityway." },
+        ["cw_auth"] = new() { Cat = ArchCategory.Integration, Title = "Authentification (KubaPay_API)", Text = "Cityway s'authentifie auprès de KubaPay_API avant de synchroniser les fichiers (Auth request/response)." },
+        ["cw_sync"] = new() { Cat = ArchCategory.Partner, Title = "Cityway", Text = "Vient chercher les données analytiques à la fréquence de son choix, à l'aide de l'AWS CLI, pour synchroniser et télécharger le(s) fichier(s) .zip déposés dans Main_S3." },
+        ["cw_ack"] = new() { Cat = ArchCategory.Integration, Title = "Ack_API", Text = "Une fois le ou les fichiers synchronisés, Cityway acquitte leur récupération auprès de cette API -- ce qui déclenche le déplacement du fichier vers le S3 tampon (Temp_S3)." },
+        ["cw_temps3"] = new() { Cat = ArchCategory.Integration, Title = "S3 tampon (Temp_S3)", Text = "Le fichier y reste pendant une durée encore à définir, avant son archivage." },
+        ["cw_glacier"] = new() { Cat = ArchCategory.Report, Title = "Glacier", Text = "Archivage final du fichier, une fois sa période de rétention dans le S3 tampon écoulée." }
     };
 
     // Builds an "element" journey: one UD type, from the terminal onward.
