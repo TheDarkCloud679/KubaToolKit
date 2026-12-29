@@ -64,14 +64,18 @@ public partial class ImportFromJiraWindow
         {
             var projectsTask = _atlassianService.GetJiraProjects(_settings);
             var statusesTask = _atlassianService.GetJiraStatuses(_settings);
+            var issueTypesTask = _atlassianService.GetJiraIssueTypes(_settings);
 
-            await Task.WhenAll(projectsTask, statusesTask);
+            await Task.WhenAll(projectsTask, statusesTask, issueTypesTask);
 
             FilterProjectCombo.ItemsSource = new List<NameValue> { AnyOption }.Concat(projectsTask.Result).ToList();
             FilterProjectCombo.SelectedIndex = 0;
 
             FilterStatusCombo.ItemsSource = new List<NameValue> { AnyOption }.Concat(statusesTask.Result).ToList();
             FilterStatusCombo.SelectedIndex = 0;
+
+            FilterIssueTypeCombo.ItemsSource = new List<NameValue> { AnyOption }.Concat(issueTypesTask.Result).ToList();
+            FilterIssueTypeCombo.SelectedIndex = 0;
         }
         catch (Exception ex)
         {
@@ -185,18 +189,20 @@ public partial class ImportFromJiraWindow
     {
         var projectValue = (string)FilterProjectCombo.SelectedValue ?? "";
         var statusValue = (string)FilterStatusCombo.SelectedValue ?? "";
+        var issueTypeValue = (string)FilterIssueTypeCombo.SelectedValue ?? "";
         var resolvedOnly = ResolvedOnlyCheckBox.IsChecked == true;
         var excludedReporters = _reporters.Where(r => r.IsExcluded).Select(r => r.Name).ToList();
         var extraJql = ExtraJqlTextBox.Text.Trim();
 
         if (string.IsNullOrEmpty(projectValue)
             && string.IsNullOrEmpty(statusValue)
+            && string.IsNullOrEmpty(issueTypeValue)
             && !resolvedOnly
             && excludedReporters.Count == 0
             && string.IsNullOrEmpty(extraJql))
         {
             AppMessageBox.Show(
-                "Set at least one filter (project, status, \"Resolved only\", excluded reporter(s), or extra JQL) before searching -- this never runs against every issue on the site.",
+                "Set at least one filter (project, status, type, \"Resolved only\", excluded reporter(s), or extra JQL) before searching -- this never runs against every issue on the site.",
                 "Import from Jira");
 
             return;
@@ -215,11 +221,15 @@ public partial class ImportFromJiraWindow
             var statusFilter =
                 string.IsNullOrEmpty(statusValue) ? JiraFieldFilter.Empty : new JiraFieldFilter(statusValue, "=");
 
+            var issueTypeFilter =
+                string.IsNullOrEmpty(issueTypeValue) ? JiraFieldFilter.Empty : new JiraFieldFilter(issueTypeValue, "=");
+
             var resultsTask =
                 _atlassianService.SearchJiraForIncidentImport(
                     _settings,
                     projectFilter,
                     statusFilter,
+                    issueTypeFilter,
                     resolvedOnly,
                     excludedReporters,
                     extraJql);

@@ -63,6 +63,15 @@
                 SelectedValuePath="Value"
                 ToolTip="Narrow further by a specific status name"/>
 
+            <TextBlock Text="Type" VerticalAlignment="Center" FontSize="11" Margin="0,0,6,4" Foreground="{StaticResource TextMutedBrush}"/>
+            <ComboBox
+                x:Name="FilterIssueTypeCombo"
+                Width="140"
+                Margin="0,0,14,4"
+                DisplayMemberPath="Display"
+                SelectedValuePath="Value"
+                ToolTip="Narrow further by card type (Incident, Demande de service, Événement...)"/>
+
             <CheckBox
                 x:Name="ResolvedOnlyCheckBox"
                 Content="Resolved only"

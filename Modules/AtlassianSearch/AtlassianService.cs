@@ -418,6 +418,24 @@ public class AtlassianService
             cancellationToken);
     }
 
+    // Every issue type the site has, across every project (e.g. Incident,
+    // Demande de service, Événement, Bug...) -- same site-wide, unscoped
+    // listing as GetJiraStatuses/GetJiraPriorities above, used by the
+    // Import window's "Type" filter.
+    public async Task<List<NameValue>>
+    GetJiraIssueTypes(
+        AtlassianSettings settings,
+        CancellationToken cancellationToken = default)
+    {
+        var baseUrl = settings.BaseUrl.TrimEnd('/');
+
+        return await GetNameValueListFromArray(
+            settings,
+            $"{baseUrl}/rest/api/3/issuetype",
+            el => TryGetString(el, "name"),
+            cancellationToken);
+    }
+
     // Status names/workflows are entirely custom per site (and often per
     // project), so there's no name to color mapping that would hold up --
     // but every status, however it's named, is required to belong to one
@@ -1153,14 +1171,16 @@ public class AtlassianService
 
     // The Incident Library's "Import from Jira" bulk-create feature --
     // deliberately requires at least one real condition (project, status,
-    // "resolved only", or the free-form JQL box) so it can never silently
-    // become "every issue on the site", same reasoning as SearchJiraStats'
-    // own refusal to run unscoped.
+    // issue type, "resolved only", excluded reporter(s), or the free-form
+    // JQL box) so it can never silently become "every issue on the
+    // site", same reasoning as SearchJiraStats' own refusal to run
+    // unscoped.
     public async Task<List<JiraSearchResult>>
     SearchJiraForIncidentImport(
         AtlassianSettings settings,
         JiraFieldFilter project,
         JiraFieldFilter status,
+        JiraFieldFilter issueType,
         bool resolvedOnly,
         IReadOnlyList<string>? excludeReporters,
         string? extraJql,
@@ -1170,6 +1190,7 @@ public class AtlassianService
 
         AddJqlCondition(conditions, "project", project, allowComparison: false);
         AddJqlCondition(conditions, "status", status, allowComparison: false);
+        AddJqlCondition(conditions, "issuetype", issueType, allowComparison: false);
 
         // Each checked name quoted and comma-joined directly, rather than
         // routed through AddJqlCondition's generic "in"/"not in" comma-
