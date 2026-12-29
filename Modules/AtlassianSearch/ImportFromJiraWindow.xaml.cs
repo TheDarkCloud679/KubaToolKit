@@ -1,0 +1,321 @@
+using KubaToolKit.Modules.AtlassianSearch.Models;
+using KubaToolKit.Shared.Services;
+using KubaToolKit.Shared.Windows;
+using System.Globalization;
+using System.Windows;
+
+namespace KubaToolKit.Modules.AtlassianSearch;
+
+// Bulk-creates IncidentEntry rows straight from a Jira search, rather than
+// the Library's usual one-by-one "+ New" then "Link an item" flow -- meant
+// for seeding the library from tickets that already exist and are already
+// resolved, not for day-to-day single-incident write-ups.
+//
+// Deliberately scoped and conservative: the search never runs unfiltered
+// (see AtlassianService.SearchJiraForIncidentImport), a ticket already
+// linked anywhere in the library can't be re-imported as a duplicate, and
+// the new entry's Solution field is always left blank -- Jira has no
+// field that reliably maps to "what actually fixed it", so nothing is
+// guessed there; a human still has to write that part.
+public partial class ImportFromJiraWindow
+    : Window
+{
+    private readonly AtlassianService _atlassianService;
+    private readonly AtlassianSettings _settings;
+    private readonly IncidentLibraryStorageService _storage;
+    private readonly Action _onImported;
+
+    private static readonly NameValue AnyOption = new("", "(Any)");
+
+    public ImportFromJiraWindow(
+        AtlassianService atlassianService,
+        AtlassianSettings settings,
+        IncidentLibraryStorageService storage,
+        Action onImported)
+    {
+        InitializeComponent();
+
+        _atlassianService = atlassianService;
+        _settings = settings;
+        _storage = storage;
+        _onImported = onImported;
+
+        _ = LoadFilterOptionsAsync();
+    }
+
+    private async Task
+    LoadFilterOptionsAsync()
+    {
+        try
+        {
+            var projectsTask = _atlassianService.GetJiraProjects(_settings);
+            var statusesTask = _atlassianService.GetJiraStatuses(_settings);
+
+            await Task.WhenAll(projectsTask, statusesTask);
+
+            FilterProjectCombo.ItemsSource = new List<NameValue> { AnyOption }.Concat(projectsTask.Result).ToList();
+            FilterProjectCombo.SelectedIndex = 0;
+
+            FilterStatusCombo.ItemsSource = new List<NameValue> { AnyOption }.Concat(statusesTask.Result).ToList();
+            FilterStatusCombo.SelectedIndex = 0;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("ImportFromJiraWindow: failed to load filter options.", ex);
+        }
+    }
+
+    private async void
+    SearchButton_Click(
+        object sender,
+        RoutedEventArgs e) =>
+        await RunSearchAsync();
+
+    private async Task
+    RunSearchAsync()
+    {
+        var projectValue = (string)FilterProjectCombo.SelectedValue ?? "";
+        var statusValue = (string)FilterStatusCombo.SelectedValue ?? "";
+        var resolvedOnly = ResolvedOnlyCheckBox.IsChecked == true;
+        var extraJql = ExtraJqlTextBox.Text.Trim();
+
+        if (string.IsNullOrEmpty(projectValue) && string.IsNullOrEmpty(statusValue) && !resolvedOnly && string.IsNullOrEmpty(extraJql))
+        {
+            AppMessageBox.Show(
+                "Set at least one filter (project, status, \"Resolved only\", or extra JQL) before searching -- this never runs against every issue on the site.",
+                "Import from Jira");
+
+            return;
+        }
+
+        SearchProgressBar.Visibility = Visibility.Visible;
+        SearchButton.IsEnabled = false;
+        EmptyStateText.Visibility = Visibility.Collapsed;
+        StatusText.Text = "Searching...";
+
+        try
+        {
+            var projectFilter =
+                string.IsNullOrEmpty(projectValue) ? JiraFieldFilter.Empty : new JiraFieldFilter(projectValue, "=");
+
+            var statusFilter =
+                string.IsNullOrEmpty(statusValue) ? JiraFieldFilter.Empty : new JiraFieldFilter(statusValue, "=");
+
+            var resultsTask =
+                _atlassianService.SearchJiraForIncidentImport(
+                    _settings,
+                    projectFilter,
+                    statusFilter,
+                    resolvedOnly,
+                    extraJql);
+
+            // Loaded fresh each search (rather than once in the
+            // constructor) so an import that already happened earlier in
+            // this same window session is reflected in the next search's
+            // "Already in library" badges too.
+            var existingKeys =
+                new HashSet<string>(
+                    _storage.LoadIncidents()
+                        .SelectMany(i => i.Links)
+                        .Where(l => l.Type == IncidentLinkType.Jira && !string.IsNullOrWhiteSpace(l.Key))
+                        .Select(l => l.Key),
+                    StringComparer.OrdinalIgnoreCase);
+
+            var results = await resultsTask;
+
+            var rows =
+                results
+                    .Select(r =>
+                    {
+                        DateTime.TryParse(r.UpdatedDisplay, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed);
+
+                        var alreadyInLibrary = existingKeys.Contains(r.Key);
+
+                        return new JiraImportRow
+                        {
+                            Result = r,
+                            AlreadyInLibrary = alreadyInLibrary,
+                            IsSelected = !alreadyInLibrary,
+                            DisplayDate = parsed == default ? "" : parsed.ToString("yyyy-MM-dd")
+                        };
+                    })
+                    .ToList();
+
+            ResultsGrid.ItemsSource = rows;
+
+            var alreadyCount = rows.Count(r => r.AlreadyInLibrary);
+
+            StatusText.Text =
+                rows.Count == 0
+                    ? "No matching ticket found."
+                    : alreadyCount == 0
+                        ? $"{rows.Count} ticket(s) found."
+                        : $"{rows.Count} ticket(s) found, {alreadyCount} already in the library.";
+
+            EmptyStateText.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("ImportFromJiraWindow: search failed.", ex);
+
+            StatusText.Text = "";
+
+            AppMessageBox.Show(ex.Message, "Search error");
+        }
+        finally
+        {
+            SearchProgressBar.Visibility = Visibility.Collapsed;
+            SearchButton.IsEnabled = true;
+        }
+    }
+
+    private void
+    SelectAllButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        foreach (var row in CurrentRows().Where(r => !r.AlreadyInLibrary))
+        {
+            row.IsSelected = true;
+        }
+    }
+
+    private void
+    SelectNoneButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        foreach (var row in CurrentRows())
+        {
+            row.IsSelected = false;
+        }
+    }
+
+    private List<JiraImportRow>
+    CurrentRows() =>
+        ResultsGrid.ItemsSource as List<JiraImportRow> ?? new List<JiraImportRow>();
+
+    private async void
+    ImportButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var selected =
+            CurrentRows().Where(r => r.IsSelected && !r.AlreadyInLibrary).ToList();
+
+        if (selected.Count == 0)
+        {
+            AppMessageBox.Show("Select at least one ticket to import first.", "Import from Jira");
+
+            return;
+        }
+
+        ImportButton.IsEnabled = false;
+        SearchButton.IsEnabled = false;
+        SearchProgressBar.Visibility = Visibility.Visible;
+
+        var imported = 0;
+        var failed = new List<string>();
+
+        try
+        {
+            // Bounded concurrency for the description fetches -- same
+            // reasoning as AtlassianService.InlineImages: no documented
+            // Atlassian rate limit to check against for plain authenticated
+            // GETs, but bursting one request per selected ticket at once
+            // isn't worth it either.
+            const int maxConcurrentFetches = 5;
+
+            using var throttle = new SemaphoreSlim(maxConcurrentFetches);
+
+            var fetchTasks =
+                selected
+                    .Select(async row =>
+                    {
+                        await throttle.WaitAsync();
+
+                        try
+                        {
+                            var description =
+                                await _atlassianService.GetJiraIssuePlainDescription(_settings, row.Result.Key);
+
+                            return (row, description);
+                        }
+                        finally
+                        {
+                            throttle.Release();
+                        }
+                    })
+                    .ToList();
+
+            var fetched = await Task.WhenAll(fetchTasks);
+
+            foreach (var (row, description) in fetched)
+            {
+                try
+                {
+                    var entry = _storage.CreateIncident(row.Result.Summary);
+
+                    entry.Description = description;
+
+                    entry.Links.Add(
+                        new IncidentLink
+                        {
+                            Type = IncidentLinkType.Jira,
+                            Key = row.Result.Key,
+                            Project = row.Result.Project,
+                            Priority = row.Result.Priority,
+                            Status = row.Result.Status,
+                            Title = row.Result.Summary,
+                            Url = row.Result.Url,
+                            Date = row.Result.UpdatedDisplay
+                        });
+
+                    _storage.SaveIncident(entry);
+
+                    row.AlreadyInLibrary = true;
+                    row.IsSelected = false;
+
+                    imported++;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error($"ImportFromJiraWindow: failed to create an incident for '{row.Result.Key}'.", ex);
+
+                    failed.Add(row.Result.Key);
+                }
+            }
+        }
+        finally
+        {
+            SearchProgressBar.Visibility = Visibility.Collapsed;
+            SearchButton.IsEnabled = true;
+            ImportButton.IsEnabled = true;
+        }
+
+        // Repaints the "Already in library" badges on the rows just
+        // imported without a fresh search -- ItemsSource already holds
+        // the mutated row objects, DataGrid just needs telling to re-draw.
+        ResultsGrid.Items.Refresh();
+
+        if (imported > 0)
+        {
+            _onImported();
+        }
+
+        var message = $"{imported} incident(s) created.";
+
+        if (failed.Count > 0)
+        {
+            message += $"\n\nFailed for: {string.Join(", ", failed)}.";
+        }
+
+        AppMessageBox.Show(message, "Import from Jira");
+    }
+
+    private void
+    CloseButton_Click(
+        object sender,
+        RoutedEventArgs e) =>
+        Close();
+}

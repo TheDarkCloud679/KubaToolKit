@@ -1110,18 +1110,84 @@ public class AtlassianService
 
         var jql = string.Join(" and ", conditions) + " order by updated desc";
 
-        var baseUrl = settings.BaseUrl.TrimEnd('/');
+        return await PageJiraSearch(
+            settings,
+            jql,
+            "summary,reporter,assignee,priority,status,project,updated,resolutiondate,created",
+            safetyCap: 500,
+            cancellationToken);
+    }
 
-        const int SafetyCap = 500;
+    // The Incident Library's "Import from Jira" bulk-create feature --
+    // deliberately requires at least one real condition (project, status,
+    // "resolved only", or the free-form JQL box) so it can never silently
+    // become "every issue on the site", same reasoning as SearchJiraStats'
+    // own refusal to run unscoped.
+    public async Task<List<JiraSearchResult>>
+    SearchJiraForIncidentImport(
+        AtlassianSettings settings,
+        JiraFieldFilter project,
+        JiraFieldFilter status,
+        bool resolvedOnly,
+        string? extraJql,
+        CancellationToken cancellationToken = default)
+    {
+        var conditions = new List<string>();
+
+        AddJqlCondition(conditions, "project", project, allowComparison: false);
+        AddJqlCondition(conditions, "status", status, allowComparison: false);
+
+        if (resolvedOnly)
+        {
+            // The built-in status category, not a specific status name --
+            // every custom workflow still maps its own statuses onto "new" /
+            // "indeterminate" / "done" (see GetJiraStatusCategories), so
+            // this works regardless of how a project names its "resolved"
+            // state.
+            conditions.Add("statusCategory = Done");
+        }
+
+        if (!string.IsNullOrWhiteSpace(extraJql))
+        {
+            conditions.Add($"({extraJql.Trim()})");
+        }
+
+        if (conditions.Count == 0)
+        {
+            return new List<JiraSearchResult>();
+        }
+
+        var jql = string.Join(" and ", conditions) + " order by updated desc";
+
+        return await PageJiraSearch(
+            settings,
+            jql,
+            "summary,reporter,assignee,priority,status,project,updated,resolutiondate,created",
+            safetyCap: 200,
+            cancellationToken);
+    }
+
+    // Shared paging loop behind both SearchJiraStats and
+    // SearchJiraForIncidentImport -- /rest/api/3/search/jql pages via an
+    // opaque nextPageToken rather than startAt/maxResults offsets.
+    private async Task<List<JiraSearchResult>>
+    PageJiraSearch(
+        AtlassianSettings settings,
+        string jql,
+        string fields,
+        int safetyCap,
+        CancellationToken cancellationToken)
+    {
+        var baseUrl = settings.BaseUrl.TrimEnd('/');
 
         var results = new List<JiraSearchResult>();
         string? nextPageToken = null;
 
-        while (results.Count < SafetyCap)
+        while (results.Count < safetyCap)
         {
             var url =
                 $"{baseUrl}/rest/api/3/search/jql?jql={Uri.EscapeDataString(jql)}"
-                + "&maxResults=100&fields=summary,reporter,assignee,priority,status,project,updated,resolutiondate,created"
+                + $"&maxResults=100&fields={fields}"
                 + (nextPageToken != null ? $"&nextPageToken={Uri.EscapeDataString(nextPageToken)}" : "");
 
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -1135,7 +1201,7 @@ public class AtlassianService
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception($"Jira stats search failed: HTTP {(int)response.StatusCode} {response.ReasonPhrase}\n{body}");
+                throw new Exception($"Jira search failed: HTTP {(int)response.StatusCode} {response.ReasonPhrase}\n{body}");
             }
 
             using var doc = JsonDocument.Parse(body);
@@ -1165,6 +1231,55 @@ public class AtlassianService
         }
 
         return results;
+    }
+
+    // Fetches just the description, rendered then stripped down to plain
+    // text -- used to pre-fill a new IncidentEntry's Description when
+    // bulk-importing from Jira. Deliberately lighter than
+    // GetJiraIssueDetail (no image inlining: that's meant for one issue
+    // viewed on screen, not dozens fetched back to back during an import),
+    // and best-effort like the rest of this file's lookups -- one ticket
+    // with an unreadable description shouldn't abort the whole import.
+    public async Task<string>
+    GetJiraIssuePlainDescription(
+        AtlassianSettings settings,
+        string key,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var baseUrl = settings.BaseUrl.TrimEnd('/');
+
+            var url =
+                $"{baseUrl}/rest/api/3/issue/{Uri.EscapeDataString(key)}"
+                + "?fields=description&expand=renderedFields";
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+
+            request.Headers.Authorization = BuildAuthHeader(settings);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+            using var response = await Client.SendAsync(request, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return "";
+            }
+
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            using var doc = JsonDocument.Parse(body);
+
+            var html = TryGetString(doc.RootElement, "renderedFields", "description") ?? "";
+
+            return System.Net.WebUtility.HtmlDecode(StripMarkup(html)).Trim();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error($"AtlassianService: failed to load description for issue '{key}'.", ex);
+
+            return "";
+        }
     }
 
     // Powers Module/Escalade's dropdowns -- rather than free text, these

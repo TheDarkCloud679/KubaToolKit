@@ -192,7 +192,7 @@
                             <Button
                                 Style="{StaticResource IconChevronButtonStyle}"
                                 Width="24" Height="24"
-                                Margin="0,0,8,0"
+                                Margin="0,0,4,0"
                                 ToolTip="Import Library - Adds to what's already here"
                                 Click="ImportLibraryButton_Click">
                                 <Path
@@ -200,6 +200,21 @@
                                     Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                     StrokeThickness="1.6" StrokeLineJoin="Round"
                                     StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                    Width="13" Height="13" Stretch="Uniform"/>
+                            </Button>
+
+                            <Button
+                                Style="{StaticResource IconChevronButtonStyle}"
+                                Width="24" Height="24"
+                                Margin="0,0,8,0"
+                                ToolTip="Import from Jira - Bulk-create incidents from resolved tickets"
+                                Click="ImportFromJiraButton_Click">
+                                <Path
+                                    Data="M3,8.5 A1.8,1.8 0 0 0 3,11.5 L3,12.5 A1.8,1.8 0 0 0 3,15.5 L3,19 L21,19 L21,15.5 A1.8,1.8 0 0 1 21,12.5 L21,11.5 A1.8,1.8 0 0 1 21,8.5 L21,5 L3,5 Z M12,15.5 L12,8 M8.5,11.5 L12,8 L15.5,11.5"
+                                    Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                    StrokeThickness="1.4" StrokeLineJoin="Round"
+                                    StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                    StrokeDashArray="1.6,1.6"
                                     Width="13" Height="13" Stretch="Uniform"/>
                             </Button>
 

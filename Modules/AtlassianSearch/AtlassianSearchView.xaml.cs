@@ -359,6 +359,33 @@ public partial class AtlassianSearchView
     }
 
     private void
+    ImportFromJiraButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (!_settings.IsComplete)
+        {
+            AppMessageBox.Show(
+                "Set up the Jira/Confluence connection first (Settings).",
+                "Atlassian");
+
+            return;
+        }
+
+        var window =
+            new ImportFromJiraWindow(
+                _atlassianService,
+                _settings,
+                _incidentStorage,
+                onImported: LoadIncidents)
+            {
+                Owner = Window.GetWindow(this)
+            };
+
+        window.ShowDialog();
+    }
+
+    private void
     DeleteIncident_Click(
         object sender,
         RoutedEventArgs e)
@@ -1113,7 +1140,8 @@ public partial class AtlassianSearchView
                             new() { Term = "Description", Description = "Short summary, shown under the name." },
                             new() { Term = "Solution", Description = "What actually fixed it." },
                             new() { Term = "{ }", Description = "Wraps the selection in Jira's code block macro." },
-                            new() { Term = "Link an item", Description = "Attaches a Jira ticket or Confluence page by searching Atlassian." }
+                            new() { Term = "Link an item", Description = "Attaches a Jira ticket or Confluence page by searching Atlassian." },
+                            new() { Term = "Import from Jira", Description = "Bulk-creates incidents from a Jira search (resolved tickets by default)." }
                         }
                     },
                     new()
