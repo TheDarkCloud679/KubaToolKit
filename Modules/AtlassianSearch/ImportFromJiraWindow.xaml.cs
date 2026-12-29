@@ -32,6 +32,13 @@ public partial class ImportFromJiraWindow
     // list of the same objects throughout, so typing in the filter box
     // only changes which of them ReporterChecklistItemsControl shows, it
     // never loses a checkbox's state by rebuilding the underlying rows.
+    // Seeded from GetJiraUsers (real people, available before the first
+    // search) and then grown by MergeReportersFromResults after every
+    // search with whichever reporters actually show up there -- that's
+    // the only way an automation/bot account (e.g. "Pandora") ends up on
+    // the list at all: GetJiraUsers only returns accountType "atlassian"
+    // (human) accounts, so a bot that has genuinely reported tickets
+    // would otherwise never be offered as something to exclude.
     private List<SelectableReporter> _reporters = new();
 
     public ImportFromJiraWindow(
@@ -119,6 +126,35 @@ public partial class ImportFromJiraWindow
             excludedCount == 0 ? "Exclude reporter(s)" : $"Exclude reporter(s) ({excludedCount})";
     }
 
+    // Adds whichever reporters this particular search actually turned up
+    // and that GetJiraUsers didn't already seed the list with -- existing
+    // SelectableReporter objects (and whatever they're checked to) are
+    // left untouched, only genuinely new names are appended, so this is
+    // safe to call after every search without losing a prior exclusion.
+    private void
+    MergeReportersFromResults(
+        List<JiraSearchResult> results)
+    {
+        var existingNames = new HashSet<string>(_reporters.Select(r => r.Name), StringComparer.OrdinalIgnoreCase);
+
+        var added = false;
+
+        foreach (var name in results.Select(r => r.Reporter).Where(n => !string.IsNullOrWhiteSpace(n)))
+        {
+            if (existingNames.Add(name))
+            {
+                _reporters.Add(new SelectableReporter { Name = name });
+
+                added = true;
+            }
+        }
+
+        if (added)
+        {
+            RefreshReporterChecklist();
+        }
+    }
+
     private async void
     SearchButton_Click(
         object sender,
@@ -182,6 +218,8 @@ public partial class ImportFromJiraWindow
                     StringComparer.OrdinalIgnoreCase);
 
             var results = await resultsTask;
+
+            MergeReportersFromResults(results);
 
             var rows =
                 results
