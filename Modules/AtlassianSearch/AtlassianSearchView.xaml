@@ -2,7 +2,8 @@
     x:Class="KubaToolKit.Modules.AtlassianSearch.AtlassianSearchView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="clr-namespace:KubaToolKit.Modules.AtlassianSearch">
+    xmlns:local="clr-namespace:KubaToolKit.Modules.AtlassianSearch"
+    xmlns:interp="clr-namespace:KubaToolKit.Modules.Interpreter.Tables">
 
     <UserControl.Resources>
         <local:JiraPriorityBadgeBackgroundConverter x:Key="JiraPriorityBadgeBackgroundConverter"/>
@@ -11,6 +12,7 @@
         <local:JiraStatusBadgeForegroundConverter x:Key="JiraStatusBadgeForegroundConverter"/>
         <local:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+        <interp:DepthIndentConverter x:Key="DepthIndentConverter"/>
     </UserControl.Resources>
 
     <Grid>
@@ -173,6 +175,20 @@
                                 Style="{StaticResource IconChevronButtonStyle}"
                                 Width="24" Height="24"
                                 Margin="0,0,4,0"
+                                ToolTip="New folder"
+                                Click="NewRootFolder_Click">
+                                <Path
+                                    Data="M3,7 L10,7 L12,9.2 L21,9.2 L21,18 L3,18 Z M12,12 L12,16 M10,14 L14,14"
+                                    Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                    StrokeThickness="1.5" StrokeLineJoin="Round"
+                                    StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                    Width="14" Height="14" Stretch="Uniform"/>
+                            </Button>
+
+                            <Button
+                                Style="{StaticResource IconChevronButtonStyle}"
+                                Width="24" Height="24"
+                                Margin="0,0,4,0"
                                 ToolTip="Export Library - Save as JSON to share or back up"
                                 Click="ExportLibraryButton_Click">
                                 <Path
@@ -250,18 +266,55 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Grid>
-                                        <TextBlock
+                                        <!-- Folder header (including the synthetic "No folder" one) -->
+                                        <Border
                                             Visibility="{Binding IsFolderHeader, Converter={StaticResource BoolToVisibilityConverter}}"
-                                            Text="{Binding FolderHeaderText}"
-                                            Margin="2,10,2,6"
-                                            FontSize="11"
-                                            FontWeight="Bold"
-                                            Foreground="{StaticResource TextMutedBrush}"/>
+                                            Margin="{Binding Depth, Converter={StaticResource DepthIndentConverter}}"
+                                            Padding="4,6"
+                                            Cursor="Hand"
+                                            Background="Transparent"
+                                            AllowDrop="True"
+                                            MouseLeftButtonDown="FolderHeader_Click"
+                                            Drop="FolderHeader_Drop"
+                                            Tag="{Binding}">
+                                            <Border.ContextMenu>
+                                                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                    <MenuItem Header="New subfolder..." Click="NewSubfolder_Click"/>
+                                                    <MenuItem
+                                                        Header="Rename..."
+                                                        Click="RenameFolder_Click"
+                                                        Visibility="{Binding IsNoFolderHeader, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                                    <MenuItem
+                                                        Header="Delete folder..."
+                                                        Click="DeleteFolder_Click"
+                                                        Visibility="{Binding IsNoFolderHeader, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                                </ContextMenu>
+                                            </Border.ContextMenu>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock
+                                                    Text="&#9656;"
+                                                    Width="14"
+                                                    FontSize="10"
+                                                    Foreground="{StaticResource TextMutedBrush}"
+                                                    Visibility="{Binding IsExpanded, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                                <TextBlock
+                                                    Text="&#9662;"
+                                                    Width="14"
+                                                    FontSize="10"
+                                                    Foreground="{StaticResource TextMutedBrush}"
+                                                    Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                <TextBlock
+                                                    Text="{Binding FolderHeaderText}"
+                                                    FontSize="11"
+                                                    FontWeight="Bold"
+                                                    Foreground="{StaticResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                        </Border>
 
                                         <Border
                                             Visibility="{Binding IsFolderHeader, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                                            Margin="{Binding Depth, Converter={StaticResource DepthIndentConverter}}"
                                             Padding="12,10"
-                                            Margin="0,0,0,8"
                                             BorderThickness="1"
                                             BorderBrush="{Binding RowBorderBrush}"
                                             CornerRadius="{StaticResource RadiusMedium}"
@@ -269,6 +322,8 @@
                                             Effect="{StaticResource CardShadowEffect}"
                                             Cursor="Hand"
                                             MouseLeftButtonDown="IncidentRow_MouseLeftButtonDown"
+                                            PreviewMouseLeftButtonDown="IncidentCard_PreviewMouseLeftButtonDown"
+                                            PreviewMouseMove="IncidentCard_PreviewMouseMove"
                                             Tag="{Binding}">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>

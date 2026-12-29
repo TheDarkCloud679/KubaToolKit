@@ -32,6 +32,19 @@ public partial class AtlassianSearchView
     private List<IncidentEntry> _incidents = new();
     private IncidentEntry? _selectedIncident;
 
+    private List<IncidentFolder> _folders = new();
+
+    // Which folder paths are expanded in the left panel -- session-only,
+    // not persisted: folders are collapsed by default each time the app
+    // opens. "" (the synthetic "No folder" header) is a valid member too.
+    private readonly HashSet<string> _expandedFolderPaths = new(StringComparer.OrdinalIgnoreCase);
+
+    // Drag state for dragging an incident card onto a folder header (or
+    // the "No folder" header) to file it there -- see
+    // IncidentCard_PreviewMouseMove/FolderHeader_Drop.
+    private Point _dragStartPoint;
+    private IncidentListRow? _dragCandidateRow;
+
     // Set while PopulateFolderCombo is (re)building IncidentFolderCombo's
     // items/selection -- resetting ItemsSource and SelectedValue there
     // fires SelectionChanged on its own, and without this guard that
@@ -158,6 +171,14 @@ public partial class AtlassianSearchView
         public bool IsFolderHeader { get; set; }
         public string FolderHeaderText { get; set; } = "";
 
+        // Full path ("" for the synthetic "No folder" header, which isn't
+        // a real IncidentFolder node -- IsNoFolderHeader marks that case
+        // so its context menu hides Rename/Delete).
+        public string FolderPath { get; set; } = "";
+        public bool IsNoFolderHeader { get; set; }
+        public bool IsExpanded { get; set; }
+        public int Depth { get; set; }
+
         public IncidentEntry Entry { get; set; } = null!;
         public string Name { get; set; } = "";
         public string CountLabel { get; set; } = "";
@@ -194,6 +215,307 @@ public partial class AtlassianSearchView
     LoadIncidents()
     {
         _incidents = _incidentStorage.LoadIncidents();
+        _folders = _incidentStorage.LoadFolders();
+
+        if (MigrateImplicitFolders())
+        {
+            _incidentStorage.SaveFolders(_folders);
+        }
+
+        RefreshIncidentList();
+    }
+
+    // Incidents whose Folder was set before the explicit tree existed (or
+    // whose folder got deleted/renamed some other way) can reference a
+    // path with no matching node -- backfills whatever's missing so every
+    // such path still shows up as a real, browsable folder instead of
+    // being invisible or only ever inferred.
+    private bool
+    MigrateImplicitFolders()
+    {
+        var changed = false;
+
+        foreach (var incident in _incidents)
+        {
+            if (!string.IsNullOrWhiteSpace(incident.Folder) && EnsureFolderPath(incident.Folder.Trim()))
+            {
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    // Walks each "/"-separated segment of fullPath, creating whichever
+    // IncidentFolder nodes don't already exist along the way (an
+    // already-complete path is a no-op). Returns true if anything was
+    // actually added, so callers only persist when something changed.
+    private bool
+    EnsureFolderPath(
+        string fullPath)
+    {
+        var segments =
+            fullPath.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (segments.Length == 0)
+        {
+            return false;
+        }
+
+        var changed = false;
+        var siblings = _folders;
+
+        foreach (var segment in segments)
+        {
+            var node = siblings.FirstOrDefault(f => string.Equals(f.Name, segment, StringComparison.OrdinalIgnoreCase));
+
+            if (node == null)
+            {
+                node = new IncidentFolder { Name = segment };
+                siblings.Add(node);
+                changed = true;
+            }
+
+            siblings = node.Children;
+        }
+
+        return changed;
+    }
+
+    // Every folder path in the tree, depth-first/alphabetical -- used to
+    // populate IncidentFolderCombo (paths only; the tree shape itself
+    // only matters to the left panel's own rendering).
+    private List<string>
+    GetAllFolderPaths()
+    {
+        var paths = new List<string>();
+
+        void Walk(List<IncidentFolder> nodes, string parentPath)
+        {
+            foreach (var node in nodes.OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var path = parentPath.Length == 0 ? node.Name : $"{parentPath}/{node.Name}";
+
+                paths.Add(path);
+
+                Walk(node.Children, path);
+            }
+        }
+
+        Walk(_folders, "");
+
+        return paths;
+    }
+
+    private sealed record FolderLookup(IncidentFolder Node, List<IncidentFolder> ParentChildren, string ParentPath);
+
+    // Resolves a full path to its node, the list it lives in (so a caller
+    // can remove/replace it), and its parent's own full path (so a
+    // rename/delete can compute the new path for everything under it).
+    // Null if fullPath doesn't match an actual node (e.g. stale data).
+    private FolderLookup?
+    FindFolderNode(
+        string fullPath)
+    {
+        var segments =
+            fullPath.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (segments.Length == 0)
+        {
+            return null;
+        }
+
+        var parentChildren = _folders;
+        var parentPath = "";
+        IncidentFolder? node = null;
+
+        foreach (var segment in segments)
+        {
+            node = parentChildren.FirstOrDefault(f => string.Equals(f.Name, segment, StringComparison.OrdinalIgnoreCase));
+
+            if (node == null)
+            {
+                return null;
+            }
+
+            if (segment != segments[^1])
+            {
+                parentPath = parentPath.Length == 0 ? node.Name : $"{parentPath}/{node.Name}";
+                parentChildren = node.Children;
+            }
+        }
+
+        return new FolderLookup(node!, parentChildren, parentPath);
+    }
+
+    private static bool
+    IsUnderFolder(
+        string folder,
+        string ancestorPath) =>
+        string.Equals(folder, ancestorPath, StringComparison.OrdinalIgnoreCase)
+        || folder.StartsWith(ancestorPath + "/", StringComparison.OrdinalIgnoreCase);
+
+    private static int
+    CountDescendantFolders(
+        IncidentFolder node) =>
+        node.Children.Count + node.Children.Sum(CountDescendantFolders);
+
+    // Every incident whose Folder is exactly oldPrefix, or starts with
+    // "oldPrefix/" (i.e. lives somewhere under it), gets that same prefix
+    // replaced with newPrefix -- the only place a folder's full path is
+    // actually stored as text; the tree itself only holds each node's own
+    // short Name, so a rename/delete never has to touch anything else.
+    // newPrefix == "" (promoting something up to the root) un-prefixes
+    // it entirely rather than leaving a leading "/".
+    private void
+    RewriteIncidentFolderPrefix(
+        string oldPrefix,
+        string newPrefix)
+    {
+        foreach (var incident in _incidents)
+        {
+            if (string.Equals(incident.Folder, oldPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                incident.Folder = newPrefix;
+
+                _incidentStorage.SaveIncident(incident);
+            }
+            else if (incident.Folder.StartsWith(oldPrefix + "/", StringComparison.OrdinalIgnoreCase))
+            {
+                var suffix = incident.Folder[(oldPrefix.Length + 1)..];
+
+                incident.Folder = newPrefix.Length == 0 ? suffix : $"{newPrefix}/{suffix}";
+
+                _incidentStorage.SaveIncident(incident);
+            }
+        }
+    }
+
+    // Shared by the left panel's "+" button (parentFullPath == "") and a
+    // folder's own "New subfolder..." context menu entry.
+    private void
+    CreateSubfolder(
+        string parentFullPath)
+    {
+        var name =
+            TextInputWindow.Prompt(
+                Window.GetWindow(this),
+                "New folder",
+                "Folder name:");
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        var fullPath = parentFullPath.Length == 0 ? name.Trim() : $"{parentFullPath}/{name.Trim()}";
+
+        if (EnsureFolderPath(fullPath))
+        {
+            _incidentStorage.SaveFolders(_folders);
+        }
+
+        if (parentFullPath.Length > 0)
+        {
+            _expandedFolderPaths.Add(parentFullPath);
+        }
+
+        _expandedFolderPaths.Add(fullPath);
+
+        RefreshIncidentList();
+    }
+
+    private void
+    RenameFolder(
+        string fullPath)
+    {
+        var lookup = FindFolderNode(fullPath);
+
+        if (lookup == null)
+        {
+            return;
+        }
+
+        var newName =
+            TextInputWindow.Prompt(
+                Window.GetWindow(this),
+                "Rename folder",
+                "Folder name:",
+                lookup.Node.Name);
+
+        if (string.IsNullOrWhiteSpace(newName))
+        {
+            return;
+        }
+
+        var newFullPath = lookup.ParentPath.Length == 0 ? newName.Trim() : $"{lookup.ParentPath}/{newName.Trim()}";
+
+        if (string.Equals(newFullPath, fullPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        lookup.Node.Name = newName.Trim();
+
+        RewriteIncidentFolderPrefix(fullPath, newFullPath);
+
+        if (_expandedFolderPaths.Remove(fullPath))
+        {
+            _expandedFolderPaths.Add(newFullPath);
+        }
+
+        _incidentStorage.SaveFolders(_folders);
+
+        if (_selectedIncident != null)
+        {
+            PopulateFolderCombo();
+        }
+
+        RefreshIncidentList();
+    }
+
+    // Never deletes an incident -- everything directly or more deeply
+    // inside (incidents and subfolders alike) is promoted up to this
+    // folder's own parent, then the now-empty node itself is removed.
+    private void
+    DeleteFolder(
+        string fullPath)
+    {
+        var lookup = FindFolderNode(fullPath);
+
+        if (lookup == null)
+        {
+            return;
+        }
+
+        var incidentCount = _incidents.Count(i => IsUnderFolder(i.Folder, fullPath));
+        var subfolderCount = CountDescendantFolders(lookup.Node);
+
+        var message =
+            incidentCount == 0 && subfolderCount == 0
+                ? $"Delete the empty folder \"{lookup.Node.Name}\"?"
+                : $"Delete the folder \"{lookup.Node.Name}\"? {incidentCount} incident(s) and {subfolderCount} "
+                    + "subfolder(s) inside will move up to its parent -- nothing is deleted except the folder itself.";
+
+        if (AppMessageBox.Show(message, "Delete folder", MessageBoxButton.YesNo, MessageBoxImage.Warning)
+            != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        RewriteIncidentFolderPrefix(fullPath, lookup.ParentPath);
+
+        lookup.ParentChildren.Remove(lookup.Node);
+        lookup.ParentChildren.AddRange(lookup.Node.Children);
+
+        _expandedFolderPaths.Remove(fullPath);
+
+        _incidentStorage.SaveFolders(_folders);
+
+        if (_selectedIncident != null)
+        {
+            PopulateFolderCombo();
+        }
 
         RefreshIncidentList();
     }
@@ -202,44 +524,92 @@ public partial class AtlassianSearchView
     RefreshIncidentList()
     {
         var keywords = ParseSearchKeywords(IncidentSearchBox.Text);
+        var searching = keywords.Count > 0;
 
         var matching =
             _incidents
-                .Where(i => keywords.Count == 0 || keywords.All(keyword => IncidentMatchesQuery(i, keyword)))
+                .Where(i => !searching || keywords.All(keyword => IncidentMatchesQuery(i, keyword)))
                 .ToList();
-
-        // Named folders first (alphabetical), "No folder" last -- that
-        // group is simply whatever's uncategorized, not itself a named
-        // folder competing for a spot among the real ones. A folder with
-        // nothing left in it (every incident moved out, or everything in
-        // it filtered out by the search box) just doesn't get a header;
-        // nothing else needs cleaning up since a folder is only ever the
-        // Folder string on whichever incidents currently use it.
-        var groups =
-            matching
-                .GroupBy(i => string.IsNullOrWhiteSpace(i.Folder) ? "" : i.Folder.Trim())
-                .OrderBy(g => g.Key.Length == 0 ? 1 : 0)
-                .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
 
         var rows = new List<IncidentListRow>();
 
-        foreach (var group in groups)
+        void WalkFolder(List<IncidentFolder> nodes, string parentPath, int depth)
         {
-            var count = group.Count();
+            foreach (var node in nodes.OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var fullPath = parentPath.Length == 0 ? node.Name : $"{parentPath}/{node.Name}";
+
+                var descendantCount = matching.Count(i => IsUnderFolder(i.Folder, fullPath));
+
+                // A folder with nothing matching the current search (and
+                // none of its subfolders do either) just isn't shown --
+                // same "don't show empty noise" rule this list already
+                // followed, extended to the tree.
+                if (searching && descendantCount == 0)
+                {
+                    continue;
+                }
+
+                // While actively searching, every folder with a match
+                // opens regardless of its remembered collapsed state --
+                // otherwise a match sitting inside a folder nobody's
+                // expanded would be invisible, indistinguishable from "no
+                // match at all".
+                var isExpanded = searching || _expandedFolderPaths.Contains(fullPath);
+
+                rows.Add(
+                    new IncidentListRow
+                    {
+                        IsFolderHeader = true,
+                        FolderPath = fullPath,
+                        FolderHeaderText = $"{node.Name} ({descendantCount})",
+                        IsExpanded = isExpanded,
+                        Depth = depth
+                    });
+
+                if (!isExpanded)
+                {
+                    continue;
+                }
+
+                WalkFolder(node.Children, fullPath, depth + 1);
+
+                var direct =
+                    matching
+                        .Where(i => string.Equals(i.Folder, fullPath, StringComparison.OrdinalIgnoreCase))
+                        .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase);
+
+                rows.AddRange(direct.Select(i => BuildIncidentRow(i, keywords, depth + 1)));
+            }
+        }
+
+        WalkFolder(_folders, "", 0);
+
+        var unfiled =
+            matching
+                .Where(i => string.IsNullOrWhiteSpace(i.Folder))
+                .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+        if (unfiled.Count > 0 || !searching)
+        {
+            var isExpanded = searching || _expandedFolderPaths.Contains("");
 
             rows.Add(
                 new IncidentListRow
                 {
                     IsFolderHeader = true,
-                    FolderHeaderText =
-                        (group.Key.Length == 0 ? "No folder" : group.Key)
-                        + (count == 1 ? " (1)" : $" ({count})")
+                    IsNoFolderHeader = true,
+                    FolderPath = "",
+                    FolderHeaderText = $"No folder ({unfiled.Count})",
+                    IsExpanded = isExpanded,
+                    Depth = 0
                 });
 
-            rows.AddRange(
-                group
-                    .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
-                    .Select(i => BuildIncidentRow(i, keywords)));
+            if (isExpanded)
+            {
+                rows.AddRange(unfiled.Select(i => BuildIncidentRow(i, keywords, 1)));
+            }
         }
 
         IncidentListItemsControl.ItemsSource = rows;
@@ -248,7 +618,8 @@ public partial class AtlassianSearchView
     private IncidentListRow
     BuildIncidentRow(
         IncidentEntry i,
-        List<string> keywords)
+        List<string> keywords,
+        int depth)
     {
         var isSelected = ReferenceEquals(i, _selectedIncident);
 
@@ -260,6 +631,7 @@ public partial class AtlassianSearchView
         return new IncidentListRow
         {
             Entry = i,
+            Depth = depth,
             Name = i.Name,
             CountLabel = i.Links.Count == 1 ? "1 link" : $"{i.Links.Count} links",
             RowBackground = isSelected ? (Brush)FindResource("AccentSoftBrush") : (Brush)FindResource("SurfaceAltBrush"),
@@ -270,6 +642,149 @@ public partial class AtlassianSearchView
             SnippetMatch = snippet?.Match ?? "",
             SnippetAfter = snippet?.After ?? ""
         };
+    }
+
+    private void
+    FolderHeader_Click(
+        object sender,
+        MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: IncidentListRow { IsFolderHeader: true } row })
+        {
+            return;
+        }
+
+        if (!_expandedFolderPaths.Remove(row.FolderPath))
+        {
+            _expandedFolderPaths.Add(row.FolderPath);
+        }
+
+        RefreshIncidentList();
+    }
+
+    private void
+    FolderHeader_Drop(
+        object sender,
+        DragEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: IncidentListRow { IsFolderHeader: true } row })
+        {
+            return;
+        }
+
+        if (e.Data.GetData(typeof(IncidentEntry)) is not IncidentEntry entry)
+        {
+            return;
+        }
+
+        if (entry.Folder == row.FolderPath)
+        {
+            return;
+        }
+
+        entry.Folder = row.FolderPath;
+
+        _incidentStorage.SaveIncident(entry);
+
+        _expandedFolderPaths.Add(row.FolderPath);
+
+        if (ReferenceEquals(entry, _selectedIncident))
+        {
+            PopulateFolderCombo();
+        }
+
+        RefreshIncidentList();
+    }
+
+    private void
+    NewRootFolder_Click(
+        object sender,
+        RoutedEventArgs e) =>
+        CreateSubfolder("");
+
+    private void
+    NewSubfolder_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { DataContext: IncidentListRow row })
+        {
+            return;
+        }
+
+        CreateSubfolder(row.FolderPath);
+    }
+
+    private void
+    RenameFolder_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { DataContext: IncidentListRow row })
+        {
+            return;
+        }
+
+        RenameFolder(row.FolderPath);
+    }
+
+    private void
+    DeleteFolder_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { DataContext: IncidentListRow row })
+        {
+            return;
+        }
+
+        DeleteFolder(row.FolderPath);
+    }
+
+    private void
+    IncidentCard_PreviewMouseLeftButtonDown(
+        object sender,
+        MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: IncidentListRow row })
+        {
+            return;
+        }
+
+        _dragStartPoint = e.GetPosition(null);
+        _dragCandidateRow = row;
+    }
+
+    // Drag start is detected here rather than treating every mouse-down
+    // as one -- without a movement threshold, the existing "click selects
+    // this incident" behavior (IncidentRow_MouseLeftButtonDown, still
+    // wired on the very same Border) would be fighting a drag operation
+    // on every single click.
+    private void
+    IncidentCard_PreviewMouseMove(
+        object sender,
+        MouseEventArgs e)
+    {
+        if (_dragCandidateRow == null || e.LeftButton != MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        var current = e.GetPosition(null);
+
+        if (Math.Abs(current.X - _dragStartPoint.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(current.Y - _dragStartPoint.Y) < SystemParameters.MinimumVerticalDragDistance)
+        {
+            return;
+        }
+
+        var row = _dragCandidateRow;
+        _dragCandidateRow = null;
+
+        if (sender is DependencyObject element)
+        {
+            DragDrop.DoDragDrop(element, new DataObject(typeof(IncidentEntry), row.Entry), DragDropEffects.Move);
+        }
     }
 
     // Comma-separated words act as a list of required keywords (AND'd
@@ -715,14 +1230,7 @@ public partial class AtlassianSearchView
             return;
         }
 
-        var folders =
-            _incidents
-                .Select(i => i.Folder)
-                .Where(f => !string.IsNullOrWhiteSpace(f))
-                .Select(f => f.Trim())
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-                .Select(f => new NameValue(f, f));
+        var folders = GetAllFolderPaths().Select(f => new NameValue(f, f));
 
         var items =
             new List<NameValue> { new("", "(No folder)") }
@@ -773,6 +1281,11 @@ public partial class AtlassianSearchView
             }
 
             value = name.Trim();
+
+            if (EnsureFolderPath(value))
+            {
+                _incidentStorage.SaveFolders(_folders);
+            }
         }
 
         if (value == _selectedIncident.Folder)
@@ -781,6 +1294,11 @@ public partial class AtlassianSearchView
         }
 
         _selectedIncident.Folder = value;
+
+        if (value.Length > 0)
+        {
+            _expandedFolderPaths.Add(value);
+        }
 
         SaveSelectedIncident();
         PopulateFolderCombo();

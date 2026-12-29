@@ -22,6 +22,53 @@ public class IncidentLibraryStorageService
             "Atlassian",
             "Incidents");
 
+    // Sibling of RootFolder, not inside it -- this one file holds the
+    // whole folder tree (including empty folders nobody's filed an
+    // incident into yet), separate from the one-file-per-incident
+    // convention above.
+    public string FoldersFilePath =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "KubaToolKit",
+            "Atlassian",
+            "incident-folders.json");
+
+    public List<IncidentFolder>
+    LoadFolders()
+    {
+        try
+        {
+            if (!File.Exists(FoldersFilePath))
+            {
+                return new List<IncidentFolder>();
+            }
+
+            var json = File.ReadAllText(FoldersFilePath);
+
+            return JsonSerializer.Deserialize<List<IncidentFolder>>(json, SerializerOptions) ?? new();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error($"IncidentLibraryStorageService: failed to read '{FoldersFilePath}'.", ex);
+
+            return new List<IncidentFolder>();
+        }
+    }
+
+    public void
+    SaveFolders(
+        List<IncidentFolder> folders)
+    {
+        var directory = Path.GetDirectoryName(FoldersFilePath);
+
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        File.WriteAllText(FoldersFilePath, JsonSerializer.Serialize(folders, SerializerOptions));
+    }
+
     // Returns false (rather than throwing) when the folder can't be
     // created or reached. AtlassianSearchView calls LoadIncidents() from
     // its own constructor, and every module view is constructed eagerly
