@@ -169,6 +169,7 @@ public static class ArchitectureData
         ["kubapay"] = "kp_webhook",
         ["kubapay_export"] = "kpe_generation",
         ["fine_settlement"] = "fs_fraudapi",
+        ["titan_files"] = "tf_kuba",
         ["sepa_direct_debit"] = "sdd_directdebit",
         ["mticket_purchase"] = "mt_app",
         ["analytic"] = "an_glue",
@@ -744,13 +745,13 @@ public static class ArchitectureData
             new() { Id = "kp_sdh", X = 20, Y = 540, W = 240, H = 60, Cat = ArchCategory.Integration, Label = "SDH" },
             new() { Id = "kp_webhook", X = 320, Y = 160, W = 260, H = 130, Cat = ArchCategory.Hub, Label = "WebHook\nDynamoDB Webhook-Event / -Subscription" },
             new() { Id = "kp_cch", X = 660, Y = 20, W = 260, H = 100, Cat = ArchCategory.Report, Label = "CCH" },
-            new() { Id = "kp_titan", X = 660, Y = 160, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Titan", Detail = "fine_settlement" },
+            new() { Id = "kp_titan", X = 660, Y = 160, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Titan", DetailOptions = new List<ArchDetailOption> { new() { Label = "Règlement de PV en ligne", Detail = "fine_settlement" }, new() { Label = "Échanges fichiers Titan", Detail = "titan_files" } } },
             new() { Id = "kp_compensation", X = 660, Y = 300, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Compensation" },
             new() { Id = "kp_titan_pdc", X = 20, Y = 630, W = 150, H = 90, Cat = ArchCategory.Source, Label = "PDC\n(PV émis)" },
             new() { Id = "kp_titan_concentrateur", X = 200, Y = 630, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "Concentrateur\npublic" },
             new() { Id = "kp_titan_flow", X = 380, Y = 630, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "Serveur\nFLOW" },
             new() { Id = "kp_titan_s3", X = 560, Y = 630, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "S3\nintégration" },
-            new() { Id = "kp_titan_lambda", X = 740, Y = 630, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Lambda\nFraudDomain-StartImportExport" },
+            new() { Id = "kp_titan_lambda", X = 740, Y = 630, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Lambda\nFraudDomain-StartImportExport", Detail = "titan_files" },
             new() { Id = "kp_interopbroker", X = 320, Y = 790, W = 260, H = 180, Cat = ArchCategory.Hub, Label = "interopBroker\n(ABT)" },
             new() { Id = "kp_mticket", X = 780, Y = 790, W = 220, H = 80, Cat = ArchCategory.Partner, Label = "M-Ticket\n(MobeePass)", Detail = "mticket_purchase" },
             new() { Id = "kp_ubi", X = 780, Y = 890, W = 220, H = 80, Cat = ArchCategory.Partner, Label = "UBI" },
@@ -855,6 +856,43 @@ public static class ArchitectureData
             new() { From = "fs_fraudapi", To = "fs_found", Points = Pts((480,250),(480,285),(690,285),(690,320)), Label = "un seul PV (+ montant)", LabelX = 600, LabelY = 300, PinLabel = true },
             new() { From = "fs_found", To = "fs_products", Points = Pts((690,410),(690,470)) },
             new() { From = "fs_products", To = "fs_saleflow", Points = Pts((810,520),(880,520)), Label = "produit FinePayment (même société que controleLineCompany)", LabelX = 845, LabelY = 430, PinLabel = true }
+        }
+    };
+
+    // Titan Fraudes file exchange, sourced from a detailed functional spec
+    // PDF the user shared ("Interface FRAUDE TITAN FRAUDES", KubaPay 1.2).
+    // Confirms/names 5 flows that match the already-documented AWS Lambda's
+    // own naming (Inspections/Fines/SettledFines exports, Fines/OffenderBase
+    // imports): Export Sessions de Contrôle = Inspections, Export des PV =
+    // Fines (export), Import PV à régler = Fines (import), Export Règlement
+    // PV = SettledFines, Import BDD Fraudeurs = OffenderBase. The spec also
+    // documents two more flows (Export Base Adresses, Import Base Client)
+    // that are PDC-side reference data, NOT part of the Titan exchange --
+    // the document doesn't say whether these share the same AWS Lambda, so
+    // they're kept visually separate and the text says so explicitly.
+    // Deliberately kept at named-flow level, not full CSV field detail (like
+    // the Calypso CodeImage table, too dense to stay readable as boxes).
+    private static ArchDiagram BuildTitanFiles() => new()
+    {
+        Key = "titan_files",
+        Title = "Titan Fraudes — échanges fichiers",
+        W = 1200,
+        H = 800,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "tf_kuba", X = 20, Y = 20, W = 240, H = 550, Cat = ArchCategory.Source, Label = "Système billettique\n(Kuba)" },
+            new() { Id = "tf_titan", X = 900, Y = 20, W = 240, H = 550, Cat = ArchCategory.Partner, Label = "Titan Fraudes" },
+            new() { Id = "tf_pdc", X = 460, Y = 650, W = 240, H = 100, Cat = ArchCategory.Integration, Label = "PDC\n(aide à la saisie)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "tf_titan", To = "tf_kuba", Points = Pts((900,80),(260,80)), Label = "Import BDD Fraudeurs (quotidien)", LabelX = 580, LabelY = 65 },
+            new() { From = "tf_kuba", To = "tf_titan", Points = Pts((260,180),(900,180)), Label = "Export des PV (+ images)", LabelX = 580, LabelY = 165 },
+            new() { From = "tf_titan", To = "tf_kuba", Points = Pts((900,280),(260,280)), Label = "Import PV à régler (PV_EN_COURS, quotidien)", LabelX = 580, LabelY = 265 },
+            new() { From = "tf_kuba", To = "tf_titan", Points = Pts((260,380),(900,380)), Label = "Export Règlement PV (quotidien, hors paiement PDC)", LabelX = 580, LabelY = 365 },
+            new() { From = "tf_kuba", To = "tf_titan", Points = Pts((260,480),(900,480)), Label = "Export Sessions de Contrôle", LabelX = 580, LabelY = 465 },
+            new() { From = "tf_kuba", To = "tf_pdc", Points = Pts((140,570),(140,700),(460,700)), Label = "Export Base Adresses (hors Titan)", LabelX = 300, LabelY = 685, PinLabel = true },
+            new() { From = "tf_kuba", To = "tf_pdc", Points = Pts((180,570),(180,730),(460,730)), Dashed = true, Label = "Import Base Client (optionnel, hors Titan)", LabelX = 300, LabelY = 745, PinLabel = true }
         }
     };
 
@@ -1285,8 +1323,8 @@ public static class ArchitectureData
             new() { Id = "pdc_concentrateur", X = 300, Y = 460, W = 190, H = 90, Cat = ArchCategory.Integration, Label = "Concentrateur\npublic" },
             new() { Id = "pdc_flow", X = 560, Y = 460, W = 170, H = 90, Cat = ArchCategory.Integration, Label = "Serveur\nFLOW" },
             new() { Id = "pdc_s3", X = 790, Y = 460, W = 170, H = 90, Cat = ArchCategory.Integration, Label = "S3\nintégration" },
-            new() { Id = "pdc_lambda", X = 1030, Y = 460, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Lambda\nFraudDomain-StartImportExport" },
-            new() { Id = "pdc_titan", X = 1320, Y = 460, W = 200, H = 90, Cat = ArchCategory.KubaPay, Label = "Titan" }
+            new() { Id = "pdc_lambda", X = 1030, Y = 460, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Lambda\nFraudDomain-StartImportExport", Detail = "titan_files" },
+            new() { Id = "pdc_titan", X = 1320, Y = 460, W = 200, H = 90, Cat = ArchCategory.KubaPay, Label = "Titan", Detail = "titan_files" }
         },
         Edges = new List<ArchEdge>
         {
@@ -1631,6 +1669,7 @@ public static class ArchitectureData
         ["kubapay"] = BuildKubapay(),
         ["kubapay_export"] = BuildKubapayExport(),
         ["fine_settlement"] = BuildFineSettlement(),
+        ["titan_files"] = BuildTitanFiles(),
         ["sepa_direct_debit"] = BuildSepaDirectDebit(),
         ["mticket_purchase"] = BuildMticketPurchase(),
         ["analytic"] = BuildAnalytic(),
@@ -1729,8 +1768,8 @@ public static class ArchitectureData
         ["pdc_concentrateur"] = new() { Cat = ArchCategory.Integration, Title = "Concentrateur public", Text = "Relais SFTP entre les équipements terrain (ici le PDC) et le Serveur FLOW. Comme le Serveur FLOW, ne fait aucun traitement métier -- seulement collecte/relais des fichiers (SyncBackPro)." },
         ["pdc_flow"] = new() { Cat = ArchCategory.Integration, Title = "Serveur FLOW", Text = "Relais SyncBackPro entre le Concentrateur public et S3 : collecte, injection, récupération et publication des fichiers, sans aucun traitement métier." },
         ["pdc_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 intégration", Text = "Dépôt des fichiers PV, structuré par flux (ex. integration/export|import/...). Son dépôt déclenche la Lambda FraudDomain." },
-        ["pdc_lambda"] = new() { Cat = ArchCategory.Integration, Title = "Lambda FraudDomain-StartImportExport", Text = "Orchestre l'import/export des flux fraude vers/depuis Titan (exports Inspections/Fines/SettledFines, imports Fines/OffenderBase). Depuis l'itération CDK 2502, ce traitement est entièrement côté AWS -- le composant historique « WS fraud » n'existe plus." },
-        ["pdc_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Text = "Traite les PV et contrôles remontés par le PDC via ce relais Concentrateur public ↔ Serveur FLOW ↔ S3 ↔ Lambda -- intégré côté AWS depuis l'itération CDK 2502. Chemin distinct de la vente Titan (webhook KubaPay) -- voir le détail KubaPay." },
+        ["pdc_lambda"] = new() { Cat = ArchCategory.Integration, Title = "Lambda FraudDomain-StartImportExport", Detail = "titan_files", Text = "Orchestre l'import/export des flux fraude vers/depuis Titan (exports Inspections/Fines/SettledFines, imports Fines/OffenderBase). Depuis l'itération CDK 2502, ce traitement est entièrement côté AWS -- le composant historique « WS fraud » n'existe plus. Confirmé en détail par la spec fonctionnelle Titan Fraudes -- voir le détail : Inspections = Export Sessions de Contrôle, Fines = Export des PV (export) / Import PV à régler (import), SettledFines = Export Règlement PV, OffenderBase = Import BDD Fraudeurs." },
+        ["pdc_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Detail = "titan_files", Text = "Traite les PV et contrôles remontés par le PDC via ce relais Concentrateur public ↔ Serveur FLOW ↔ S3 ↔ Lambda -- intégré côté AWS depuis l'itération CDK 2502. Chemin distinct de la vente Titan (webhook KubaPay) -- voir le détail KubaPay." },
         ["nexum"] = new() { Cat = ArchCategory.Nexum, Title = "Nexum", Text = "Partenaire d'interopérabilité (CBT). Reçoit de Kuba la gamme tarifaire, la topologie (GTFS), les zones et les dates de débrayage pour reproduire le comportement attendu, et remonte ses propres validations. Expose aussi des API de distribution, gestion client et médias." },
         ["nexumint"] = new() { Cat = ArchCategory.Integration, Title = "NexumIntegration (AWS)", Detail = "nexum", Text = "Brique AWS côté Kuba (pas chez Nexum) qui fait le pont dans les deux sens : récupère les validations Nexum par webhook et les consolide pour UD Manager, et synchronise vers Nexum la topologie, les zones, la gamme tarifaire et les dates de débrayage à partir du kubacache -- voir le détail pour les deux chaînes complètes." },
         ["udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Detail = "udm", Text = "Point d'entrée central de toutes les UD (ventes, validations, contrôles), quelle que soit leur source. Dédoublonne, valide et consolide chaque UD avant de la distribuer vers les pipelines en aval." },
@@ -1811,12 +1850,12 @@ public static class ArchitectureData
         ["cch_glue"] = new() { Cat = ArchCategory.Integration, Title = "AWS Glue", Text = "Jobs ETL (cch_dimensions, cch_distributions_facts, cch_external_movements_sequences_facts, ezyness_fees...) qui chargent la répartition calculée dans Redshift, compte AWS de reporting séparé (Kubapay_Prod_Reporting)." },
         ["cch_redshift"] = new() { Cat = ArchCategory.Report, Title = "Redshift (reporting CCH)", Text = "Schéma cch_prod_reporting du cluster kp-prd-redshift-reporting -- confirmé partagé avec le schéma analytics d'Analytic et la base kubaview de KubaView (bases/schémas distincts, même cluster physique). Une partie des données CCH (schéma public) y arrive aussi par une intégration Zero-ETL directe, en plus de ce schéma alimenté par Glue." },
         ["cch_quicksight"] = new() { Cat = ArchCategory.Report, Title = "QuickSight (rapports CCH)", Text = "Tableaux de bord et jeux de données propres à CCH (répartition de recette par tenant, frais bancaires, transactions sans commande...), hébergés sur le compte QuickSight « kuba-reporting »." },
-        ["kp_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", Detail = "fine_settlement", Text = "Deux rôles distincts : reçoit les ventes via WebHook (« Titan vente ») ; et sert d'interface fraude externe pour centraliser et valoriser les PV -- voir le cheminement PDC → Concentrateur → FLOW → S3 → Lambda ci-dessous. Titan n'est qu'un exemple : l'interface fraude est un composant backoffice externe interchangeable selon le projet (Oskar et Tigre en sont d'autres), et certains projets n'en utilisent aucune, se contentant d'exploiter les exports CSV manuellement (Excel, Sheet, outils maison...). Avec une interface, un PV doit être passé par elle (export puis réimport) avant de devenir réglable en billettique (TPV, eBoutique, DAT) ; sans interface, il est réglable dès son export, sans jamais être réimporté. Depuis l'itération CDK 2502, ce traitement est orchestré côté AWS (le composant historique « WS fraud » n'existe plus) ; flux couverts : exports Inspections / Fines / SettledFines, imports Fines / OffenderBase (base fraudeurs)." },
+        ["kp_titan"] = new() { Cat = ArchCategory.KubaPay, Title = "Titan", DetailOptions = new List<ArchDetailOption> { new() { Label = "Règlement de PV en ligne", Detail = "fine_settlement" }, new() { Label = "Échanges fichiers Titan", Detail = "titan_files" } }, Text = "Deux rôles distincts : reçoit les ventes via WebHook (« Titan vente ») ; et sert d'interface fraude externe pour centraliser et valoriser les PV -- voir le cheminement PDC → Concentrateur → FLOW → S3 → Lambda ci-dessous. Titan n'est qu'un exemple : l'interface fraude est un composant backoffice externe interchangeable selon le projet (Oskar et Tigre en sont d'autres), et certains projets n'en utilisent aucune, se contentant d'exploiter les exports CSV manuellement (Excel, Sheet, outils maison...). Avec une interface, un PV doit être passé par elle (export puis réimport) avant de devenir réglable en billettique (TPV, eBoutique, DAT) ; sans interface, il est réglable dès son export, sans jamais être réimporté. Depuis l'itération CDK 2502, ce traitement est orchestré côté AWS (le composant historique « WS fraud » n'existe plus) ; flux couverts : exports Inspections / Fines / SettledFines, imports Fines / OffenderBase (base fraudeurs)." },
         ["kp_titan_pdc"] = new() { Cat = ArchCategory.Source, Title = "PDC", Text = "Portable de Contrôle (PAX en mode contrôle) : émet le PV lors d'un contrôle. Point de départ du cheminement fraude, distinct du flux UD classique (pas de passage par UD Manager ni WebHook)." },
         ["kp_titan_concentrateur"] = new() { Cat = ArchCategory.Integration, Title = "Concentrateur public", Text = "Relais SFTP entre les équipements terrain (ici le PDC) et le Serveur FLOW. Comme le Serveur FLOW, ne fait aucun traitement métier -- seulement collecte/relais des fichiers (SyncBackPro)." },
         ["kp_titan_flow"] = new() { Cat = ArchCategory.Integration, Title = "Serveur FLOW", Text = "Relais SyncBackPro entre le Concentrateur public et S3 : collecte, injection, récupération et publication des fichiers, sans aucun traitement métier." },
         ["kp_titan_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 intégration", Text = "Dépôt des fichiers PV, structuré par flux (ex. integration/export|import/...). Son dépôt déclenche la Lambda FraudDomain." },
-        ["kp_titan_lambda"] = new() { Cat = ArchCategory.Integration, Title = "Lambda FraudDomain-StartImportExport", Text = "Orchestre l'import/export des flux fraude vers/depuis Titan (exports Inspections/Fines/SettledFines, imports Fines/OffenderBase). Depuis l'itération CDK 2502, ce traitement est entièrement côté AWS -- le composant historique « WS fraud » n'existe plus." },
+        ["kp_titan_lambda"] = new() { Cat = ArchCategory.Integration, Title = "Lambda FraudDomain-StartImportExport", Detail = "titan_files", Text = "Orchestre l'import/export des flux fraude vers/depuis Titan (exports Inspections/Fines/SettledFines, imports Fines/OffenderBase). Depuis l'itération CDK 2502, ce traitement est entièrement côté AWS -- le composant historique « WS fraud » n'existe plus. Confirmé en détail par la spec fonctionnelle Titan Fraudes -- voir le détail : Inspections = Export Sessions de Contrôle, Fines = Export des PV (export) / Import PV à régler (import), SettledFines = Export Règlement PV, OffenderBase = Import BDD Fraudeurs." },
         ["kp_sbi"] = new() { Cat = ArchCategory.Pipeline, Title = "SBI", Text = "Base centrale historique de KubaPay (legacy, pas un partenaire externe), sous Oracle -- référentiel des médias (table CRD), pour tous les types de support y compris NAM et la carte Modalis multimodale, et des contrats CBT routier (CSC). Les contrats sur support magnétique, papier ou BSC n'ont eux aucun référentiel, nulle part. Héberge aussi GUA (Gestion des Utilisateurs et des Accès, table T_UTILISATEURS) : les comptes et permissions du back-office Kuba, synchronisés vers Keycloak pour l'authentification mais toujours arbitrés depuis GUA, qui reste la source de vérité des droits. Une migration vers PostgreSQL (projet interne visant à sortir de la dépendance Oracle, budget validé fin 2025) est en préparation, pas encore réalisée. Certaines fonctions TPV legacy (reconstitution carte, vente/consultation VPC) y accèdent en direct depuis le TPV, via des composants locaux dédiés, sans passer par aucune API -- confirmé par la table de fonctionnalités TPV KP 1.2." },
         ["kp_sdh"] = new() { Cat = ArchCategory.Integration, Title = "SDH", Text = "Sales Distribution Hub : plateforme API implémentant la spécification OSDM (Open Sales and Distribution Model), hébergée par Kuba sur un compte AWS dédié (udot) -- pas un partenaire externe. Deux bases : masterdata (contrats, catalogues, gares...) et distributions (dédiée au reporting). Référentiel des contrats CBT ferré, tous supports, hors Dispatch Scolaire (déjà porté par le domaine Contract lui-même). Live en production pour les ventes DAT Ferré (ex. NAM TER) : notifie directement le domaine Finance par webhook (abonnement FULL_BOOKING_FULFILLED) à chaque vente finalisée, sans passer par UD Manager. Le domaine Contract est prévu pour reprendre ce rôle à terme (PDLL / NAM), ainsi que celui de SBI pour le CBT routier CSC (BFC)." },
         ["kp_compensation"] = new() { Cat = ArchCategory.KubaPay, Title = "Compensation", Text = "Abonné interne du WebHook, au même titre que CCH et Titan, via sa propre intégration API Gateway (CompensationIntegration) : s'abonne à order.received (endpoint /compensation/orders) et validation.received (endpoint /compensation/usages), avec filtrage possible par code produit. Calcule les sommes à reverser entre opérateurs/exploitants pour des rapports mensuels ; la seule documentation disponible sur le calcul lui-même (2017, VIX/eBrio) décrit une implémentation antérieure à cette intégration WebHook." },
@@ -1834,6 +1873,9 @@ public static class ArchitectureData
         ["kpe_partner"] = new() { Cat = ArchCategory.Partner, Title = "Partenaire", Text = "Importe les fichiers à sa discrétion (peut ignorer certains flux). Responsable de l'ordre d'intégration -- par numéro de séquence croissant dans le nom du fichier -- et donc de la cohérence des données qui en résulte." },
         ["fs_with_interface"] = new() { Cat = ArchCategory.Pipeline, Title = "Avec interface fraude", Text = "Si le projet utilise une interface fraude (Titan, ou un autre backoffice externe comme Oskar ou Tigre), le PV doit d'abord être exporté puis réimporté via elle avant de devenir réglable en billettique (TPV, eBoutique, DAT) -- voir le détail KubaPay, carte Titan." },
         ["fs_without_interface"] = new() { Cat = ArchCategory.Pipeline, Title = "Sans interface fraude", Text = "Si le projet n'utilise aucune interface fraude (exploitation manuelle des exports CSV), le PV est réglable dès son export, sans jamais être réimporté." },
+        ["tf_kuba"] = new() { Cat = ArchCategory.Source, Title = "Système billettique", Text = "Échange avec Titan Fraudes par fichiers CSV sur un partage réseau ([partage billettique]\\export|import\\Titan\\...). Fournit aussi un référentiel d'adresses et, en option, une base client au PDC -- deux flux indépendants de Titan." },
+        ["tf_titan"] = new() { Cat = ArchCategory.Partner, Title = "Titan Fraudes", Text = "Logiciel tiers qui centralise le suivi des fraudeurs et des PV. Les conditions d'export côté Titan (fréquence, contenu) sont gérées par l'outil lui-même." },
+        ["tf_pdc"] = new() { Cat = ArchCategory.Integration, Title = "PDC", Text = "Reçoit un référentiel d'adresses (aide à la saisie) et, en option, une base client chiffrée (auto-supprimée après 24h) pour pré-remplir la fiche lors d'un PV -- deux flux indépendants de l'échange avec Titan." },
         ["fs_eboutique"] = new() { Cat = ArchCategory.Source, Title = "eBoutique", Text = "Le client saisit le produit « amende », sa date de naissance et le numéro du PV qu'il souhaite régler en ligne." },
         ["fs_fraudapi"] = new() { Cat = ArchCategory.Integration, Title = "Fraud API", Text = "Recherche le PV par numéro, date de naissance et identifiant de société (Get fines). Renvoie le ou les PV trouvés, chacun avec son fineId -- un PV n'est trouvable ici qu'une fois rendu réglable en billettique par l'interface fraude (Titan ou équivalent, voir le détail KubaPay)." },
         ["fs_notfound"] = new() { Cat = ArchCategory.Fraud, Title = "Aucun PV trouvé", Text = "Aucun PV ne correspond aux critères saisis -- message d'erreur côté eBoutique." },
