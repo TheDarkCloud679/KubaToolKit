@@ -161,6 +161,7 @@ public static class ArchitectureData
         ["general"] = "udmanager",
         ["cityway"] = "cw_export",
         ["api_sales_internal"] = "as_panier",
+        ["vpc_cycle"] = "vpc_tpv",
         ["udm"] = "udm_ecs",
         ["udm_ecs_internal"] = "ecsi_valtech",
         ["nexum"] = "ni_valproc",
@@ -373,6 +374,40 @@ public static class ArchitectureData
             new() { From = "as_commande", To = "as_liberation", Points = Pts((995,260),(995,300),(410,300),(410,350)), Dashed = true, Label = "libération", LabelX = 410, LabelY = 320, PinLabel = true },
             new() { From = "as_commande", To = "as_annulation", Points = Pts((995,260),(995,300),(670,300),(670,350)), Dashed = true, Label = "annulation", LabelX = 670, LabelY = 320, PinLabel = true },
             new() { From = "as_commande", To = "as_echange", Points = Pts((995,260),(995,300),(930,300),(930,350)), Dashed = true, Label = "échange", LabelX = 930, LabelY = 320, PinLabel = true }
+        }
+    };
+
+    // VPC (Vente Par Correspondance) cycle: scattered across wv_tpv, wv_sdd
+    // and wv_prepare's own text with no unifying diagram -- pure visual
+    // reorganization of already-confirmed facts, no new research. Hooked
+    // under wv_tpv (the node whose text already mentions "peut aussi
+    // initier une VPC"). Cross-links back to the existing Prepare+ and
+    // KubaPay/SBI details rather than duplicating them.
+    private static ArchDiagram BuildVpcCycle() => new()
+    {
+        Key = "vpc_cycle",
+        Title = "Cycle de la VPC (vente par correspondance)",
+        W = 1820,
+        H = 380,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "vpc_tpv", X = 20, Y = 150, W = 200, H = 100, Cat = ArchCategory.Source, Label = "TPV" },
+            new() { Id = "vpc_exec", X = 260, Y = 150, W = 220, H = 100, Cat = ArchCategory.Pipeline, Label = "Exécution de la VPC\n(embarqués ou TPV)" },
+            new() { Id = "vpc_sdd", X = 520, Y = 150, W = 220, H = 100, Cat = ArchCategory.Pipeline, Label = "SDD" },
+            new() { Id = "vpc_prepare", X = 780, Y = 150, W = 220, H = 100, Cat = ArchCategory.Hub, Label = "Prepare+\n(extraction des stats)", Detail = "prepare", DetailSelect = "pp_prepare" },
+            new() { Id = "vpc_csv", X = 1040, Y = 150, W = 200, H = 100, Cat = ArchCategory.Pipeline, Label = "CSV\n(statut par VPC)" },
+            new() { Id = "vpc_tri", X = 1280, Y = 150, W = 220, H = 100, Cat = ArchCategory.Pipeline, Label = "Tri par statut\n(traité / erreur)" },
+            new() { Id = "vpc_update", X = 1540, Y = 140, W = 240, H = 120, Cat = ArchCategory.Hub, Label = "Mise à jour du statut VPC\n(SDD / SBI)", Detail = "kubapay", DetailSelect = "kp_sbi" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "vpc_tpv", To = "vpc_exec", Points = Pts((220,200),(260,200)), Label = "initie une VPC (rechargement à distance, sans carte)", LabelX = 240, LabelY = 110, PinLabel = true },
+            new() { From = "vpc_exec", To = "vpc_sdd", Points = Pts((480,200),(520,200)), Label = "accusé de réception VPC", LabelX = 500, LabelY = 110, PinLabel = true },
+            new() { From = "vpc_sdd", To = "vpc_tpv", Points = Pts((630,250),(630,320),(120,320),(120,250)), Dashed = true, Label = "envoi quotidien des VPC en attente", LabelX = 375, LabelY = 335, PinLabel = true },
+            new() { From = "vpc_sdd", To = "vpc_prepare", Points = Pts((740,200),(780,200)), Label = "comptes-rendus VPC (même chemin que carte/liste noire)", LabelX = 760, LabelY = 110, PinLabel = true },
+            new() { From = "vpc_prepare", To = "vpc_csv", Points = Pts((1000,200),(1040,200)), Label = "extraction stats", LabelX = 1020, LabelY = 110, PinLabel = true },
+            new() { From = "vpc_csv", To = "vpc_tri", Points = Pts((1240,200),(1280,200)) },
+            new() { From = "vpc_tri", To = "vpc_update", Points = Pts((1500,200),(1540,200)), Label = "statut (traité / erreur)", LabelX = 1520, LabelY = 110, PinLabel = true }
         }
     };
 
@@ -946,7 +981,7 @@ public static class ArchitectureData
         Nodes = new List<ArchNode>
         {
             new() { Id = "wv_wsvente", X = 440, Y = 0, W = 220, H = 140, Cat = ArchCategory.Pipeline, Label = "WS Vente\n(webservice IIS, COM)" },
-            new() { Id = "wv_tpv", X = 20, Y = 260, W = 160, H = 200, Cat = ArchCategory.Source, Label = "TPV" },
+            new() { Id = "wv_tpv", X = 20, Y = 260, W = 160, H = 200, Cat = ArchCategory.Source, Label = "TPV", Detail = "vpc_cycle" },
             new() { Id = "wv_sdd", X = 440, Y = 220, W = 220, H = 280, Cat = ArchCategory.Pipeline, Label = "SDD\n(exécutable, Flow Server)" },
             new() { Id = "wv_prepare", X = 900, Y = 220, W = 200, H = 280, Cat = ArchCategory.Pipeline, Label = "Prepare+", Detail = "prepare", DetailSelect = "pp_prepare" },
             new() { Id = "wv_udmanager", X = 1340, Y = 260, W = 200, H = 200, Cat = ArchCategory.Hub, Label = "UD Manager" },
@@ -1582,6 +1617,7 @@ public static class ArchitectureData
         ["general"] = BuildGeneral(),
         ["cityway"] = BuildCityway(),
         ["api_sales_internal"] = BuildApiSalesInternal(),
+        ["vpc_cycle"] = BuildVpcCycle(),
         ["udm"] = BuildUdm(),
         ["udm_ecs_internal"] = BuildUdmEcsInternal(),
         ["nexum"] = BuildNexum(),
@@ -1626,13 +1662,20 @@ public static class ArchitectureData
         ["as_echange"] = new() { Cat = ArchCategory.Pipeline, Title = "Échange", Text = "Après-vente : échange contre un autre produit." },
         ["wsvente"] = new() { Cat = ArchCategory.Source, Title = "WebServices (legacy)", DetailOptions = WebServiceDetailOptions, Text = "Famille de webservices et exécutables legacy, héritée du socle d'origine (VIX/eBrio, pré-Kuba), colocalisée en IIS sur les serveurs on-premise COM et APP : WS Vente (vente elle-même, jusqu'à KP1.2 2303, serveur COM) et son compagnon SDD (un exécutable, pas un webservice, sur le Serveur FLOW), GDS (gestion des stocks, serveur APP), WS Customer (recherche et fiche client, serveur COM), WS Media (porteur, attribution, création de carte, serveur COM), WS GA (authentification, « Gestion des Accès », serveur COM), PublicAPI (façade REST/OAuth2 vers plusieurs de ces mêmes webservices, serveur COM) et WS QRV (billets 1 voyage QR pour la vente mobile, serveur COM) -- au moins. Le moteur de vente (WSSales) appelle d'ailleurs directement la plupart de ces webservices (Customer, Media, Fraud, GDS, DirectDebit...) lors d'une vente, en plus des TPV qui les appellent via l'API Gateway. Seul WS Vente alimente UD Manager (voir ci-contre, « Flux legacy ») ; les autres sont des services CRUD indépendants, appelés directement par les TPV via l'API Gateway. Clic droit sur la carte (ou les boutons ci-contre) pour choisir la vue détaillée." },
         ["wv_wsvente"] = new() { Cat = ArchCategory.Pipeline, Title = "WS Vente", Text = "Webservice legacy (VIX_Sale) hébergé en IIS sur le serveur on-premise COM -- distinct de SDD, un exécutable qui tourne sur le Serveur FLOW. Reçoit du TPV la vente elle-même (jusqu'à KP1.2 2303) et la transmet à Prepare+ au format XML ; une option (NewUdManager) permet aussi un envoi direct à UD Manager au format JSON, sans passer par Prepare+. Colocalisé sur la même instance IIS que WS Customer, WS Media et un service d'authentification (famille VIX, héritage du socle d'origine, pré-Kuba)." },
-        ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Terminal Point de Vente (legacy, routier). Envoie la vente elle-même (jusqu'à KP1.2 2303) par webservice à WS Vente (serveur COM). Envoie séparément à SDD (exécutable sur le Serveur FLOW, via SyncBackPro, relais SFTP SFTPGo) ses accusés de réception, l'image carte et les alarmes ; reçoit en retour la gamme tarifaire, le paramétrage et les VPC en attente. Peut aussi initier une VPC (vente par correspondance) : rechargement à distance d'un contrat, sans présence de la carte, exécuté ensuite par les équipements embarqués ou le TPV lui-même." },
+        ["wv_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Detail = "vpc_cycle", Text = "Terminal Point de Vente (legacy, routier). Envoie la vente elle-même (jusqu'à KP1.2 2303) par webservice à WS Vente (serveur COM). Envoie séparément à SDD (exécutable sur le Serveur FLOW, via SyncBackPro, relais SFTP SFTPGo) ses accusés de réception, l'image carte et les alarmes ; reçoit en retour la gamme tarifaire, le paramétrage et les VPC en attente. Peut aussi initier une VPC (vente par correspondance) : rechargement à distance d'un contrat, sans présence de la carte, exécuté ensuite par les équipements embarqués ou le TPV lui-même -- voir le détail pour le cycle complet de la VPC." },
         ["wv_sdd"] = new() { Cat = ArchCategory.Pipeline, Title = "SDD", Text = "Exécutable (pas un webservice) tournant sur le Serveur FLOW -- distinct du serveur COM qui porte WS Vente. Transforme les flux sortant du TPV (accusés, image carte, alarmes) en fichiers XML, lus par Prepare+ pour être transformés, bulkés et intégrés. Pousse aussi vers le TPV, par SyncBackPro/SFTP, la gamme tarifaire, le paramétrage et un envoi quotidien distinct des fichiers VPC en attente. Les accusés de réception (carte, liste noire, VPC) suivent ce même chemin -- confirmé par la spécification VPC : ils rejoignent eux aussi Prepare+ (voir ci-contre). Gérait aussi, jusqu'à KP1.2 2303, la création des dossiers de prélèvement ; leur suivi des impayés reste aujourd'hui sur un service dédié, hors de ce schéma." },
         ["wv_prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Detail = "prepare", DetailSelect = "pp_prepare", Text = "Lit les fichiers XML déposés par WS Vente (la vente elle-même, jusqu'à KP1.2 2303) et par SDD (accusés, image carte, alarmes), pour les transformer, bulker et intégrer. Composant on-premise, pas AWS. Deuxième rôle, hors de cette chaîne : les statistiques de contrôle (PV, infractions) remontent depuis le PDC vers UD Manager en tant qu'« UD Control », distincte de l'« UD vente ». Troisième rôle : l'intégration des comptes-rendus de VPC -- Prepare en extrait les stats, génère un CSV, qu'un composant dédié range selon son statut (traité/erreur) avant de le reverser vers SDD/SBI pour mettre à jour le statut de la VPC. Reçoit aussi, confirmé par le schéma de référence, des fichiers directement des équipements embarqués (EMB) -- voir le détail pour les deux dossiers d'entrée et les deux chemins de sortie." },
         ["wv_udmanager"] = new() { Cat = ArchCategory.Hub, Title = "UD Manager", Text = "Jusqu'à KP1.2 2303, recevait ici la vente TPV issue de ce chemin legacy (« UD vente »), soit via Prepare+ (XML), soit directement depuis WS Vente (JSON, option NewUdManager). Depuis, la vente TPV part directement par l'API Gateway, comme PAX/EMB. Reçoit en plus, toujours via Prepare+, les statistiques de contrôle du PDC sous forme d'« UD Control »." },
         ["wv_tpvs"] = new() { Cat = ArchCategory.Source, Title = "TPVS", Text = "TPVS (PAX), comme PDC et EMB : envoie ses UD directement à Prepare+, sans passer par SDD ni par WS Vente." },
         ["wv_pdc"] = new() { Cat = ArchCategory.Source, Title = "PDC (contrôle)", Text = "Portable de Contrôle (PAX en mode contrôle). Ses statistiques de contrôle (PV, infractions) remontent vers Prepare+, qui les transmet à UD Manager -- chemin distinct de l'export des PV bruts vers Titan (voir le détail PDC, qui réunit les deux). Comme TPVS et EMB, ce chemin vers Prepare+ est direct, sans passer par SDD." },
         ["wv_emb"] = new() { Cat = ArchCategory.Source, Title = "EMB (pupitres, valideurs)", Text = "Pupitres et valideurs embarqués. Comme PDC et TPVS, envoient leurs UD directement à Prepare+, sans passer par SDD ni par WS Vente -- confirmé aussi par le détail Prepare+ (dossier DATA_IN\\EMB)." },
+        ["vpc_tpv"] = new() { Cat = ArchCategory.Source, Title = "TPV", Text = "Peut initier une VPC (vente par correspondance) : rechargement à distance d'un contrat, sans présence de la carte. Reçoit aussi de SDD, chaque jour, la liste des VPC en attente d'exécution." },
+        ["vpc_exec"] = new() { Cat = ArchCategory.Pipeline, Title = "Exécution de la VPC", Text = "Le rechargement à distance est exécuté soit par les équipements embarqués, soit par le TPV lui-même." },
+        ["vpc_sdd"] = new() { Cat = ArchCategory.Pipeline, Title = "SDD", Text = "Relais SyncBackPro/SFTP : pousse quotidiennement vers le TPV les fichiers VPC en attente, et fait remonter les accusés de réception VPC vers Prepare+ -- le même chemin que les accusés carte et liste noire." },
+        ["vpc_prepare"] = new() { Cat = ArchCategory.Hub, Title = "Prepare+", Detail = "prepare", DetailSelect = "pp_prepare", Text = "Extrait les statistiques des comptes-rendus de VPC reçus, et génère un fichier CSV -- voir le détail Prepare+ pour ses autres rôles (vente TPV, UD Control du PDC)." },
+        ["vpc_csv"] = new() { Cat = ArchCategory.Pipeline, Title = "CSV (statut par VPC)", Text = "Contient le statut de chaque VPC extrait des comptes-rendus, en attente de tri." },
+        ["vpc_tri"] = new() { Cat = ArchCategory.Pipeline, Title = "Tri par statut", Text = "Un composant dédié range le CSV selon le statut de chaque VPC (traité ou en erreur), avant de le reverser vers SDD/SBI." },
+        ["vpc_update"] = new() { Cat = ArchCategory.Hub, Title = "Mise à jour du statut VPC", Detail = "kubapay", DetailSelect = "kp_sbi", Text = "Le statut trié est reversé vers SDD/SBI pour mettre à jour le statut de la VPC -- voir le détail KubaPay pour le rôle complet de SBI." },
         ["prepare"] = new() { Cat = ArchCategory.Pipeline, Title = "Prepare+", Detail = "prepare", DetailSelect = "pp_prepare", Text = "Composant on-premise (pas AWS), confirmé par le schéma de référence du cycle de vie d'une UD : deux dossiers d'entrée distincts, DATA_IN\\TPV (déposé par SDD, pas directement par le TPV) et DATA_IN\\EMB (déposé directement par les équipements embarqués) -- voir le détail WS Vente pour la chaîne TPV/SDD complète. En sortie, deux chemins confirmés : des fichiers « flat » (Val, Vte, Ctl, Stop, Service) déposés directement dans le même bucket S3 datalake/In que la chaîne moderne (voir le détail UD Manager), et un flux distinct (IC, postpaiement, supervision) vers Bulk -- des données administratives/de supervision, pas des UD de vente/validation/contrôle, qui elles ne passent plus que par UD Manager aujourd'hui." },
         ["pp_sdd"] = new() { Cat = ArchCategory.Pipeline, Title = "SDD", Text = "Dépose ses fichiers dans le dossier DATA_IN\\TPV de Prepare+ -- le flux TPV passe par SDD, pas directement par Prepare+. Voir le détail WS Vente pour le chemin complet (TPV → SDD) et les autres rôles de SDD." },
         ["pp_emb"] = new() { Cat = ArchCategory.Source, Title = "EMB (pupitres, valideurs)", Text = "Pupitres et valideurs embarqués. Déposent leurs propres fichiers dans un dossier distinct, DATA_IN\\EMB -- confirmé par le schéma de référence, non représenté ailleurs dans ce module." },
