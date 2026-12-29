@@ -32,6 +32,18 @@ public partial class AtlassianSearchView
     private List<IncidentEntry> _incidents = new();
     private IncidentEntry? _selectedIncident;
 
+    // Set while PopulateFolderCombo is (re)building IncidentFolderCombo's
+    // items/selection -- resetting ItemsSource and SelectedValue there
+    // fires SelectionChanged on its own, and without this guard that
+    // would re-enter IncidentFolderCombo_SelectionChanged and re-save the
+    // same folder it just finished populating from.
+    private bool _suppressFolderComboEvent;
+
+    // Used by IncidentFolderCombo as the "+ New folder..." row's Value --
+    // a NUL byte can't appear in a folder name someone actually typed, so
+    // this never collides with one.
+    private const string NewFolderSentinel = "\0__new_folder__";
+
     private string _linkFilterProject = "";
     private string _linkFilterSpace = "";
     private string _linkFilterStatus = "";
@@ -140,6 +152,12 @@ public partial class AtlassianSearchView
 
     private class IncidentListRow
     {
+        // True for a folder-header row (just FolderHeaderText shown, no
+        // card/click behavior) -- every other field below is only
+        // meaningful when this is false.
+        public bool IsFolderHeader { get; set; }
+        public string FolderHeaderText { get; set; } = "";
+
         public IncidentEntry Entry { get; set; } = null!;
         public string Name { get; set; } = "";
         public string CountLabel { get; set; } = "";
@@ -185,36 +203,73 @@ public partial class AtlassianSearchView
     {
         var keywords = ParseSearchKeywords(IncidentSearchBox.Text);
 
-        var rows =
+        var matching =
             _incidents
                 .Where(i => keywords.Count == 0 || keywords.All(keyword => IncidentMatchesQuery(i, keyword)))
-                .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(i =>
-                {
-                    var isSelected = ReferenceEquals(i, _selectedIncident);
-
-                    var snippet =
-                        isSelected && keywords.Count > 0
-                            ? BuildIncidentSnippet(i, keywords)
-                            : null;
-
-                    return new IncidentListRow
-                    {
-                        Entry = i,
-                        Name = i.Name,
-                        CountLabel = i.Links.Count == 1 ? "1 link" : $"{i.Links.Count} links",
-                        RowBackground = isSelected ? (Brush)FindResource("AccentSoftBrush") : (Brush)FindResource("SurfaceAltBrush"),
-                        RowBorderBrush = isSelected ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("BorderBrush"),
-                        CountForeground = isSelected ? (Brush)FindResource("AccentPressedBrush") : (Brush)FindResource("TextMutedBrush"),
-                        SnippetVisibility = snippet != null ? Visibility.Visible : Visibility.Collapsed,
-                        SnippetBefore = snippet?.Before ?? "",
-                        SnippetMatch = snippet?.Match ?? "",
-                        SnippetAfter = snippet?.After ?? ""
-                    };
-                })
                 .ToList();
 
+        // Named folders first (alphabetical), "No folder" last -- that
+        // group is simply whatever's uncategorized, not itself a named
+        // folder competing for a spot among the real ones. A folder with
+        // nothing left in it (every incident moved out, or everything in
+        // it filtered out by the search box) just doesn't get a header;
+        // nothing else needs cleaning up since a folder is only ever the
+        // Folder string on whichever incidents currently use it.
+        var groups =
+            matching
+                .GroupBy(i => string.IsNullOrWhiteSpace(i.Folder) ? "" : i.Folder.Trim())
+                .OrderBy(g => g.Key.Length == 0 ? 1 : 0)
+                .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
+
+        var rows = new List<IncidentListRow>();
+
+        foreach (var group in groups)
+        {
+            var count = group.Count();
+
+            rows.Add(
+                new IncidentListRow
+                {
+                    IsFolderHeader = true,
+                    FolderHeaderText =
+                        (group.Key.Length == 0 ? "No folder" : group.Key)
+                        + (count == 1 ? " (1)" : $" ({count})")
+                });
+
+            rows.AddRange(
+                group
+                    .OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(i => BuildIncidentRow(i, keywords)));
+        }
+
         IncidentListItemsControl.ItemsSource = rows;
+    }
+
+    private IncidentListRow
+    BuildIncidentRow(
+        IncidentEntry i,
+        List<string> keywords)
+    {
+        var isSelected = ReferenceEquals(i, _selectedIncident);
+
+        var snippet =
+            isSelected && keywords.Count > 0
+                ? BuildIncidentSnippet(i, keywords)
+                : null;
+
+        return new IncidentListRow
+        {
+            Entry = i,
+            Name = i.Name,
+            CountLabel = i.Links.Count == 1 ? "1 link" : $"{i.Links.Count} links",
+            RowBackground = isSelected ? (Brush)FindResource("AccentSoftBrush") : (Brush)FindResource("SurfaceAltBrush"),
+            RowBorderBrush = isSelected ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("BorderBrush"),
+            CountForeground = isSelected ? (Brush)FindResource("AccentPressedBrush") : (Brush)FindResource("TextMutedBrush"),
+            SnippetVisibility = snippet != null ? Visibility.Visible : Visibility.Collapsed,
+            SnippetBefore = snippet?.Before ?? "",
+            SnippetMatch = snippet?.Match ?? "",
+            SnippetAfter = snippet?.After ?? ""
+        };
     }
 
     // Comma-separated words act as a list of required keywords (AND'd
@@ -583,6 +638,8 @@ public partial class AtlassianSearchView
         IncidentDescriptionTextBox.Text = _selectedIncident.Description;
         IncidentSolutionTextBox.Text = _selectedIncident.Solution;
 
+        PopulateFolderCombo();
+
         LinksSearchBox.Text = "";
 
         _linkFilterProject = "";
@@ -645,6 +702,89 @@ public partial class AtlassianSearchView
 
         LinkFilterFromDatePicker.SelectedDate = null;
         LinkFilterToDatePicker.SelectedDate = null;
+    }
+
+    // Every folder currently in use by at least one incident (there's no
+    // separate list of folders of their own -- see IncidentEntry.Folder),
+    // plus "(No folder)" and a trailing "+ New folder..." action row.
+    private void
+    PopulateFolderCombo()
+    {
+        if (_selectedIncident == null)
+        {
+            return;
+        }
+
+        var folders =
+            _incidents
+                .Select(i => i.Folder)
+                .Where(f => !string.IsNullOrWhiteSpace(f))
+                .Select(f => f.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .Select(f => new NameValue(f, f));
+
+        var items =
+            new List<NameValue> { new("", "(No folder)") }
+                .Concat(folders)
+                .Append(new NameValue(NewFolderSentinel, "+ New folder..."))
+                .ToList();
+
+        _suppressFolderComboEvent = true;
+
+        try
+        {
+            IncidentFolderCombo.ItemsSource = items;
+            IncidentFolderCombo.SelectedValue = _selectedIncident.Folder;
+        }
+        finally
+        {
+            _suppressFolderComboEvent = false;
+        }
+    }
+
+    private void
+    IncidentFolderCombo_SelectionChanged(
+        object sender,
+        SelectionChangedEventArgs e)
+    {
+        if (_suppressFolderComboEvent || _selectedIncident == null)
+        {
+            return;
+        }
+
+        var value = (string)IncidentFolderCombo.SelectedValue ?? "";
+
+        if (value == NewFolderSentinel)
+        {
+            var name =
+                TextInputWindow.Prompt(
+                    Window.GetWindow(this),
+                    "New folder",
+                    "Folder name:");
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                // Revert the combo away from "+ New folder..." itself,
+                // back to whatever this incident's folder actually is.
+                PopulateFolderCombo();
+
+                return;
+            }
+
+            value = name.Trim();
+        }
+
+        if (value == _selectedIncident.Folder)
+        {
+            return;
+        }
+
+        _selectedIncident.Folder = value;
+
+        SaveSelectedIncident();
+        PopulateFolderCombo();
+        RefreshIncidentList();
     }
 
     private void

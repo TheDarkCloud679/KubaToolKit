@@ -249,62 +249,73 @@
                         <ItemsControl x:Name="IncidentListItemsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border
-                                        Padding="12,10"
-                                        Margin="0,0,0,8"
-                                        BorderThickness="1"
-                                        BorderBrush="{Binding RowBorderBrush}"
-                                        CornerRadius="{StaticResource RadiusMedium}"
-                                        Background="{Binding RowBackground}"
-                                        Effect="{StaticResource CardShadowEffect}"
-                                        Cursor="Hand"
-                                        MouseLeftButtonDown="IncidentRow_MouseLeftButtonDown"
-                                        Tag="{Binding}">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0">
-                                                <TextBlock
-                                                    Text="{Binding Name}"
-                                                    FontWeight="SemiBold"
-                                                    FontSize="12.5"
-                                                    TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock
-                                                    Text="{Binding CountLabel}"
-                                                    FontSize="10.5"
-                                                    Margin="0,2,0,0"
-                                                    Foreground="{Binding CountForeground}"/>
-                                                <TextBlock
-                                                    FontSize="10.5"
-                                                    Margin="0,4,0,0"
-                                                    TextWrapping="Wrap"
-                                                    Foreground="{StaticResource TextSecondaryBrush}"
-                                                    Visibility="{Binding SnippetVisibility}">
-                                                    <Run Text="{Binding SnippetBefore, Mode=OneWay}"/><Run
-                                                        Text="{Binding SnippetMatch, Mode=OneWay}"
-                                                        FontWeight="Bold"
-                                                        Background="{StaticResource AccentSoftBrush}"
-                                                        Foreground="{StaticResource AccentPressedBrush}"/><Run
-                                                        Text="{Binding SnippetAfter, Mode=OneWay}"/>
-                                                </TextBlock>
-                                            </StackPanel>
-                                            <Button
-                                                Grid.Column="1"
-                                                Style="{StaticResource IconChevronButtonStyle}"
-                                                Width="22" Height="22"
-                                                ToolTip="Delete this incident"
-                                                Click="DeleteIncident_Click"
-                                                Tag="{Binding}">
-                                                <Path
-                                                    Data="M6,6 L18,18 M18,6 L6,18"
-                                                    Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                    StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                                    Width="10" Height="10" Stretch="Uniform"/>
-                                            </Button>
-                                        </Grid>
-                                    </Border>
+                                    <Grid>
+                                        <TextBlock
+                                            Visibility="{Binding IsFolderHeader, Converter={StaticResource BoolToVisibilityConverter}}"
+                                            Text="{Binding FolderHeaderText}"
+                                            Margin="2,10,2,6"
+                                            FontSize="11"
+                                            FontWeight="Bold"
+                                            Foreground="{StaticResource TextMutedBrush}"/>
+
+                                        <Border
+                                            Visibility="{Binding IsFolderHeader, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                                            Padding="12,10"
+                                            Margin="0,0,0,8"
+                                            BorderThickness="1"
+                                            BorderBrush="{Binding RowBorderBrush}"
+                                            CornerRadius="{StaticResource RadiusMedium}"
+                                            Background="{Binding RowBackground}"
+                                            Effect="{StaticResource CardShadowEffect}"
+                                            Cursor="Hand"
+                                            MouseLeftButtonDown="IncidentRow_MouseLeftButtonDown"
+                                            Tag="{Binding}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock
+                                                        Text="{Binding Name}"
+                                                        FontWeight="SemiBold"
+                                                        FontSize="12.5"
+                                                        TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock
+                                                        Text="{Binding CountLabel}"
+                                                        FontSize="10.5"
+                                                        Margin="0,2,0,0"
+                                                        Foreground="{Binding CountForeground}"/>
+                                                    <TextBlock
+                                                        FontSize="10.5"
+                                                        Margin="0,4,0,0"
+                                                        TextWrapping="Wrap"
+                                                        Foreground="{StaticResource TextSecondaryBrush}"
+                                                        Visibility="{Binding SnippetVisibility}">
+                                                        <Run Text="{Binding SnippetBefore, Mode=OneWay}"/><Run
+                                                            Text="{Binding SnippetMatch, Mode=OneWay}"
+                                                            FontWeight="Bold"
+                                                            Background="{StaticResource AccentSoftBrush}"
+                                                            Foreground="{StaticResource AccentPressedBrush}"/><Run
+                                                            Text="{Binding SnippetAfter, Mode=OneWay}"/>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <Button
+                                                    Grid.Column="1"
+                                                    Style="{StaticResource IconChevronButtonStyle}"
+                                                    Width="22" Height="22"
+                                                    ToolTip="Delete this incident"
+                                                    Click="DeleteIncident_Click"
+                                                    Tag="{Binding}">
+                                                    <Path
+                                                        Data="M6,6 L18,18 M18,6 L6,18"
+                                                        Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                        StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                        Width="10" Height="10" Stretch="Uniform"/>
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -392,6 +403,17 @@
                                     MaxHeight="54"
                                     VerticalScrollBarVisibility="Auto"
                                     LostFocus="IncidentDescriptionTextBox_LostFocus"/>
+
+                                <ComboBox
+                                    x:Name="IncidentFolderCombo"
+                                    Margin="0,6,0,0"
+                                    Width="180"
+                                    HorizontalAlignment="Left"
+                                    FontSize="11"
+                                    DisplayMemberPath="Display"
+                                    SelectedValuePath="Value"
+                                    ToolTip="Group this incident into a folder"
+                                    SelectionChanged="IncidentFolderCombo_SelectionChanged"/>
                             </StackPanel>
                         </Grid>
 
