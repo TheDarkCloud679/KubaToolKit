@@ -168,6 +168,7 @@ public static class ArchitectureData
         ["kubapay_export"] = "kpe_generation",
         ["fine_settlement"] = "fs_fraudapi",
         ["sepa_direct_debit"] = "sdd_directdebit",
+        ["mticket_purchase"] = "mt_app",
         ["analytic"] = "an_glue",
         ["cch"] = "cch_aurora",
         ["wsvente"] = "wv_wsvente",
@@ -664,7 +665,7 @@ public static class ArchitectureData
             new() { Id = "kp_titan_s3", X = 560, Y = 630, W = 150, H = 90, Cat = ArchCategory.Integration, Label = "S3\nintégration" },
             new() { Id = "kp_titan_lambda", X = 740, Y = 630, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Lambda\nFraudDomain-StartImportExport" },
             new() { Id = "kp_interopbroker", X = 320, Y = 790, W = 260, H = 180, Cat = ArchCategory.Hub, Label = "interopBroker\n(ABT)" },
-            new() { Id = "kp_mticket", X = 780, Y = 790, W = 220, H = 80, Cat = ArchCategory.Partner, Label = "M-Ticket\n(MobeePass)" },
+            new() { Id = "kp_mticket", X = 780, Y = 790, W = 220, H = 80, Cat = ArchCategory.Partner, Label = "M-Ticket\n(MobeePass)", Detail = "mticket_purchase" },
             new() { Id = "kp_ubi", X = 780, Y = 890, W = 220, H = 80, Cat = ArchCategory.Partner, Label = "UBI" },
             new() { Id = "kp_export", X = 980, Y = 160, W = 280, H = 130, Cat = ArchCategory.Report, Label = "Export partenaire\n(flux CSV billettiques)", Detail = "kubapay_export" }
         },
@@ -797,6 +798,37 @@ public static class ArchitectureData
             new() { From = "sdd_sign", To = "sdd_immediate", Points = Pts((940,320),(940,285),(970,285),(970,250)), Dashed = true },
             new() { From = "sdd_signature", To = "sdd_immediate", Points = Pts((820,200),(850,200)) },
             new() { From = "sdd_immediate", To = "sdd_commande", Points = Pts((1090,200),(1120,200)) }
+        }
+    };
+
+    // M-Ticket (MobeePass) barcode ticket purchase, sourced from an "achat
+    // mticket" Sale API sequence diagram the user shared (Stoplight). Hooked
+    // under kp_mticket: confirmed by the user to be the same M-Ticket
+    // partner, selling this particular ticket type (Barcode) directly
+    // through Kuba's own Sale API rather than its own sales engine, with a
+    // dedicated eTicket API handling activation/consumption.
+    private static ArchDiagram BuildMticketPurchase() => new()
+    {
+        Key = "mticket_purchase",
+        Title = "M-Ticket (MobeePass) — achat et activation du billet",
+        W = 1660,
+        H = 400,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "mt_app", X = 20, Y = 150, W = 200, H = 100, Cat = ArchCategory.Source, Label = "Application mobile\n(MobeePass)" },
+            new() { Id = "mt_saleflow", X = 260, Y = 140, W = 280, H = 120, Cat = ArchCategory.Hub, Label = "Flux Sale API\n(GET Products media-type=Barcode)", Detail = "api_sales_internal", DetailSelect = "as_produits" },
+            new() { Id = "mt_wallet", X = 580, Y = 150, W = 220, H = 100, Cat = ArchCategory.Pipeline, Label = "Portefeuille de codes-barres\n(stockage local)" },
+            new() { Id = "mt_activation", X = 840, Y = 150, W = 260, H = 100, Cat = ArchCategory.Pipeline, Label = "Activation du billet\n(POST Barcode/Barcodes/{id}/Activation)" },
+            new() { Id = "mt_eticket", X = 1140, Y = 150, W = 220, H = 100, Cat = ArchCategory.Integration, Label = "eTicket API\nGET Barcode/Barcodes/{id}" },
+            new() { Id = "mt_display", X = 1400, Y = 150, W = 220, H = 100, Cat = ArchCategory.Pipeline, Label = "Affichage du billet\n(stockage, consommation)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "mt_app", To = "mt_saleflow", Points = Pts((220,200),(260,200)), Label = "achat (produit code-barres)", LabelX = 240, LabelY = 110, PinLabel = true },
+            new() { From = "mt_saleflow", To = "mt_wallet", Points = Pts((540,200),(580,200)), Label = "Order id + barcode ids", LabelX = 560, LabelY = 110, PinLabel = true },
+            new() { From = "mt_wallet", To = "mt_activation", Points = Pts((800,200),(840,200)), Label = "à la demande de consommation", LabelX = 820, LabelY = 285, PinLabel = true },
+            new() { From = "mt_activation", To = "mt_eticket", Points = Pts((1100,200),(1140,200)), Label = "selon le booléen consumed renvoyé", LabelX = 1120, LabelY = 110, PinLabel = true },
+            new() { From = "mt_eticket", To = "mt_display", Points = Pts((1360,200),(1400,200)) }
         }
     };
 
@@ -1468,6 +1500,7 @@ public static class ArchitectureData
         ["kubapay_export"] = BuildKubapayExport(),
         ["fine_settlement"] = BuildFineSettlement(),
         ["sepa_direct_debit"] = BuildSepaDirectDebit(),
+        ["mticket_purchase"] = BuildMticketPurchase(),
         ["analytic"] = BuildAnalytic(),
         ["cch"] = BuildCch(),
         ["wsvente"] = BuildWsVente(),
@@ -1645,7 +1678,7 @@ public static class ArchitectureData
         ["kp_sdh"] = new() { Cat = ArchCategory.Integration, Title = "SDH", Text = "Sales Distribution Hub : plateforme API implémentant la spécification OSDM (Open Sales and Distribution Model), hébergée par Kuba sur un compte AWS dédié (udot) -- pas un partenaire externe. Deux bases : masterdata (contrats, catalogues, gares...) et distributions (dédiée au reporting). Référentiel des contrats CBT ferré, tous supports, hors Dispatch Scolaire (déjà porté par le domaine Contract lui-même). Live en production pour les ventes DAT Ferré (ex. NAM TER) : notifie directement le domaine Finance par webhook (abonnement FULL_BOOKING_FULFILLED) à chaque vente finalisée, sans passer par UD Manager. Le domaine Contract est prévu pour reprendre ce rôle à terme (PDLL / NAM), ainsi que celui de SBI pour le CBT routier CSC (BFC)." },
         ["kp_compensation"] = new() { Cat = ArchCategory.KubaPay, Title = "Compensation", Text = "Abonné interne du WebHook, au même titre que CCH et Titan, via sa propre intégration API Gateway (CompensationIntegration) : s'abonne à order.received (endpoint /compensation/orders) et validation.received (endpoint /compensation/usages), avec filtrage possible par code produit. Calcule les sommes à reverser entre opérateurs/exploitants pour des rapports mensuels ; la seule documentation disponible sur le calcul lui-même (2017, VIX/eBrio) décrit une implémentation antérieure à cette intégration WebHook." },
         ["kp_interopbroker"] = new() { Cat = ArchCategory.Hub, Title = "interopBroker (interBob ABT)", Text = "Hub billettique dédié aux partenaires tiers de billettique ABT (M-Ticket, UBI...), séparé de ce WebHook interne : chaque partenaire notifie ses propres événements (vente, distribution, validation) via une API, et s'abonne en retour aux événements Kuba via son propre webhook. Ne fait aucune intégration de données -- ce qui transite ici n'alimente ni le reporting Kuba ni UD Manager." },
-        ["kp_mticket"] = new() { Cat = ArchCategory.Partner, Title = "M-Ticket (MobeePass)", Text = "Système billettique tiers indépendant, avec son propre moteur de vente/distribution/validation. Notifie l'interopBroker de ses actions pour que les dernières transactions apparaissent côté Kuba (fiche client), et se connecte directement à CCH pour la répartition des recettes -- sans passer par ce WebHook." },
+        ["kp_mticket"] = new() { Cat = ArchCategory.Partner, Title = "M-Ticket (MobeePass)", Detail = "mticket_purchase", Text = "Système billettique tiers indépendant, avec son propre moteur de vente/distribution/validation. Notifie l'interopBroker de ses actions pour que les dernières transactions apparaissent côté Kuba (fiche client), et se connecte directement à CCH pour la répartition des recettes -- sans passer par ce WebHook. Pour les billets code-barres vendus directement via l'API Sales de Kuba (plutôt que par son propre moteur), voir le détail : achat standard puis activation/consommation via une eTicket API dédiée." },
         ["kp_ubi"] = new() { Cat = ArchCategory.Partner, Title = "UBI", Text = "Autre système billettique tiers indépendant, fonctionnant comme M-Ticket vis-à-vis de l'interopBroker (ses propres ventes/distributions/validations, remontées pour la fiche client). Contrairement à MobeePass, UBI n'est pas connecté directement à CCH." },
         ["kp_export"] = new() { Cat = ArchCategory.Report, Title = "Export partenaire (flux CSV)", Detail = "kubapay_export", Text = "Permet à un tiers de récupérer les données produites par le système billettique à des fins de reporting : fichiers CSV versionnés, déposés quotidiennement dans un bucket S3 dédié (par tenant), par domaine (Client, Contrat-Média, Exploitation, Finance, Openpayment). Distinct du pipeline Analytic → Redshift → QuickSight (reporting interne Kuba) : ici, ce sont des fichiers plats bruts, par entité, à charge du partenaire de les exploiter. Sourcé depuis la documentation technique Stoplight (KubaPay data-flow) -- voir le détail." },
         ["kpe_client"] = new() { Cat = ArchCategory.Source, Title = "Client", Text = "Flux du domaine Client : Customer (fiche client, référentiel) et Profile (profil attribué au client, lien via internal_customer_id)." },
@@ -1670,6 +1703,12 @@ public static class ArchitectureData
         ["sdd_sign"] = new() { Cat = ArchCategory.Pipeline, Title = "Confirmation de signature", Text = "Confirme la signature du mandat (POST Payments/{paymentId}/SepaMandate/Sign)." },
         ["sdd_immediate"] = new() { Cat = ArchCategory.Pipeline, Title = "Paiement immédiat (optionnel)", Text = "Si une partie du montant doit être payée immédiatement (ex. acompte par carte bancaire), un second paiement est créé (POST Payments : bank card, price, payer), en complément du prélèvement SEPA." },
         ["sdd_commande"] = new() { Cat = ArchCategory.Hub, Title = "Commande", Detail = "api_sales_internal", DetailSelect = "as_commande", Text = "Dernière étape, commune au flux de vente standard (POST Checkouts/Orders) -- voir le détail API Sales." },
+        ["mt_app"] = new() { Cat = ArchCategory.Source, Title = "Application mobile (MobeePass)", Text = "Achète un billet code-barres via le flux Sale API standard (GET Products filtré media-type=Barcode)." },
+        ["mt_saleflow"] = new() { Cat = ArchCategory.Hub, Title = "Flux Sale API", Detail = "api_sales_internal", DetailSelect = "as_produits", Text = "Réutilise le flux standard de vente (voir le détail API Sales), avec un produit de type Barcode. La commande (POST Checkouts/Orders) renvoie, en plus de l'Order id, les barcode ids du ou des billets achetés." },
+        ["mt_wallet"] = new() { Cat = ArchCategory.Pipeline, Title = "Portefeuille de codes-barres", Text = "L'application stocke le ou les barcode ids reçus dans son portefeuille local, en attendant que l'utilisateur veuille consommer le billet." },
+        ["mt_activation"] = new() { Cat = ArchCategory.Pipeline, Title = "Activation du billet", Text = "Quand l'utilisateur veut consommer son billet, l'application l'active (POST Barcode/Barcodes/{id}/Activation), qui renvoie la date de fin de validité et un booléen consumed." },
+        ["mt_eticket"] = new() { Cat = ArchCategory.Integration, Title = "eTicket API", Text = "Relit les données du code-barres (GET Barcode/Barcodes/{id}), selon ce qu'indiquait le booléen consumed renvoyé par l'activation." },
+        ["mt_display"] = new() { Cat = ArchCategory.Pipeline, Title = "Affichage du billet", Text = "Stocke le code-barres côté application (ou compte utilisateur) et l'affiche à l'écran pour présentation au contrôle." },
 
         ["an_firehose"] = new() { Cat = ArchCategory.Integration, Title = "Kinesis Firehose", Text = "Un flux par type d'UD (Service, Stop, Validation, Inspection, Order...), alimenté en continu depuis l'archive UD Manager. Convertit les données en Parquet et les dépose sur S3." },
         ["an_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 (fichiers Parquet)", Text = "Fichiers Parquet déposés par tenant. Un job Glue distinct (« Jobs Glue JSON to Redshift ») existe aussi pour des fichiers JSON, pour d'autres cas d'intégration." },
