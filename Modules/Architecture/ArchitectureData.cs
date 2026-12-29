@@ -182,7 +182,8 @@ public static class ArchitectureData
         ["pdc"] = "pdc_device",
         ["eo"] = "eo_embarque",
         ["eo_internal"] = "eoi_queuein",
-        ["dat"] = "dat_front"
+        ["dat"] = "dat_front",
+        ["dat_distribution"] = "dd_card"
     };
 
     // "Terminaux" covers several kinds of equipment that don't share one
@@ -1428,7 +1429,7 @@ public static class ArchitectureData
             new() { Id = "dat_s3_config", X = 20, Y = 140, W = 190, H = 90, Cat = ArchCategory.Integration, Label = "S3\ndevices-project-config" },
             new() { Id = "dat_settings_api", X = 270, Y = 140, W = 230, H = 90, Cat = ArchCategory.Integration, Label = "Kuba.Tvm.Settings.Api\n(local)" },
             new() { Id = "dat_front", X = 560, Y = 110, W = 220, H = 150, Cat = ArchCategory.Hub, Label = "Kuba.Tvm.Front\n(Chromium + webapp Angular)" },
-            new() { Id = "dat_sale_api", X = 840, Y = 140, W = 200, H = 90, Cat = ArchCategory.Hub, Label = "Kuba API Sale\n(CreateOrder)" },
+            new() { Id = "dat_sale_api", X = 840, Y = 140, W = 200, H = 90, Cat = ArchCategory.Hub, Label = "Kuba API Sale\n(CreateOrder)", Detail = "dat_distribution" },
             new() { Id = "dat_device_api", X = 560, Y = 340, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "Kuba.Tvm.Device.Api\n(local)" },
             new() { Id = "dat_peripherals", X = 560, Y = 480, W = 240, H = 100, Cat = ArchCategory.Source, Label = "Périphériques\n(SDK Sigma + lecteur direct)" }
         },
@@ -1441,6 +1442,45 @@ public static class ArchitectureData
             new() { From = "dat_front", To = "dat_device_api", Points = Pts((670,260),(670,340)), Label = "affichage, impression", LabelX = 740, LabelY = 300 },
             new() { From = "dat_device_api", To = "dat_peripherals", Points = Pts((670,430),(670,480)) },
             new() { From = "dat_peripherals", To = "dat_front", Points = Pts((560,530),(530,530),(530,235),(560,235)), Label = "événements (SignalR) : tap, retrait carte…", LabelX = 350, LabelY = 500, PinLabel = true }
+        }
+    };
+
+    // DAT card distribution (écriture de carte Calypso), sourced from a TVM
+    // Software sequence diagram the user shared (Stoplight) -- confirmed by
+    // the user as the up-to-date behavior, superseding the earlier "pas
+    // encore d'écriture de carte" note on dat_device_api (now corrected
+    // there too). "TVM" matches the existing Kuba.Tvm.* components (Front,
+    // Device.Api) already in BuildDat(). The sale cycle itself (CreateOrder)
+    // reuses the same API Sale as other channels, but under a different
+    // endpoint naming here (CreateOrder(CheckoutId) vs POST
+    // Checkouts/Orders) -- not asserted to be identical, so left as its own
+    // node rather than cross-linked to api_sales_internal.
+    private static ArchDiagram BuildDatDistribution() => new()
+    {
+        Key = "dat_distribution",
+        Title = "DAT — distribution (écriture de carte)",
+        W = 1660,
+        H = 620,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "dd_card", X = 20, Y = 150, W = 200, H = 100, Cat = ArchCategory.Source, Label = "Carte présentée\n(lecture média sans contact)" },
+            new() { Id = "dd_context", X = 260, Y = 150, W = 220, H = 100, Cat = ArchCategory.Pipeline, Label = "CreateContext(MediaContent)\n→ ContextId" },
+            new() { Id = "dd_salecycle", X = 520, Y = 150, W = 220, H = 100, Cat = ArchCategory.Hub, Label = "Cycle de vente habituel\n(API Sale, CreateOrder) → OrderId" },
+            new() { Id = "dd_getdistributions", X = 780, Y = 150, W = 260, H = 100, Cat = ArchCategory.Integration, Label = "GetDistributionsForOrder(OrderId)\n→ liste de DistributionId" },
+            new() { Id = "dd_media", X = 780, Y = 320, W = 260, H = 90, Cat = ArchCategory.Pipeline, Label = "Distribution type Media\nProcessDistribution → OK" },
+            new() { Id = "dd_transport_get", X = 1080, Y = 320, W = 260, H = 90, Cat = ArchCategory.Pipeline, Label = "Distribution type TransportProduct\nGetDistribution → DistributionInfo" },
+            new() { Id = "dd_write", X = 1080, Y = 470, W = 260, H = 100, Cat = ArchCategory.Hub, Label = "Écriture de la carte\n(Distribute, Write card, calcul du résultat)" },
+            new() { Id = "dd_ack", X = 1380, Y = 470, W = 240, H = 100, Cat = ArchCategory.Pipeline, Label = "AcknowledgeDistributions\n(DistributionResult) → OK" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "dd_card", To = "dd_context", Points = Pts((220,200),(260,200)) },
+            new() { From = "dd_context", To = "dd_salecycle", Points = Pts((480,200),(520,200)) },
+            new() { From = "dd_salecycle", To = "dd_getdistributions", Points = Pts((740,200),(780,200)) },
+            new() { From = "dd_getdistributions", To = "dd_media", Points = Pts((850,250),(850,320)), Label = "type Media", LabelX = 850, LabelY = 270, PinLabel = true },
+            new() { From = "dd_getdistributions", To = "dd_transport_get", Points = Pts((970,250),(970,285),(1210,285),(1210,320)), Label = "type TransportProduct", LabelX = 1210, LabelY = 270, PinLabel = true },
+            new() { From = "dd_transport_get", To = "dd_write", Points = Pts((1210,410),(1210,470)) },
+            new() { From = "dd_write", To = "dd_ack", Points = Pts((1340,520),(1380,520)) }
         }
     };
 
@@ -1517,7 +1557,8 @@ public static class ArchitectureData
         ["financial_order"] = BuildFinancialOrder(),
         ["eo"] = BuildEo(),
         ["eo_internal"] = BuildEoInternal(),
-        ["dat"] = BuildDat()
+        ["dat"] = BuildDat(),
+        ["dat_distribution"] = BuildDatDistribution()
     };
 
     public static readonly IReadOnlyDictionary<string, ArchDescription> Descriptions = new Dictionary<string, ArchDescription>
@@ -1785,9 +1826,17 @@ public static class ArchitectureData
         ["dat_s3_config"] = new() { Cat = ArchCategory.Integration, Title = "S3 devices-project-config", Text = "Bucket S3 dédié à la configuration par DAT, déjà référencé depuis la vue Terminaux. Au démarrage, Kuba.Tvm.Settings.Api y récupère sa configuration (identifiants multi-tenant posés à l'installation) et la met en cache local sur D:\\Kubapay\\All -- les fichiers locaux priment sur le distant, donc il faut d'abord les supprimer pour forcer la prise en compte d'une mise à jour." },
         ["dat_settings_api"] = new() { Cat = ArchCategory.Integration, Title = "Kuba.Tvm.Settings.Api (local)", Text = "Service Windows local, lancé en premier par le script de démarrage Sigma. Fournit à la webapp (Kuba.Tvm.Front) un token et une clé API par simple appel sans paramètre -- les identifiants viennent de la configuration S3 récupérée au démarrage." },
         ["dat_front"] = new() { Cat = ArchCategory.Hub, Title = "Kuba.Tvm.Front (Chromium + webapp Angular)", Text = "Service Windows local lancé en dernier par le script de démarrage Sigma : affiche en plein écran (Chromium) la webapp Angular hébergée dans le cloud (bucket S3 kpm-<env>-tvm-sigma). La webapp récupère son token et sa clé API auprès de Settings.Api, puis appelle les API Sale/Device standard de Kuba comme n'importe quel autre équipement. Reçoit aussi les événements de Device.Api par SignalR (ex. tap ou retrait de carte)." },
-        ["dat_sale_api"] = new() { Cat = ArchCategory.Hub, Title = "Kuba API Sale (CreateOrder)", Text = "API de vente standard, identique à celle des autres équipements. À la validation (CreateOrder), distribue immédiatement le produit ABT et génère le contenu logique du ticket, transmis en retour à la webapp pour impression (via Device.Api)." },
-        ["dat_device_api"] = new() { Cat = ArchCategory.Integration, Title = "Kuba.Tvm.Device.Api (local)", Text = "Service Windows local, lancé en second par le script de démarrage Sigma. Pilote directement le lecteur de carte sans contact (pas encore d'écriture de carte) ; pilote le reste (imprimante de ticket, terminal de paiement, distributeur CCS, bouton d'accessibilité) via le SDK Sigma." },
-        ["dat_peripherals"] = new() { Cat = ArchCategory.Source, Title = "Périphériques", Text = "Lecteur de carte sans contact (piloté directement par Device.Api) et reste du matériel du DAT (imprimante, TPE, distributeur CCS, bouton d'accessibilité), piloté via le SDK Sigma." }
+        ["dat_sale_api"] = new() { Cat = ArchCategory.Hub, Title = "Kuba API Sale (CreateOrder)", Detail = "dat_distribution", Text = "API de vente standard, identique à celle des autres équipements. À la validation (CreateOrder), distribue immédiatement le produit ABT et génère le contenu logique du ticket, transmis en retour à la webapp pour impression (via Device.Api) -- voir le détail pour la distribution complète (API Distribution), y compris l'écriture de carte Calypso pour un produit de transport." },
+        ["dat_device_api"] = new() { Cat = ArchCategory.Integration, Title = "Kuba.Tvm.Device.Api (local)", Text = "Service Windows local, lancé en second par le script de démarrage Sigma. Pilote directement le lecteur de carte sans contact, y compris l'écriture (voir le détail API Sale pour le cycle complet de distribution) ; pilote le reste (imprimante de ticket, terminal de paiement, distributeur CCS, bouton d'accessibilité) via le SDK Sigma." },
+        ["dat_peripherals"] = new() { Cat = ArchCategory.Source, Title = "Périphériques", Text = "Lecteur de carte sans contact (piloté directement par Device.Api) et reste du matériel du DAT (imprimante, TPE, distributeur CCS, bouton d'accessibilité), piloté via le SDK Sigma." },
+        ["dd_card"] = new() { Cat = ArchCategory.Source, Title = "Présentation de la carte", Text = "Le lecteur sans contact détecte la carte (évènement « Card inserted »), puis le TVM Software lit son contenu média (Get Media Content)." },
+        ["dd_context"] = new() { Cat = ArchCategory.Pipeline, Title = "Création du contexte", Text = "Crée un contexte de vente à partir du contenu média lu sur la carte (CreateContext(MediaContent)), qui renvoie un ContextId utilisé pour tout le cycle de vente qui suit." },
+        ["dd_salecycle"] = new() { Cat = ArchCategory.Hub, Title = "Cycle de vente habituel", Text = "Le cycle de vente standard (même API Sale que les autres canaux) se déroule avec ce ContextId jusqu'à la validation, qui crée la commande (CreateOrder) et renvoie l'OrderId." },
+        ["dd_getdistributions"] = new() { Cat = ArchCategory.Integration, Title = "GetDistributionsForOrder", Text = "Une fois la commande créée, l'API Distribution (distincte de l'API Sale) liste les distributions associées à cette commande -- une par produit/support à distribuer." },
+        ["dd_media"] = new() { Cat = ArchCategory.Pipeline, Title = "Distribution — Media", Text = "Pour une distribution de type Media, un simple accusé de traitement suffit (ProcessDistribution), sans écriture de carte." },
+        ["dd_transport_get"] = new() { Cat = ArchCategory.Pipeline, Title = "Distribution — TransportProduct", Text = "Pour une distribution de type TransportProduct, les données de haut niveau du contrat sont d'abord récupérées (GetDistribution → DistributionInfo), avant l'écriture proprement dite sur la carte." },
+        ["dd_write"] = new() { Cat = ArchCategory.Hub, Title = "Écriture de la carte", Text = "Distribue le contrat sur la carte (Distribute), l'écrit physiquement (Write card), puis calcule le résultat de distribution -- qui contient le buffer brut du contrat au format Calypso." },
+        ["dd_ack"] = new() { Cat = ArchCategory.Pipeline, Title = "Accusé de distribution", Text = "Confirme la distribution auprès de l'API Distribution (AcknowledgeDistributions), en lui transmettant le résultat -- y compris, pour un TransportProduct, le buffer Calypso." }
     };
 
     // Builds an "element" journey: one UD type, from the terminal onward.
