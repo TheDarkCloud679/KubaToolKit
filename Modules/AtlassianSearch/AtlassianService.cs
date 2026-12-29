@@ -1129,7 +1129,7 @@ public class AtlassianService
         JiraFieldFilter project,
         JiraFieldFilter status,
         bool resolvedOnly,
-        JiraFieldFilter excludeReporter,
+        IReadOnlyList<string>? excludeReporters,
         string? extraJql,
         CancellationToken cancellationToken = default)
     {
@@ -1138,17 +1138,18 @@ public class AtlassianService
         AddJqlCondition(conditions, "project", project, allowComparison: false);
         AddJqlCondition(conditions, "status", status, allowComparison: false);
 
-        // Always "not in" regardless of what the caller sets as Operator --
-        // this is specifically how the Import window lets someone keep
-        // automation/bot accounts' tickets out of the incident library,
-        // never "only these reporters". AddJqlCondition's "in"/"not in"
-        // branch already splits a comma-separated Value into the quoted
-        // list JQL expects.
-        AddJqlCondition(
-            conditions,
-            "reporter",
-            excludeReporter with { Operator = "not in" },
-            allowComparison: false);
+        // Each checked name quoted and comma-joined directly, rather than
+        // routed through AddJqlCondition's generic "in"/"not in" comma-
+        // split -- the names come from the Import window's own reporter
+        // checklist (ImportFromJiraWindow), not typed free text, so
+        // there's no reason to risk a display name that happens to
+        // contain a comma being split in two.
+        if (excludeReporters is { Count: > 0 })
+        {
+            var quoted = string.Join(", ", excludeReporters.Select(r => $"\"{EscapeForQuery(r)}\""));
+
+            conditions.Add($"reporter not in ({quoted})");
+        }
 
         if (resolvedOnly)
         {

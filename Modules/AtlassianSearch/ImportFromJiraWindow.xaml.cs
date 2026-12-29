@@ -3,6 +3,7 @@ using KubaToolKit.Shared.Services;
 using KubaToolKit.Shared.Windows;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace KubaToolKit.Modules.AtlassianSearch;
 
@@ -27,6 +28,12 @@ public partial class ImportFromJiraWindow
 
     private static readonly NameValue AnyOption = new("", "(Any)");
 
+    // Backs the "Exclude reporter(s)" popup's checklist -- kept as one
+    // list of the same objects throughout, so typing in the filter box
+    // only changes which of them ReporterChecklistItemsControl shows, it
+    // never loses a checkbox's state by rebuilding the underlying rows.
+    private List<SelectableReporter> _reporters = new();
+
     public ImportFromJiraWindow(
         AtlassianService atlassianService,
         AtlassianSettings settings,
@@ -50,19 +57,66 @@ public partial class ImportFromJiraWindow
         {
             var projectsTask = _atlassianService.GetJiraProjects(_settings);
             var statusesTask = _atlassianService.GetJiraStatuses(_settings);
+            var usersTask = _atlassianService.GetJiraUsers(_settings);
 
-            await Task.WhenAll(projectsTask, statusesTask);
+            await Task.WhenAll(projectsTask, statusesTask, usersTask);
 
             FilterProjectCombo.ItemsSource = new List<NameValue> { AnyOption }.Concat(projectsTask.Result).ToList();
             FilterProjectCombo.SelectedIndex = 0;
 
             FilterStatusCombo.ItemsSource = new List<NameValue> { AnyOption }.Concat(statusesTask.Result).ToList();
             FilterStatusCombo.SelectedIndex = 0;
+
+            _reporters =
+                usersTask.Result
+                    .Select(u => new SelectableReporter { Name = u.Display })
+                    .ToList();
+
+            RefreshReporterChecklist();
         }
         catch (Exception ex)
         {
             Logger.Error("ImportFromJiraWindow: failed to load filter options.", ex);
         }
+    }
+
+    private void
+    ExcludeReporterButton_Click(
+        object sender,
+        RoutedEventArgs e) =>
+        ExcludeReporterPopup.IsOpen = !ExcludeReporterPopup.IsOpen;
+
+    private void
+    ReporterFilterTextBox_TextChanged(
+        object sender,
+        TextChangedEventArgs e) =>
+        RefreshReporterChecklist();
+
+    private void
+    RefreshReporterChecklist()
+    {
+        var filter = ReporterFilterTextBox.Text.Trim();
+
+        var shown =
+            string.IsNullOrEmpty(filter)
+                ? _reporters
+                : _reporters.Where(r => r.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        ReporterChecklistItemsControl.ItemsSource =
+            shown.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+        NoReportersText.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void
+    ReporterCheckBox_Changed(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var excludedCount = _reporters.Count(r => r.IsExcluded);
+
+        ExcludeReporterButton.Content =
+            excludedCount == 0 ? "Exclude reporter(s)" : $"Exclude reporter(s) ({excludedCount})";
     }
 
     private async void
@@ -77,13 +131,13 @@ public partial class ImportFromJiraWindow
         var projectValue = (string)FilterProjectCombo.SelectedValue ?? "";
         var statusValue = (string)FilterStatusCombo.SelectedValue ?? "";
         var resolvedOnly = ResolvedOnlyCheckBox.IsChecked == true;
-        var excludeReporterValue = ExcludeReporterTextBox.Text.Trim();
+        var excludedReporters = _reporters.Where(r => r.IsExcluded).Select(r => r.Name).ToList();
         var extraJql = ExtraJqlTextBox.Text.Trim();
 
         if (string.IsNullOrEmpty(projectValue)
             && string.IsNullOrEmpty(statusValue)
             && !resolvedOnly
-            && string.IsNullOrEmpty(excludeReporterValue)
+            && excludedReporters.Count == 0
             && string.IsNullOrEmpty(extraJql))
         {
             AppMessageBox.Show(
@@ -106,18 +160,13 @@ public partial class ImportFromJiraWindow
             var statusFilter =
                 string.IsNullOrEmpty(statusValue) ? JiraFieldFilter.Empty : new JiraFieldFilter(statusValue, "=");
 
-            var excludeReporterFilter =
-                string.IsNullOrEmpty(excludeReporterValue)
-                    ? JiraFieldFilter.Empty
-                    : new JiraFieldFilter(excludeReporterValue, "not in");
-
             var resultsTask =
                 _atlassianService.SearchJiraForIncidentImport(
                     _settings,
                     projectFilter,
                     statusFilter,
                     resolvedOnly,
-                    excludeReporterFilter,
+                    excludedReporters,
                     extraJql);
 
             // Loaded fresh each search (rather than once in the

@@ -71,13 +71,62 @@
                 Margin="0,0,14,4"
                 ToolTip="Adds statusCategory = Done to the query, regardless of this workflow's own status names"/>
 
-            <TextBlock Text="Exclude reporter(s)" VerticalAlignment="Center" FontSize="11" Margin="0,0,6,4" Foreground="{StaticResource TextMutedBrush}"/>
-            <TextBox
-                x:Name="ExcludeReporterTextBox"
-                Width="200"
+            <Button
+                x:Name="ExcludeReporterButton"
+                Content="Exclude reporter(s)"
                 Margin="0,0,14,4"
-                VerticalContentAlignment="Center"
-                ToolTip="Comma-separated Jira display names to leave out, e.g. automation/bot accounts -- 'Automation Bot, Jira Automation'"/>
+                ToolTip="Pick Jira users to leave out -- e.g. automation/bot accounts"
+                Click="ExcludeReporterButton_Click"/>
+
+            <Popup
+                x:Name="ExcludeReporterPopup"
+                PlacementTarget="{Binding ElementName=ExcludeReporterButton}"
+                Placement="Bottom"
+                StaysOpen="False"
+                AllowsTransparency="True">
+                <Border
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource BorderStrongBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusMedium}"
+                    Effect="{StaticResource CardShadowEffect}"
+                    Margin="0,4,0,0"
+                    Padding="10"
+                    Width="260">
+                    <StackPanel>
+                        <TextBox
+                            x:Name="ReporterFilterTextBox"
+                            Margin="0,0,0,8"
+                            VerticalContentAlignment="Center"
+                            ToolTip="Filter the list below"
+                            TextChanged="ReporterFilterTextBox_TextChanged"/>
+
+                        <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="ReporterChecklistItemsControl">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox
+                                            Content="{Binding Name}"
+                                            IsChecked="{Binding IsExcluded, Mode=TwoWay}"
+                                            Margin="0,3"
+                                            Checked="ReporterCheckBox_Changed"
+                                            Unchecked="ReporterCheckBox_Changed"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <TextBlock
+                            x:Name="NoReportersText"
+                            FontSize="11.5"
+                            FontStyle="Italic"
+                            Margin="2,4,2,0"
+                            Foreground="{StaticResource TextMutedBrush}"
+                            Text="No match."
+                            Visibility="Collapsed"/>
+                    </StackPanel>
+                </Border>
+            </Popup>
 
             <Button
                 x:Name="SearchButton"
