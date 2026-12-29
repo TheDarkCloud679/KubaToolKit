@@ -177,122 +177,124 @@
             Padding="4">
 
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
                 <ProgressBar
                     x:Name="SearchProgressBar"
+                    Grid.Row="0"
                     VerticalAlignment="Top"
                     Height="3"
                     Visibility="Collapsed"
                     IsIndeterminate="True"/>
 
-                <DataGrid
-                    x:Name="ResultsGrid"
-                    AlternationCount="2"
-                    AutoGenerateColumns="False"
-                    CanUserAddRows="False"
-                    CanUserDeleteRows="False"
-                    IsReadOnly="False"
-                    HeadersVisibility="Column"
-                    HorizontalScrollBarVisibility="Auto"
-                    RowHeight="36">
-                    <DataGrid.Columns>
+                <Grid Grid.Row="0" Margin="16,8,16,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="140"/>
+                        <ColumnDefinition Width="100"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="90"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Import" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}"/>
+                    <TextBlock Grid.Column="1" Text="Key" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}"/>
+                    <TextBlock Grid.Column="2" Text="Summary" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}"/>
+                    <TextBlock Grid.Column="3" Text="Status" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}"/>
+                    <TextBlock Grid.Column="4" Text="Updated" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}"/>
+                </Grid>
 
-                        <DataGridTemplateColumn Header="" Width="130" MinWidth="130">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="ResultsItemsControl" Margin="6">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border
+                                    Margin="0,0,0,6"
+                                    Padding="10,8"
+                                    Background="{StaticResource SurfaceAltBrush}"
+                                    BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource RadiusSmall}">
                                     <Grid>
-                                        <CheckBox
-                                            Content="Import"
-                                            IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140"/>
+                                            <ColumnDefinition Width="100"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="120"/>
+                                            <ColumnDefinition Width="90"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <Grid Grid.Column="0" Margin="0,0,10,0">
+                                            <CheckBox
+                                                Content="Import"
+                                                IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                VerticalAlignment="Center"
+                                                Visibility="{Binding AlreadyInLibrary, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                            <Border
+                                                Padding="6,2"
+                                                HorizontalAlignment="Left"
+                                                CornerRadius="3"
+                                                Background="{StaticResource SuccessSoftBrush}"
+                                                Visibility="{Binding AlreadyInLibrary, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock
+                                                    Text="Already in library"
+                                                    FontSize="10.5"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{StaticResource SuccessBrush}"/>
+                                            </Border>
+                                        </Grid>
+
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Text="{Binding Result.Key}"
+                                            FontFamily="Cascadia Code, Consolas"
+                                            FontSize="11.5"
+                                            FontWeight="SemiBold"
+                                            Foreground="{StaticResource TextMutedBrush}"
                                             VerticalAlignment="Center"
-                                            Visibility="{Binding AlreadyInLibrary, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                            Margin="0,0,10,0"/>
+
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Text="{Binding Result.Summary}"
+                                            ToolTip="{Binding Result.Summary}"
+                                            TextTrimming="CharacterEllipsis"
+                                            FontSize="12"
+                                            VerticalAlignment="Center"
+                                            Margin="0,0,10,0"/>
+
                                         <Border
+                                            Grid.Column="3"
                                             Padding="6,2"
                                             HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
                                             CornerRadius="3"
-                                            Background="{StaticResource SuccessSoftBrush}"
-                                            Visibility="{Binding AlreadyInLibrary, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            Margin="0,0,10,0"
+                                            Background="{Binding Result.Status, Converter={StaticResource JiraStatusBadgeBackgroundConverter}}">
                                             <TextBlock
-                                                Text="Already in library"
+                                                Text="{Binding Result.Status}"
                                                 FontSize="10.5"
-                                                FontWeight="SemiBold"
-                                                Foreground="{StaticResource SuccessBrush}"/>
+                                                FontWeight="Bold"
+                                                Foreground="{Binding Result.Status, Converter={StaticResource JiraStatusBadgeForegroundConverter}}"/>
                                         </Border>
-                                    </Grid>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
 
-                        <DataGridTextColumn
-                            Header="Key"
-                            Binding="{Binding Result.Key}"
-                            IsReadOnly="True"
-                            Width="100"
-                            MinWidth="90">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="FontFamily" Value="Cascadia Code, Consolas"/>
-                                    <Setter Property="FontSize" Value="11.5"/>
-                                    <Setter Property="FontWeight" Value="SemiBold"/>
-                                    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-
-                        <DataGridTextColumn
-                            Header="Summary"
-                            Binding="{Binding Result.Summary}"
-                            IsReadOnly="True"
-                            Width="*"
-                            MinWidth="220">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="ToolTip" Value="{Binding Result.Summary}"/>
-                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                    <Setter Property="FontSize" Value="12"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-
-                        <DataGridTemplateColumn Header="Status" Width="120" MinWidth="110">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Border
-                                        Padding="6,2"
-                                        HorizontalAlignment="Left"
-                                        CornerRadius="3"
-                                        Background="{Binding Result.Status, Converter={StaticResource JiraStatusBadgeBackgroundConverter}}">
                                         <TextBlock
-                                            Text="{Binding Result.Status}"
-                                            FontSize="10.5"
-                                            FontWeight="Bold"
-                                            Foreground="{Binding Result.Status, Converter={StaticResource JiraStatusBadgeForegroundConverter}}"/>
-                                    </Border>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-
-                        <DataGridTextColumn
-                            Header="Updated"
-                            Binding="{Binding DisplayDate}"
-                            IsReadOnly="True"
-                            Width="100"
-                            MinWidth="90">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="FontSize" Value="11.5"/>
-                                    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-
-                    </DataGrid.Columns>
-                </DataGrid>
+                                            Grid.Column="4"
+                                            Text="{Binding DisplayDate}"
+                                            FontSize="11.5"
+                                            VerticalAlignment="Center"
+                                            Foreground="{StaticResource TextMutedBrush}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
 
                 <TextBlock
                     x:Name="EmptyStateText"
+                    Grid.Row="1"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     FontSize="12.5"

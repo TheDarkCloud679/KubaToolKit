@@ -239,7 +239,7 @@ public partial class ImportFromJiraWindow
                     })
                     .ToList();
 
-            ResultsGrid.ItemsSource = rows;
+            ResultsItemsControl.ItemsSource = rows;
 
             var alreadyCount = rows.Count(r => r.AlreadyInLibrary);
 
@@ -291,7 +291,7 @@ public partial class ImportFromJiraWindow
 
     private List<JiraImportRow>
     CurrentRows() =>
-        ResultsGrid.ItemsSource as List<JiraImportRow> ?? new List<JiraImportRow>();
+        ResultsItemsControl.ItemsSource as List<JiraImportRow> ?? new List<JiraImportRow>();
 
     private async void
     ImportButton_Click(
@@ -394,7 +394,7 @@ public partial class ImportFromJiraWindow
         // Repaints the "Already in library" badges on the rows just
         // imported without a fresh search -- ItemsSource already holds
         // the mutated row objects, DataGrid just needs telling to re-draw.
-        ResultsGrid.Items.Refresh();
+        ResultsItemsControl.Items.Refresh();
 
         if (imported > 0)
         {

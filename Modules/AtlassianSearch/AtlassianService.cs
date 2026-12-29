@@ -457,10 +457,14 @@ public class AtlassianService
         }
     }
 
-    // Jira Cloud has no "list everyone" dropdown source that's both
-    // complete and privacy-compliant -- this seeds the list with the first
-    // page of the org's users, which covers most teams; anyone not in that
-    // page can still be typed directly (the field stays editable).
+    // Jira Cloud has no single "list everyone" endpoint that's both
+    // complete and privacy-compliant -- /users/search is the closest
+    // thing, paged through in full (same reasoning/shape as
+    // GetJiraProjects/GetConfluenceSpaces above: a site can easily have
+    // more users than fit on one page, and a dedicated account that
+    // happens to sort past the first one -- e.g. an automation account a
+    // colleague wants to exclude as a reporter -- would otherwise never
+    // show up here at all, not even as "there but unlisted").
     public async Task<List<NameValue>>
     GetJiraUsers(
         AtlassianSettings settings,
@@ -468,11 +472,27 @@ public class AtlassianService
     {
         var baseUrl = settings.BaseUrl.TrimEnd('/');
 
-        var users =
-            await GetJsonArray(
-                settings,
-                $"{baseUrl}/rest/api/3/users/search?maxResults=200",
-                cancellationToken);
+        const int PageSize = 200;
+        var startAt = 0;
+        var users = new List<JsonElement>();
+
+        while (true)
+        {
+            var page =
+                await GetJsonArray(
+                    settings,
+                    $"{baseUrl}/rest/api/3/users/search?startAt={startAt}&maxResults={PageSize}",
+                    cancellationToken);
+
+            users.AddRange(page);
+
+            if (page.Count < PageSize)
+            {
+                break;
+            }
+
+            startAt += PageSize;
+        }
 
         var names =
             users
