@@ -64,18 +64,37 @@ public partial class ImportFromJiraWindow
         {
             var projectsTask = _atlassianService.GetJiraProjects(_settings);
             var statusesTask = _atlassianService.GetJiraStatuses(_settings);
-            var usersTask = _atlassianService.GetJiraUsers(_settings);
 
-            await Task.WhenAll(projectsTask, statusesTask, usersTask);
+            await Task.WhenAll(projectsTask, statusesTask);
 
             FilterProjectCombo.ItemsSource = new List<NameValue> { AnyOption }.Concat(projectsTask.Result).ToList();
             FilterProjectCombo.SelectedIndex = 0;
 
             FilterStatusCombo.ItemsSource = new List<NameValue> { AnyOption }.Concat(statusesTask.Result).ToList();
             FilterStatusCombo.SelectedIndex = 0;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("ImportFromJiraWindow: failed to load filter options.", ex);
+        }
+
+        // Kept on its own task, not awaited alongside Project/Status above
+        // -- GetJiraUsers now pages through every user on the site (see
+        // its own comment), which can take several round trips on a site
+        // with many accounts. Project/Status only ever need one call each
+        // and have no reason to sit blocked behind that.
+        _ = LoadReportersAsync();
+    }
+
+    private async Task
+    LoadReportersAsync()
+    {
+        try
+        {
+            var users = await _atlassianService.GetJiraUsers(_settings);
 
             _reporters =
-                usersTask.Result
+                users
                     .Select(u => new SelectableReporter { Name = u.Display })
                     .ToList();
 
@@ -83,7 +102,7 @@ public partial class ImportFromJiraWindow
         }
         catch (Exception ex)
         {
-            Logger.Error("ImportFromJiraWindow: failed to load filter options.", ex);
+            Logger.Error("ImportFromJiraWindow: failed to load the reporter checklist.", ex);
         }
     }
 

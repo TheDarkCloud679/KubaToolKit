@@ -473,25 +473,38 @@ public class AtlassianService
         var baseUrl = settings.BaseUrl.TrimEnd('/');
 
         const int PageSize = 200;
-        var startAt = 0;
         var users = new List<JsonElement>();
 
-        while (true)
+        try
         {
-            var page =
-                await GetJsonArray(
-                    settings,
-                    $"{baseUrl}/rest/api/3/users/search?startAt={startAt}&maxResults={PageSize}",
-                    cancellationToken);
+            var startAt = 0;
 
-            users.AddRange(page);
-
-            if (page.Count < PageSize)
+            while (true)
             {
-                break;
-            }
+                var page =
+                    await GetJsonArray(
+                        settings,
+                        $"{baseUrl}/rest/api/3/users/search?startAt={startAt}&maxResults={PageSize}",
+                        cancellationToken);
 
-            startAt += PageSize;
+                users.AddRange(page);
+
+                if (page.Count < PageSize)
+                {
+                    break;
+                }
+
+                startAt += PageSize;
+            }
+        }
+        catch (Exception ex)
+        {
+            // Falls through with whatever pages were already collected --
+            // a failure partway through shouldn't throw away the earlier
+            // ones, and callers (ImportFromJiraWindow's Project/Status
+            // combos included) shouldn't have their own, unrelated lookups
+            // fail just because this one hit trouble on some later page.
+            Logger.Error("AtlassianService: failed to load Jira users.", ex);
         }
 
         var names =
