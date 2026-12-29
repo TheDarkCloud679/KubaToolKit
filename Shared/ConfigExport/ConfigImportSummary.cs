@@ -20,9 +20,6 @@ public class ConfigImportSummary
     public bool AtlassianBaseUrlApplied { get; set; }
     public int AtlassianFavoritesAdded { get; set; }
     public int AtlassianFiltersAdded { get; set; }
-    public int WikiSectionsImported { get; set; }
-    public int WikiSectionsSkippedDuplicate { get; set; }
-    public int WikiImagesCopied { get; set; }
     public int IncidentsImported { get; set; }
     public int ProjectFilesImported { get; set; }
     public int ProjectFilesSkippedExisting { get; set; }
@@ -56,11 +53,6 @@ public class ConfigImportSummary
                 + (AtlassianBaseUrlApplied ? "site URL set, " : "")
                 + $"{AtlassianFavoritesAdded} favorite space(s) added, {AtlassianFiltersAdded} saved filter(s) added.");
         }
-
-        lines.AppendLine(
-            WikiSectionsSkippedDuplicate > 0
-                ? $"Wiki: {WikiSectionsImported} page(s) added ({WikiImagesCopied} image(s)), {WikiSectionsSkippedDuplicate} skipped (already present)."
-                : $"Wiki: {WikiSectionsImported} page(s) added ({WikiImagesCopied} image(s)).");
 
         lines.AppendLine($"Incidents: {IncidentsImported} added.");
 

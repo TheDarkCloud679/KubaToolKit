@@ -99,7 +99,7 @@ MainWindow_Closing(object? sender, CancelEventArgs e)
         }
         catch { }
 
-        // Popup windows (Project Info, Wiki, charts, viewers...) no longer
+        // Popup windows (Project Info, charts, viewers...) no longer
         // have Owner set -- that stopped minimizing the main window from
         // also minimizing them, but it also means they won't auto-close
         // with it anymore. Close them explicitly here so closing the main
@@ -728,10 +728,10 @@ SearchTextBox_KeyDown(object sender, KeyEventArgs e)
 
     // The main Profile combo is shared by every profile-scoped module --
     // shown (in its usual left-aligned spot) for all of them except API
-    // Client, which isn't profile-scoped at all. Kept visible for all
-    // three Atlassian tabs (Library/Wiki don't actually use it, only
-    // Project Info does) rather than toggled per-tab, so the header
-    // doesn't jump around when switching between them.
+    // Client, which isn't profile-scoped at all. Kept visible for both
+    // Atlassian tabs (Issues doesn't actually use it, only Project Info
+    // does) rather than toggled per-tab, so the header doesn't jump
+    // around when switching between them.
     private void
     UpdateProfileRowVisibility()
     {

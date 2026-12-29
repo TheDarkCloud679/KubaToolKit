@@ -35,8 +35,8 @@ public static class BackupHelper
         }
     }
 
-    // Several-items-share-one-file storage (a Wiki section, a Project
-    // Info row, an item inside an API Client collection): call right
+    // Several-items-share-one-file storage (a Project Info row, an item
+    // inside an API Client collection): call right
     // before overwriting the file with the item removed, to snapshot its
     // current (pre-removal) content. A no-op if the file doesn't exist
     // yet -- nothing to lose.

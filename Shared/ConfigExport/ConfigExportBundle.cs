@@ -1,5 +1,4 @@
 using KubaToolKit.Modules.AtlassianSearch.Models;
-using KubaToolKit.Modules.Wiki.Models;
 using KubaToolKit.Shared.Services;
 using System.Text.Json.Nodes;
 
@@ -28,13 +27,6 @@ public class ConfigExportBundle
     public string AtlassianBaseUrl { get; set; } = "";
     public List<string> AtlassianFavoriteConfluenceSpaceKeys { get; set; } = new();
     public List<SavedJiraStatsFilter> AtlassianSavedJiraStatsFilters { get; set; } = new();
-
-    public List<WikiSection> WikiSections { get; set; } = new();
-
-    // Keyed by the file name WikiSection.ImageFileNames references, so the
-    // whole Wiki (text and images) travels in this one file instead of
-    // needing the images folder copied alongside it separately.
-    public Dictionary<string, string> WikiImagesBase64 { get; set; } = new();
 
     public List<IncidentEntry> Incidents { get; set; } = new();
 

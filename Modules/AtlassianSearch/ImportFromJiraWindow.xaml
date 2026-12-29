@@ -71,6 +71,14 @@
                 Margin="0,0,14,4"
                 ToolTip="Adds statusCategory = Done to the query, regardless of this workflow's own status names"/>
 
+            <TextBlock Text="Exclude reporter(s)" VerticalAlignment="Center" FontSize="11" Margin="0,0,6,4" Foreground="{StaticResource TextMutedBrush}"/>
+            <TextBox
+                x:Name="ExcludeReporterTextBox"
+                Width="200"
+                Margin="0,0,14,4"
+                VerticalContentAlignment="Center"
+                ToolTip="Comma-separated Jira display names to leave out, e.g. automation/bot accounts -- 'Automation Bot, Jira Automation'"/>
+
             <Button
                 x:Name="SearchButton"
                 Width="90"

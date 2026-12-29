@@ -1,7 +1,6 @@
 using KubaToolKit.Modules.ApiClient;
 using KubaToolKit.Modules.AtlassianSearch.Models;
 using KubaToolKit.Modules.ProjectInfo;
-using KubaToolKit.Modules.Wiki;
 using KubaToolKit.Shared.Services;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -45,14 +44,12 @@ public partial class AtlassianSearchView
     // clicked.
     private bool? _linkSortDateAscending;
 
-    private WikiView? _wikiView;
     private ProjectInfoView? _projectInfoView;
 
-    // Project Info stays scoped per AWS profile (unlike the Wiki, which
-    // went generic) -- kept in sync with the main nav's own Profile combo
-    // (MainWindow shows that combo for Atlassian mode same as everywhere
-    // else, see MainWindow.UpdateProfileRowVisibility) rather than keeping
-    // a second, separately-selected copy of it in here.
+    // Kept in sync with the main nav's own Profile combo (MainWindow shows
+    // that combo for Atlassian mode same as everywhere else, see
+    // MainWindow.UpdateProfileRowVisibility) rather than keeping a second,
+    // separately-selected copy of it in here.
     private string _projectInfoProfile = "";
 
     public AtlassianSearchView()
@@ -103,42 +100,32 @@ public partial class AtlassianSearchView
 
     private static readonly NameValue AnyOption = new("", "(Any)");
 
-    // LibraryTabRadio has IsChecked="True" in XAML so Library opens by
+    // LibraryTabRadio has IsChecked="True" in XAML so Issues opens by
     // default -- that fires this Checked handler once during
-    // InitializeComponent, before WikiTabContent -- declared later in the
-    // same XAML -- is wired up yet. The null guard skips that first,
-    // premature call; the real initial state comes from the panels' own
-    // XAML-default Visibility instead (same fix used throughout the app,
-    // e.g. API Client's request-config tab strip).
+    // InitializeComponent, before ProjectInfoTabContent -- declared later
+    // in the same XAML -- is wired up yet. The null guard skips that
+    // first, premature call; the real initial state comes from the
+    // panels' own XAML-default Visibility instead (same fix used
+    // throughout the app, e.g. API Client's request-config tab strip).
     private void
     AtlassianTab_Changed(
         object sender,
         RoutedEventArgs e)
     {
-        if (WikiTabContent == null || ProjectInfoTabContent == null)
+        if (ProjectInfoTabContent == null)
         {
             return;
         }
 
         // Flush whichever tab is being left, so a debounced save isn't lost
         // to a tab switch happening before its 800ms timer fires.
-        _wikiView?.FlushPendingSave();
         _projectInfoView?.FlushPendingSave();
 
         LibraryTabContent.Visibility =
             LibraryTabRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
-        WikiTabContent.Visibility =
-            WikiTabRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-
         ProjectInfoTabContent.Visibility =
             ProjectInfoTabRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-
-        if (WikiTabRadio.IsChecked == true && _wikiView == null)
-        {
-            _wikiView = new WikiView();
-            WikiTabContent.Content = _wikiView;
-        }
 
         if (ProjectInfoTabRadio.IsChecked == true && _projectInfoView == null)
         {
@@ -1129,7 +1116,7 @@ public partial class AtlassianSearchView
             new ModuleHelpContent
             {
                 ModuleName = "Atlassian",
-                Summary = "A library of incidents, plus Wiki and Project Info in the other tabs.",
+                Summary = "Issues (an incident library) plus Project Info in the other tab.",
                 Sections = new List<ModuleHelpSection>
                 {
                     new()
@@ -1155,10 +1142,9 @@ public partial class AtlassianSearchView
                     },
                     new()
                     {
-                        Heading = "OTHER TABS",
+                        Heading = "OTHER TAB",
                         Terms = new List<ModuleHelpTerm>
                         {
-                            new() { Term = "Wiki", Description = "Team notes, organized into folders." },
                             new() { Term = "Project Info", Description = "Contacts, network info and files per project." }
                         }
                     }

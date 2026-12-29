@@ -99,15 +99,9 @@
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
             <RadioButton
                 x:Name="LibraryTabRadio"
-                Content="Library"
+                Content="Issues"
                 GroupName="AtlassianTab"
                 IsChecked="True"
-                Checked="AtlassianTab_Changed"
-                Style="{StaticResource RequestTabRadioButtonStyle}"/>
-            <RadioButton
-                x:Name="WikiTabRadio"
-                Content="Wiki"
-                GroupName="AtlassianTab"
                 Checked="AtlassianTab_Changed"
                 Style="{StaticResource RequestTabRadioButtonStyle}"/>
             <RadioButton
@@ -710,14 +704,6 @@
                 </Grid>
             </Border>
         </Grid>
-
-        <!-- ===================================================== -->
-        <!-- WIKI TAB -->
-        <!-- ===================================================== -->
-        <ContentControl
-            x:Name="WikiTabContent"
-            Grid.Row="2"
-            Visibility="Collapsed"/>
 
         <!-- ===================================================== -->
         <!-- PROJECT INFO TAB -->

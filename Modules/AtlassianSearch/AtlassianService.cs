@@ -1129,6 +1129,7 @@ public class AtlassianService
         JiraFieldFilter project,
         JiraFieldFilter status,
         bool resolvedOnly,
+        JiraFieldFilter excludeReporter,
         string? extraJql,
         CancellationToken cancellationToken = default)
     {
@@ -1136,6 +1137,18 @@ public class AtlassianService
 
         AddJqlCondition(conditions, "project", project, allowComparison: false);
         AddJqlCondition(conditions, "status", status, allowComparison: false);
+
+        // Always "not in" regardless of what the caller sets as Operator --
+        // this is specifically how the Import window lets someone keep
+        // automation/bot accounts' tickets out of the incident library,
+        // never "only these reporters". AddJqlCondition's "in"/"not in"
+        // branch already splits a comma-separated Value into the quoted
+        // list JQL expects.
+        AddJqlCondition(
+            conditions,
+            "reporter",
+            excludeReporter with { Operator = "not in" },
+            allowComparison: false);
 
         if (resolvedOnly)
         {

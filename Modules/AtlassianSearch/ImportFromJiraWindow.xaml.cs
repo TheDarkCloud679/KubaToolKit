@@ -77,12 +77,17 @@ public partial class ImportFromJiraWindow
         var projectValue = (string)FilterProjectCombo.SelectedValue ?? "";
         var statusValue = (string)FilterStatusCombo.SelectedValue ?? "";
         var resolvedOnly = ResolvedOnlyCheckBox.IsChecked == true;
+        var excludeReporterValue = ExcludeReporterTextBox.Text.Trim();
         var extraJql = ExtraJqlTextBox.Text.Trim();
 
-        if (string.IsNullOrEmpty(projectValue) && string.IsNullOrEmpty(statusValue) && !resolvedOnly && string.IsNullOrEmpty(extraJql))
+        if (string.IsNullOrEmpty(projectValue)
+            && string.IsNullOrEmpty(statusValue)
+            && !resolvedOnly
+            && string.IsNullOrEmpty(excludeReporterValue)
+            && string.IsNullOrEmpty(extraJql))
         {
             AppMessageBox.Show(
-                "Set at least one filter (project, status, \"Resolved only\", or extra JQL) before searching -- this never runs against every issue on the site.",
+                "Set at least one filter (project, status, \"Resolved only\", excluded reporter(s), or extra JQL) before searching -- this never runs against every issue on the site.",
                 "Import from Jira");
 
             return;
@@ -101,12 +106,18 @@ public partial class ImportFromJiraWindow
             var statusFilter =
                 string.IsNullOrEmpty(statusValue) ? JiraFieldFilter.Empty : new JiraFieldFilter(statusValue, "=");
 
+            var excludeReporterFilter =
+                string.IsNullOrEmpty(excludeReporterValue)
+                    ? JiraFieldFilter.Empty
+                    : new JiraFieldFilter(excludeReporterValue, "not in");
+
             var resultsTask =
                 _atlassianService.SearchJiraForIncidentImport(
                     _settings,
                     projectFilter,
                     statusFilter,
                     resolvedOnly,
+                    excludeReporterFilter,
                     extraJql);
 
             // Loaded fresh each search (rather than once in the

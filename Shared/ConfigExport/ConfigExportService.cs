@@ -2,7 +2,6 @@ using KubaToolKit.Modules.ApiClient;
 using KubaToolKit.Modules.ApiClient.Models;
 using KubaToolKit.Modules.AtlassianSearch;
 using KubaToolKit.Modules.ProjectInfo;
-using KubaToolKit.Modules.Wiki;
 using KubaToolKit.Shared.Services;
 using System.IO;
 using System.Reflection;
@@ -12,8 +11,8 @@ using System.Text.Json.Nodes;
 namespace KubaToolKit.Shared.ConfigExport;
 
 // Bundles the API Client (collections + environments, including variable
-// values), the Atlassian-adjacent modules (Wiki, Incident Library,
-// non-personal Atlassian settings), every project's files folder
+// values), the Atlassian-adjacent modules (Incident Library, non-personal
+// Atlassian settings), every project's files folder
 // (Config/ProjectFiles/{key}, including anything dropped in by hand), and
 // every hand- or app-edited labels file across the app (Architecture's
 // card/arrow/panel labels and dragged edge overrides, Table Viewer's and
@@ -43,7 +42,6 @@ public class ConfigExportService
         CollectCollections(bundle);
         CollectEnvironments(bundle);
         CollectAtlassianSettings(bundle);
-        CollectWiki(bundle);
         CollectIncidents(bundle);
         CollectProjectFolders(bundle);
         CollectArchitectureLabels(bundle);
@@ -64,8 +62,8 @@ public class ConfigExportService
     // shouldOverwriteCollection is asked once per collection name already
     // present locally -- true overwrites that collection's file with the
     // imported one, false skips importing it. Left null (the default),
-    // every such collision is skipped, same as Environments/Wiki/
-    // Incidents below already do. Kept as a callback rather than a
+    // every such collision is skipped, same as Environments/Incidents
+    // below already do. Kept as a callback rather than a
     // message box call here so this service stays UI-agnostic; the
     // actual prompting lives in ConfigExportWindow.
     public ConfigImportSummary
@@ -82,7 +80,6 @@ public class ConfigExportService
         ImportCollections(bundle, summary, shouldOverwriteCollection);
         ImportEnvironments(bundle, summary);
         ImportAtlassianSettings(bundle, summary);
-        ImportWiki(bundle, summary);
         ImportIncidents(bundle, summary);
         ImportProjectFolders(bundle, summary);
         ImportArchitectureLabels(bundle, summary);
@@ -173,36 +170,6 @@ public class ConfigExportService
     }
 
     private static void
-    CollectWiki(
-        ConfigExportBundle bundle)
-    {
-        var library = new WikiService().LoadLibrary();
-
-        bundle.WikiSections = library.Sections;
-
-        var imagesFolder = WikiService.GetImagesFolderPath();
-
-        foreach (var fileName in library.Sections.SelectMany(s => s.ImageFileNames).Distinct())
-        {
-            var path = Path.Combine(imagesFolder, fileName);
-
-            if (!File.Exists(path))
-            {
-                continue;
-            }
-
-            try
-            {
-                bundle.WikiImagesBase64[fileName] = Convert.ToBase64String(File.ReadAllBytes(path));
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"ConfigExportService: failed to read wiki image '{path}'.", ex);
-            }
-        }
-    }
-
-    private static void
     CollectIncidents(
         ConfigExportBundle bundle) =>
         bundle.Incidents = new IncidentLibraryStorageService().LoadIncidents();
@@ -271,10 +238,10 @@ public class ConfigExportService
     // --- Import ----------------------------------------------------------
     //
     // Every import step below only adds: nothing here ever overwrites or
-    // deletes a file, a saved filter, or a wiki page that already exists
-    // locally, mirroring how IncidentLibraryStorageService.ImportLibrary
-    // already behaves (name collisions get a " (2)" suffix, never a
-    // silent overwrite).
+    // deletes a file or a saved filter that already exists locally,
+    // mirroring how IncidentLibraryStorageService.ImportLibrary already
+    // behaves (name collisions get a " (2)" suffix, never a silent
+    // overwrite).
 
     private static void
     ImportCollections(
@@ -496,101 +463,6 @@ public class ConfigExportService
         if (changed)
         {
             service.Save(settings);
-        }
-    }
-
-    private static void
-    ImportWiki(
-        ConfigExportBundle bundle,
-        ConfigImportSummary summary)
-    {
-        if (bundle.WikiSections.Count == 0)
-        {
-            return;
-        }
-
-        var wikiService = new WikiService();
-        var library = wikiService.LoadLibrary();
-
-        var existingKeys =
-            new HashSet<(string Folder, string Name)>(
-                library.Sections.Select(s => (s.Folder, s.Name)));
-
-        var imagesFolder = WikiService.EnsureImagesFolder();
-
-        foreach (var section in bundle.WikiSections)
-        {
-            if (existingKeys.Contains((section.Folder, section.Name)))
-            {
-                summary.WikiSectionsSkippedDuplicate++;
-                continue;
-            }
-
-            for (var i = 0; i < section.ImageFileNames.Count; i++)
-            {
-                var copied = CopyWikiImageFromBundle(bundle, section.ImageFileNames[i], imagesFolder);
-
-                if (copied == null)
-                {
-                    continue;
-                }
-
-                section.ImageFileNames[i] = copied;
-                summary.WikiImagesCopied++;
-            }
-
-            library.Sections.Add(section);
-            summary.WikiSectionsImported++;
-        }
-
-        if (summary.WikiSectionsImported > 0)
-        {
-            wikiService.SaveLibrary(library);
-        }
-    }
-
-    // Always copies through a fresh temp file and WikiService's own
-    // collision-safe naming, rather than trusting a same-named file
-    // already in the images folder to be the same image -- two unrelated
-    // wikis can easily both have a "diagram.png".
-    private static string?
-    CopyWikiImageFromBundle(
-        ConfigExportBundle bundle,
-        string originalFileName,
-        string imagesFolder)
-    {
-        if (!bundle.WikiImagesBase64.TryGetValue(originalFileName, out var base64))
-        {
-            return null;
-        }
-
-        var tempPath =
-            Path.Combine(
-                Path.GetTempPath(),
-                $"kubatoolkit-import-{Guid.NewGuid():N}{Path.GetExtension(originalFileName)}");
-
-        try
-        {
-            File.WriteAllBytes(tempPath, Convert.FromBase64String(base64));
-
-            return WikiService.CopyImageWithUniqueName(tempPath, imagesFolder);
-        }
-        catch (Exception ex)
-        {
-            Logger.Error($"ConfigExportService: failed to import wiki image '{originalFileName}'.", ex);
-
-            return null;
-        }
-        finally
-        {
-            try
-            {
-                File.Delete(tempPath);
-            }
-            catch
-            {
-                // Best effort -- a leftover temp file isn't worth failing the import over.
-            }
         }
     }
 

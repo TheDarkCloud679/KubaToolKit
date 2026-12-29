@@ -13,8 +13,8 @@ public class ProjectInfoService
     // Global: only the profile -> project key map lives here, always
     // local -- it's a personal convenience (which AWS profile means which
     // project, on this machine), not team data. Each project's own
-    // sections/rows live in its own folder instead, next to its Wiki data
-    // and files -- see GetProjectDataFilePath.
+    // sections/rows live in its own folder instead -- see
+    // GetProjectDataFilePath.
     public static string
     GetFilePath() =>
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Config", "project-info.json");
@@ -59,9 +59,6 @@ public class ProjectInfoService
     /// Creates the shared project folder if needed, dropping a README the
     /// first time so anyone who stumbles onto it (browsing the shared
     /// drive, say) understands what it's for without having to ask.
-    /// Called from both Project Info's "Files folder" button and the Wiki
-    /// module, so the note is written at most once regardless of which
-    /// opens the folder first.
     public static string
     EnsureProjectFolder(
         string projectKey)
@@ -93,18 +90,14 @@ public class ProjectInfoService
                 ===========================================
 
                 Everything about this project lives here: its Project Info
-                data (project-info.json), its Wiki (wiki.json, WikiImages\),
-                and any file you drop in yourself (schemas, configs,
-                exports, a key file for the FileZilla export...). This
-                stays local to this machine only.
+                data (project-info.json), and any file you drop in
+                yourself (schemas, configs, exports, a key file for the
+                FileZilla export...). This stays local to this machine
+                only.
 
                 Prod/Preprod/Test profiles of the same project
                 automatically share this same folder -- see the "Project"
                 field in the Project Info window.
-
-                WikiImages\ -> images/PDFs attached from the Wiki module.
-                               Don't rename or move these files: the Wiki
-                               refers to them by file name.
                 """);
         }
         catch (Exception ex)
@@ -197,9 +190,9 @@ public class ProjectInfoService
     /// One-time move of every project out of the old shared
     /// Config/project-info.json (which used to hold every project's
     /// sections/rows together) into its own
-    /// Config/ProjectFiles/{key}/project-info.json, alongside that
-    /// project's Wiki data and files. Only the profile-to-key map is kept
-    /// in the global file afterwards, so this never runs twice.
+    /// Config/ProjectFiles/{key}/project-info.json. Only the
+    /// profile-to-key map is kept in the global file afterwards, so this
+    /// never runs twice.
     private void
     MigrateLegacyProjectsIfPresent(
         string json,

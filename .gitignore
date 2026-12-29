@@ -14,15 +14,15 @@ Config/atlassian.json
 # for the same reason as the per-project data below).
 Config/project-info.json
 
-# Each project's own Project Info data, Wiki notes, and any file dropped in
-# its "Dossier de fichiers" shortcut (contacts, network/VPN details,
+# Each project's own Project Info data, and any file dropped in its
+# "Dossier de fichiers" shortcut (contacts, network/VPN details,
 # schemas...) -- contains PII, shared directly between colleagues instead
 # of committed to git.
 Config/ProjectFiles/
 
-# Legacy global files from before Project Info/Wiki data moved into each
-# project's own folder above; kept as migration backups on machines that
-# still have one.
+# Legacy global files from before Project Info data moved into each
+# project's own folder above (including the now-removed Wiki module's
+# own file); kept as migration backups on machines that still have one.
 Config/wiki.json
 Config/*.migrated-*
 
