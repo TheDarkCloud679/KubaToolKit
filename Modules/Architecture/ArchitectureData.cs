@@ -452,15 +452,22 @@ public static class ArchitectureData
     // replaces (schéma de référence du cycle de vie d'une UD + state machine):
     // validation technique/fonctionnelle, dédoublonnage (DynamoDB
     // dbtable-UDManager-DuplicateToCatalog), consolidation (KubaCache +
-    // base KubaPay), puis les 5 passes du modèle de vente. Pas de nouvelle
+    // base KubaPay), puis les 4 passes du modèle de vente. Pas de nouvelle
     // recherche Confluence -- simple éclatement visuel d'un texte déjà
     // confirmé. La réserve sur la DLQ/l'outil de correction ("vu sur un
     // projet, à confirmer ailleurs") reste portée telle quelle.
+    // CORRIGÉ : une 5e passe "ItemInconsistency" figurait ici, sourcée d'une
+    // recherche Confluence antérieure à cette fenêtre de travail. Une page
+    // officielle d'architecture ("BKO - MDW - UD Manager - Cycle de vie des
+    // UD") liste la chaîne réelle de ConsolidationProcess et n'en confirme
+    // que 4 : ConsolideAgent, ConsolideOperationCodeType, ConsolideBalance,
+    // ConsolideTicketingInformations -- "ItemInconsistency" retirée en
+    // conséquence.
     private static ArchDiagram BuildUdmEcsInternal() => new()
     {
         Key = "udm_ecs_internal",
         Title = "UD Manager — consolidation (ECS)",
-        W = 2150,
+        W = 1900,
         H = 580,
         Nodes = new List<ArchNode>
         {
@@ -473,8 +480,7 @@ public static class ArchitectureData
             new() { Id = "ecsi_agent", X = 1020, Y = 150, W = 160, H = 100, Cat = ArchCategory.Pipeline, Label = "1. Agent" },
             new() { Id = "ecsi_opcode", X = 1210, Y = 150, W = 200, H = 100, Cat = ArchCategory.Pipeline, Label = "2. OperationCodeType" },
             new() { Id = "ecsi_balance", X = 1440, Y = 150, W = 170, H = 100, Cat = ArchCategory.Pipeline, Label = "3. Balance" },
-            new() { Id = "ecsi_iteminconsistency", X = 1640, Y = 150, W = 210, H = 100, Cat = ArchCategory.Pipeline, Label = "4. ItemInconsistency" },
-            new() { Id = "ecsi_ticketing", X = 1880, Y = 150, W = 210, H = 100, Cat = ArchCategory.Pipeline, Label = "5. TicketingInformation" }
+            new() { Id = "ecsi_ticketing", X = 1640, Y = 150, W = 210, H = 100, Cat = ArchCategory.Pipeline, Label = "4. TicketingInformation" }
         },
         Edges = new List<ArchEdge>
         {
@@ -483,11 +489,10 @@ public static class ArchitectureData
             new() { From = "ecsi_dedup", To = "ecsi_consolidation", Points = Pts((700,200),(730,200)), Label = "OK (pas de doublon)", LabelX = 715, LabelY = 110 },
             new() { From = "ecsi_dedup", To = "ecsi_dlq", Points = Pts((580,250),(580,320)), Label = "doublon détecté", LabelX = 740, LabelY = 285, PinLabel = true },
             new() { From = "ecsi_dlq", To = "ecsi_dlqtool", Points = Pts((580,410),(580,450)) },
-            new() { From = "ecsi_consolidation", To = "ecsi_agent", Points = Pts((990,200),(1020,200)), Label = "modèle de vente : 5 passes successives, dans l'ordre", LabelX = 1310, LabelY = 90, PinLabel = true },
+            new() { From = "ecsi_consolidation", To = "ecsi_agent", Points = Pts((990,200),(1020,200)), Label = "modèle de vente : 4 passes successives, dans l'ordre", LabelX = 1310, LabelY = 90, PinLabel = true },
             new() { From = "ecsi_agent", To = "ecsi_opcode", Points = Pts((1180,200),(1210,200)) },
             new() { From = "ecsi_opcode", To = "ecsi_balance", Points = Pts((1410,200),(1440,200)) },
-            new() { From = "ecsi_balance", To = "ecsi_iteminconsistency", Points = Pts((1610,200),(1640,200)) },
-            new() { From = "ecsi_iteminconsistency", To = "ecsi_ticketing", Points = Pts((1850,200),(1880,200)) }
+            new() { From = "ecsi_balance", To = "ecsi_ticketing", Points = Pts((1610,200),(1640,200)) }
         }
     };
 
@@ -1805,7 +1810,7 @@ public static class ArchitectureData
         ["udm_lambda"] = new() { Cat = ArchCategory.Integration, Title = "Lambda fn-udmanager-api", Text = "Convertit la requête reçue en modèle interne et la dépose dans le datalake. En cas d'échec, l'erreur part dans un bucket dédié (api-input)." },
         ["udm_s3in"] = new() { Cat = ArchCategory.Integration, Title = "S3 datalake/In", Text = "Dépôt brut de toutes les UD, avant tout traitement. Confirmé par le schéma de référence : Prepare+ y dépose aussi directement ses fichiers « flat » (chaîne legacy), en parallèle de l'ingestion Lambda ci-contre -- voir le détail Prepare+." },
         ["udm_sqs"] = new() { Cat = ArchCategory.Integration, Title = "SQS sqs-udmanager-in", Text = "File d'attente qui déclenche la consolidation, avec jusqu'à plusieurs instances en parallèle." },
-        ["udm_ecs"] = new() { Cat = ArchCategory.Hub, Title = "ECS ecs-udmanager", Detail = "udm_ecs_internal", Text = "Service de consolidation, dans l'ordre -- confirmé par le schéma de référence du cycle de vie d'une UD : validations technique puis fonctionnelle ; dédoublonnage (technique, fonctionnel, hash -- DynamoDB dbtable-UDManager-DuplicateToCatalog, un doublon détecté part en DLQ puis vers un outil de correction/réinjection manuel, selon un schéma d'architecture vu sur un projet, à confirmer ailleurs) ; puis consolidation du modèle en s'appuyant sur KubaCache (Redis, cluster ElastiCache « redis-kubacache ») et directement sur la base KubaPay pour les données de référence. Pour un modèle de vente, la consolidation applique 5 passes successives, dans l'ordre : Agent (si l'agent est connu mais sans société, elle est reprise depuis l'appareil), OperationCodeType (le code d'opération et son type se déduisent l'un de l'autre selon ce qui est déjà renseigné ; une absence de correspondance part en exception), Balance (si le solde « avant » manque alors que « après » et l'écart sont connus, il est recalculé à partir de ces deux valeurs), puis ItemInconsistency et TicketingInformation. Une étape dédiée, « UD Manager Extraction », suit juste après l'archivage (voir ci-contre)." },
+        ["udm_ecs"] = new() { Cat = ArchCategory.Hub, Title = "ECS ecs-udmanager", Detail = "udm_ecs_internal", Text = "Service de consolidation, dans l'ordre -- confirmé par le schéma de référence du cycle de vie d'une UD : validations technique puis fonctionnelle ; dédoublonnage (technique, fonctionnel, hash -- DynamoDB dbtable-UDManager-DuplicateToCatalog, un doublon détecté part en DLQ puis vers un outil de correction/réinjection manuel, selon un schéma d'architecture vu sur un projet, à confirmer ailleurs) ; puis consolidation du modèle en s'appuyant sur KubaCache (Redis, cluster ElastiCache « redis-kubacache ») et directement sur la base KubaPay pour les données de référence. Pour un modèle de vente, la consolidation applique 4 passes successives, dans l'ordre -- confirmé par une page officielle d'architecture (ConsolidationProcess) : Agent (si l'agent est connu mais sans société, elle est reprise depuis l'appareil), OperationCodeType (le code d'opération et son type se déduisent l'un de l'autre selon ce qui est déjà renseigné ; une absence de correspondance part en exception), Balance (si le solde « avant » manque alors que « après » et l'écart sont connus, il est recalculé à partir de ces deux valeurs), puis TicketingInformation. Une étape dédiée, « UD Manager Extraction », suit juste après l'archivage (voir ci-contre)." },
         ["ecsi_valtech"] = new() { Cat = ArchCategory.Pipeline, Title = "Validation technique", Text = "Première étape de la consolidation ECS (ecs-udmanager) : validation technique de l'UD -- confirmée par le schéma de référence du cycle de vie d'une UD." },
         ["ecsi_valfonc"] = new() { Cat = ArchCategory.Pipeline, Title = "Validation fonctionnelle", Text = "Seconde étape : validation fonctionnelle de l'UD, une fois la validation technique passée." },
         ["ecsi_dedup"] = new() { Cat = ArchCategory.Pipeline, Title = "Dédoublonnage", Text = "Dédoublonnage (technique, fonctionnel, hash) via la table DynamoDB dbtable-UDManager-DuplicateToCatalog. Si aucun doublon n'est détecté, l'UD poursuit vers la consolidation du modèle ; sinon elle part en DLQ (voir ci-contre)." },
@@ -1815,8 +1820,7 @@ public static class ArchitectureData
         ["ecsi_agent"] = new() { Cat = ArchCategory.Pipeline, Title = "1. Agent", Text = "1ère passe de la consolidation d'un modèle de vente : Agent -- si l'agent est connu mais sans société, celle-ci est reprise depuis l'appareil." },
         ["ecsi_opcode"] = new() { Cat = ArchCategory.Pipeline, Title = "2. OperationCodeType", Text = "2e passe : OperationCodeType -- le code d'opération et son type se déduisent l'un de l'autre selon ce qui est déjà renseigné ; une absence de correspondance part en exception." },
         ["ecsi_balance"] = new() { Cat = ArchCategory.Pipeline, Title = "3. Balance", Text = "3e passe : Balance -- si le solde « avant » manque alors que « après » et l'écart sont connus, il est recalculé à partir de ces deux valeurs." },
-        ["ecsi_iteminconsistency"] = new() { Cat = ArchCategory.Pipeline, Title = "4. ItemInconsistency", Text = "4e passe de la consolidation d'un modèle de vente -- règle non détaillée plus avant ici." },
-        ["ecsi_ticketing"] = new() { Cat = ArchCategory.Pipeline, Title = "5. TicketingInformation", Text = "5e et dernière passe de la consolidation d'un modèle de vente -- règle non détaillée plus avant ici." },
+        ["ecsi_ticketing"] = new() { Cat = ArchCategory.Pipeline, Title = "4. TicketingInformation", Text = "4e et dernière passe de la consolidation d'un modèle de vente -- règle non détaillée plus avant ici. Confirmé par une page officielle d'architecture (ConsolideTicketingInformations) ; la 5e passe « ItemInconsistency » qui figurait ici (recherche antérieure à cette fenêtre de travail) n'est pas listée par cette source et a été retirée." },
         ["udm_error"] = new() { Cat = ArchCategory.Fraud, Title = "S3 error (automatic / manual)", Text = "UD en échec. Un planificateur EventBridge relance automatiquement le traitement toutes les 6 heures via la Lambda « UD Manager Retry », jusqu'à 5 tentatives par UD ; au-delà, ou pour les erreurs « manual » d'emblée, une intervention est nécessaire. Une interface plus avancée (connexion, dashboard, templates de correctifs à appliquer) a été envisagée mais n'a pas été retenue à ce jour. Attention lors d'un rejeu manuel depuis ce bucket : si le fichier source n'est pas aussi supprimé, l'UD peut repartir en doublon." },
         ["udm_archive"] = new() { Cat = ArchCategory.Report, Title = "S3 archive", Text = "UD consolidée avec succès, archivée par tenant / société / date. De là, 4 extractions repartent : Analytic (→ Kinesis Firehose → Redshift), Domain (→ SNS topic-core-domain-{type}), Retention et Annexe (→ datalake/ExtractionXML, lu ensuite par Bulk pour la pipeline SIL/LGT)." },
         ["udm_lambda_s3tosqs"] = new() { Cat = ArchCategory.Integration, Title = "Lambda fn-udmanager-s3tosqs", Text = "Relit le dépôt brut S3 datalake/In et repousse chaque UD vers la SQS sqs-udmanager-in -- un second chemin d'alimentation de la queue, parallèle à l'appel direct depuis fn-udmanager-api, confirmé par le schéma de référence. Sauvegarde aussi une copie dans datalake/archive/In au passage." },
