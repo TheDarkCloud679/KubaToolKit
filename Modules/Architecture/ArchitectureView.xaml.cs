@@ -107,6 +107,18 @@ public partial class ArchitectureView
     private EdgeDragState? _edgeDrag;
     private NodeDragState? _nodeDrag;
 
+    // Ctrl+scroll zoom (StageScroll_PreviewMouseWheel). A LayoutTransform
+    // (not RenderTransform) on Stage, so the ScrollViewer measures the
+    // already-scaled size and its own HorizontalOffset/ViewportWidth/
+    // ExtentWidth all land in that same scaled space -- GetPosition(Stage)
+    // calls still return the diagram's own unscaled coordinates regardless,
+    // since WPF's hit-testing already accounts for ancestor transforms, so
+    // none of the existing drag/anchor math above needs to know zoom
+    // exists at all.
+    private const double MinZoom = 0.3;
+    private const double MaxZoom = 3.0;
+    private double _zoom = 1.0;
+
     private string _currentView = ArchitectureData.GeneralViewKey;
     private string? _currentSelection;
 
@@ -1792,9 +1804,9 @@ public partial class ArchitectureView
                 () =>
                 {
                     var viewport = StageScroll.ViewportWidth > 0 ? StageScroll.ViewportWidth : StageScroll.ActualWidth;
-                    var target = node.X + node.W / 2 - viewport / 2;
+                    var target = (node.X + node.W / 2) * _zoom - viewport / 2;
 
-                    target = Math.Max(0, Math.Min(target, Math.Max(0, view.W - viewport)));
+                    target = Math.Max(0, Math.Min(target, Math.Max(0, view.W * _zoom - viewport)));
 
                     StageScroll.ScrollToHorizontalOffset(target);
                 }),
@@ -1802,6 +1814,49 @@ public partial class ArchitectureView
     }
 
     // ---------- event handlers ----------
+
+    // Ctrl+scroll zooms in/out, keeping whatever point was under the
+    // cursor fixed on screen (standard diagram/map behavior) instead of
+    // zooming from a corner and making the user re-find what they were
+    // looking at. A plain scroll (no Ctrl) falls through unhandled, so
+    // the ScrollViewer keeps scrolling normally.
+    private void
+    StageScroll_PreviewMouseWheel(
+        object sender,
+        MouseWheelEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.Control)
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        var oldZoom = _zoom;
+        var newZoom = Math.Clamp(_zoom * (e.Delta > 0 ? 1.1 : 1 / 1.1), MinZoom, MaxZoom);
+
+        if (Math.Abs(newZoom - oldZoom) < 0.0001)
+        {
+            return;
+        }
+
+        var cursorInViewport = e.GetPosition(StageScroll);
+        var cursorContentX = StageScroll.HorizontalOffset + cursorInViewport.X;
+        var cursorContentY = StageScroll.VerticalOffset + cursorInViewport.Y;
+        var scaleRatio = newZoom / oldZoom;
+
+        _zoom = newZoom;
+        Stage.LayoutTransform = new ScaleTransform(_zoom, _zoom);
+
+        Dispatcher.BeginInvoke(
+            new Action(
+                () =>
+                {
+                    StageScroll.ScrollToHorizontalOffset(cursorContentX * scaleRatio - cursorInViewport.X);
+                    StageScroll.ScrollToVerticalOffset(cursorContentY * scaleRatio - cursorInViewport.Y);
+                }),
+            DispatcherPriority.Render);
+    }
 
     private void
     ArchitectureMode_Changed(

@@ -258,7 +258,8 @@
                         Grid.Row="1"
                         HorizontalScrollBarVisibility="Auto"
                         VerticalScrollBarVisibility="Auto"
-                        Padding="10">
+                        Padding="10"
+                        PreviewMouseWheel="StageScroll_PreviewMouseWheel">
                         <Canvas x:Name="Stage"/>
                     </ScrollViewer>
                 </Grid>
