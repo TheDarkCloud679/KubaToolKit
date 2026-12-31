@@ -191,6 +191,10 @@ public static class ArchitectureData
         ["kubapay"] = "kp_webhook",
         ["kubapay_export"] = "kpe_generation",
         ["openpayment_emv"] = "op_micropayments",
+        ["sdh_sales_osdm"] = "sdho_booking",
+        ["sdh_sales_v3"] = "sdhv3_booking",
+        ["sdh_booking_lifecycle"] = "sdhl_prebooked",
+        ["sdh_refund_flow"] = "sdhr_propose",
         ["fine_settlement"] = "fs_fraudapi",
         ["titan_files"] = "tf_kuba",
         ["sepa_direct_debit"] = "sdd_directdebit",
@@ -238,6 +242,20 @@ public static class ArchitectureData
         new() { Label = "Authentification", Detail = "wsauth" },
         new() { Label = "PublicAPI", Detail = "wspublicapi" },
         new() { Label = "QRV", Detail = "wsqrv" }
+    };
+
+    // SDH (Sales Distribution Hub) : plateforme OSDM dédiée au ferré,
+    // plusieurs facettes distinctes sourcées d'un Stoplight dédié (doc
+    // "Introduction to SDH" + schémas de flux/cycle de vie partagés par
+    // l'utilisateur) -- chacune a sa propre vue, pas de point d'entrée
+    // unique. Shared between the node (right-click menu) and its
+    // Descriptions entry (panel buttons) so both offer the same choices.
+    private static readonly IReadOnlyList<ArchDetailOption> SdhDetailOptions = new List<ArchDetailOption>
+    {
+        new() { Label = "Flux de vente OSDM (générique)", Detail = "sdh_sales_osdm" },
+        new() { Label = "Cycle de vente V3 (actuel)", Detail = "sdh_sales_v3" },
+        new() { Label = "Cycle de vie d'un booking part", Detail = "sdh_booking_lifecycle" },
+        new() { Label = "Flux après-vente (remboursement)", Detail = "sdh_refund_flow" }
     };
 
     // Le domaine Financial traite deux dossiers distincts (S3
@@ -770,7 +788,7 @@ public static class ArchitectureData
             new() { Id = "kp_financial", X = 20, Y = 160, W = 240, H = 130, Cat = ArchCategory.Integration, Label = "S3 financialdomain\nOrder / Validation", DetailOptions = FinancialDetailOptions },
             new() { Id = "kp_contract", X = 20, Y = 310, W = 240, H = 130, Cat = ArchCategory.Hub, Label = "Domaine Contract\n(API + PostgreSQL)" },
             new() { Id = "kp_sbi", X = 20, Y = 460, W = 240, H = 60, Cat = ArchCategory.Pipeline, Label = "SBI" },
-            new() { Id = "kp_sdh", X = 20, Y = 540, W = 240, H = 60, Cat = ArchCategory.Integration, Label = "SDH" },
+            new() { Id = "kp_sdh", X = 20, Y = 540, W = 240, H = 60, Cat = ArchCategory.Integration, Label = "SDH", DetailOptions = SdhDetailOptions },
             new() { Id = "kp_webhook", X = 320, Y = 160, W = 260, H = 130, Cat = ArchCategory.Hub, Label = "WebHook\nDynamoDB Webhook-Event / -Subscription" },
             new() { Id = "kp_cch", X = 660, Y = 20, W = 260, H = 100, Cat = ArchCategory.Report, Label = "CCH" },
             new() { Id = "kp_titan", X = 660, Y = 160, W = 260, H = 100, Cat = ArchCategory.KubaPay, Label = "Titan", DetailOptions = new List<ArchDetailOption> { new() { Label = "Règlement de PV en ligne", Detail = "fine_settlement" }, new() { Label = "Échanges fichiers Titan", Detail = "titan_files" } } },
@@ -944,6 +962,114 @@ public static class ArchitectureData
             new() { From = "op_micropayments", To = "op_customerfundingsource", Points = Pts((740,278),(820,278),(820,504),(860,504)), Label = "funding_source_vault_id" },
             new() { From = "op_authorisations", To = "op_settlements", Points = Pts((1160,350),(1230,350),(1230,388),(1300,388)), Label = "aggregation_id" },
             new() { From = "op_customerfundingsource", To = "op_settlements", Points = Pts((1160,504),(1240,504),(1240,388),(1300,388)), Label = "funding_source_id" }
+        }
+    };
+
+    // SDH generic OSDM sales flow, sourced from a Stoplight sequence diagram
+    // the user shared ("The typical OSDM sales flow in SDH"). Each node
+    // collapses one request/response pair (the diagram's numbered steps
+    // 1-2, 3-4, etc.) into a single box, same convention as
+    // BuildApiSalesInternal's panier/produits/checkout chain -- this module
+    // never draws literal two-lifeline sequence diagrams, every sequence
+    // is a left-to-right chain of step boxes instead.
+    private static ArchDiagram BuildSdhSalesOsdm() => new()
+    {
+        Key = "sdh_sales_osdm",
+        Title = "SDH — Flux de vente OSDM (générique)",
+        W = 1940,
+        H = 400,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "sdho_offers", X = 20, Y = 150, W = 280, H = 130, Cat = ArchCategory.Pipeline, Label = "Génération des offres\nPOST /offers → Offers with offer parts" },
+            new() { Id = "sdho_booking", X = 340, Y = 150, W = 280, H = 130, Cat = ArchCategory.Pipeline, Label = "Création du booking\nPOST /bookings → Booking (PREBOOKED)", Detail = "sdh_booking_lifecycle" },
+            new() { Id = "sdho_passenger", X = 660, Y = 150, W = 280, H = 130, Cat = ArchCategory.Pipeline, Label = "MAJ passager (optionnel)\nPATCH /bookings/{id}/passengers/{passengerId}" },
+            new() { Id = "sdho_purchaser", X = 980, Y = 150, W = 280, H = 130, Cat = ArchCategory.Pipeline, Label = "Ajout acheteur (optionnel)\nPATCH /bookings/{id}/purchaser" },
+            new() { Id = "sdho_payment", X = 1300, Y = 150, W = 280, H = 130, Cat = ArchCategory.Pipeline, Label = "Ajout moyen de paiement\nPATCH /bookings/{id}" },
+            new() { Id = "sdho_fulfillments", X = 1620, Y = 150, W = 280, H = 130, Cat = ArchCategory.Hub, Label = "Confirmation & génération des titres\nPOST /bookings/{id}/fulfillments → Fulfillments (FULFILLED, ou CONFIRMED → FULFILLED en V3)", Detail = "sdh_booking_lifecycle" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "sdho_offers", To = "sdho_booking", Points = Pts((300,215),(340,215)) },
+            new() { From = "sdho_booking", To = "sdho_passenger", Points = Pts((620,215),(660,215)) },
+            new() { From = "sdho_passenger", To = "sdho_purchaser", Points = Pts((940,215),(980,215)) },
+            new() { From = "sdho_purchaser", To = "sdho_payment", Points = Pts((1260,215),(1300,215)) },
+            new() { From = "sdho_payment", To = "sdho_fulfillments", Points = Pts((1580,215),(1620,215)) }
+        }
+    };
+
+    // SDH's own current (V3) sales cycle -- same Stoplight page, "Current V3
+    // Sales Cycle" diagram. Fewer round trips than the generic OSDM flow
+    // above (passenger/purchaser folded into the booking creation call
+    // itself), which is the actual contract SDH implements today.
+    private static ArchDiagram BuildSdhSalesV3() => new()
+    {
+        Key = "sdh_sales_v3",
+        Title = "SDH — Cycle de vente V3 (actuel)",
+        W = 1720,
+        H = 400,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "sdhv3_offers", X = 20, Y = 150, W = 300, H = 130, Cat = ArchCategory.Pipeline, Label = "Offres\nPOST /v3/offers → Offers and associated references" },
+            new() { Id = "sdhv3_booking", X = 360, Y = 150, W = 300, H = 130, Cat = ArchCategory.Pipeline, Label = "Booking (passager + acheteur inclus)\nPOST /v3/bookings → Booking envelope + IDs générés", Detail = "sdh_booking_lifecycle" },
+            new() { Id = "sdhv3_payment", X = 700, Y = 150, W = 300, H = 130, Cat = ArchCategory.Pipeline, Label = "Moyens de paiement\nPATCH /v3/bookings/{bookingId} (usedPaymentMethods) → Updated booking" },
+            new() { Id = "sdhv3_fulfillments", X = 1040, Y = 150, W = 300, H = 130, Cat = ArchCategory.Hub, Label = "Fulfillments (génération asynchrone)\nPOST /v3/bookings/{bookingId}/fulfillments → 202 + collection", Detail = "sdh_booking_lifecycle" },
+            new() { Id = "sdhv3_update", X = 1380, Y = 150, W = 300, H = 130, Cat = ArchCategory.Report, Label = "MAJ des fulfillments\nPATCH fulfillments (fulfillmentUpdates) → 200 + collection traitée" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "sdhv3_offers", To = "sdhv3_booking", Points = Pts((320,215),(360,215)) },
+            new() { From = "sdhv3_booking", To = "sdhv3_payment", Points = Pts((660,215),(700,215)) },
+            new() { From = "sdhv3_payment", To = "sdhv3_fulfillments", Points = Pts((1000,215),(1040,215)) },
+            new() { From = "sdhv3_fulfillments", To = "sdhv3_update", Points = Pts((1340,215),(1380,215)) }
+        }
+    };
+
+    // SDH booking part status lifecycle -- a state diagram, sourced from the
+    // Stoplight page's own lifecycle schema + its accompanying note. Unlike
+    // the sequence chains above, this one maps directly onto the existing
+    // box/edge vocabulary (states = boxes, transitions = labeled edges), no
+    // new diagram shape needed. The status applies to booking PARTS
+    // (admissions, reservations, ancillaries), not the booking itself.
+    private static ArchDiagram BuildSdhBookingLifecycle() => new()
+    {
+        Key = "sdh_booking_lifecycle",
+        Title = "SDH — Cycle de vie d'un booking part",
+        W = 900,
+        H = 700,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "sdhl_prebooked", X = 380, Y = 40, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "PREBOOKED" },
+            new() { Id = "sdhl_cancelled", X = 140, Y = 220, W = 220, H = 90, Cat = ArchCategory.Fraud, Label = "CANCELLED" },
+            new() { Id = "sdhl_confirmed", X = 640, Y = 220, W = 220, H = 90, Cat = ArchCategory.Pipeline, Label = "CONFIRMED" },
+            new() { Id = "sdhl_fulfilled", X = 380, Y = 400, W = 220, H = 90, Cat = ArchCategory.Hub, Label = "FULFILLED", Detail = "sdh_refund_flow" },
+            new() { Id = "sdhl_refunded", X = 380, Y = 560, W = 220, H = 90, Cat = ArchCategory.Report, Label = "REFUNDED" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "sdhl_prebooked", To = "sdhl_cancelled", Points = Pts((490,130),(490,170),(250,170),(250,220)), Label = "Annulation du booking", LabelX = 250, LabelY = 195 },
+            new() { From = "sdhl_prebooked", To = "sdhl_confirmed", Points = Pts((490,130),(490,170),(750,170),(750,220)), Label = "POST /v3/.../fulfillments", LabelX = 750, LabelY = 195 },
+            new() { From = "sdhl_prebooked", To = "sdhl_fulfilled", Points = Pts((490,130),(490,400)), Label = "POST /fulfillments (routes synchrones : non versionné, V1, V2)", LabelX = 490, LabelY = 265, PinLabel = true },
+            new() { From = "sdhl_confirmed", To = "sdhl_fulfilled", Points = Pts((750,310),(750,350),(560,350),(560,400)), Label = "Génération terminée + PATCH /v3/.../fulfillments", LabelX = 750, LabelY = 335, PinLabel = true },
+            new() { From = "sdhl_fulfilled", To = "sdhl_refunded", Points = Pts((490,490),(490,560)), Label = "Remboursement confirmé" }
+        }
+    };
+
+    // SDH after-sales (refund) flow -- same Stoplight page, "After-Sales
+    // Flow" section.
+    private static ArchDiagram BuildSdhRefundFlow() => new()
+    {
+        Key = "sdh_refund_flow",
+        Title = "SDH — Flux après-vente (remboursement)",
+        W = 740,
+        H = 400,
+        Nodes = new List<ArchNode>
+        {
+            new() { Id = "sdhr_propose", X = 20, Y = 150, W = 320, H = 130, Cat = ArchCategory.Pipeline, Label = "Proposition de remboursement\nPOST /bookings/{id}/refund-offers → Refund Offer (PROPOSED)" },
+            new() { Id = "sdhr_confirm", X = 380, Y = 150, W = 320, H = 130, Cat = ArchCategory.Report, Label = "Confirmation du remboursement\nPATCH /bookings/{id}/refund-offers/{refundId} → Refund (CONFIRMED)" }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "sdhr_propose", To = "sdhr_confirm", Points = Pts((340,215),(380,215)) }
         }
     };
 
@@ -1813,6 +1939,10 @@ public static class ArchitectureData
         ["kubapay"] = BuildKubapay(),
         ["kubapay_export"] = BuildKubapayExport(),
         ["openpayment_emv"] = BuildOpenpaymentEmv(),
+        ["sdh_sales_osdm"] = BuildSdhSalesOsdm(),
+        ["sdh_sales_v3"] = BuildSdhSalesV3(),
+        ["sdh_booking_lifecycle"] = BuildSdhBookingLifecycle(),
+        ["sdh_refund_flow"] = BuildSdhRefundFlow(),
         ["fine_settlement"] = BuildFineSettlement(),
         ["titan_files"] = BuildTitanFiles(),
         ["sepa_direct_debit"] = BuildSepaDirectDebit(),
@@ -2001,7 +2131,7 @@ public static class ArchitectureData
         ["kp_titan_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 intégration", Text = "Dépôt des fichiers échangés avec Titan (ex. integration/export/fines, integration/import/offenders...), structuré par flux -- confirmé par l'AppConfig réel du projet. Pour les flux Fines/SettledFines/Inspections, la Lambda génère le CSV depuis la base Fraud (Aurora) ; le relais Concentrateur/FLOW ne fait que le transporter vers/depuis Titan -- voir le détail PDC." },
         ["kp_titan_lambda"] = new() { Cat = ArchCategory.Integration, Title = "Lambda FraudDomain-StartImportExport", Detail = "titan_files", Text = "Orchestre l'import/export des flux fraude vers/depuis Titan (exports Inspections/Fines/SettledFines, imports Fines/OffenderBase), configurés dans AWS AppConfig (profil fraud-importexport, un S3Path par flux). Depuis l'itération CDK 2502, ce traitement est entièrement côté AWS -- le composant historique « WS fraud » n'existe plus. Confirmé en détail par la spec fonctionnelle Titan Fraudes -- voir le détail : Inspections = Export Sessions de Contrôle, Fines = Export des PV (export) / Import PV à régler (import), SettledFines = Export Règlement PV, OffenderBase = Import BDD Fraudeurs. Deux mécanismes distincts, tous deux confirmés -- voir le détail PDC : le contenu Fines/SettledFines/Inspections est généré en lisant directement la base Fraud (Aurora) ; le fichier résultant est ensuite transporté vers/depuis Titan via le relais Concentrateur/FLOW/S3 ci-dessous, qui sert les 5 flux et pas seulement les images." },
         ["kp_sbi"] = new() { Cat = ArchCategory.Pipeline, Title = "SBI", Text = "Base centrale historique de KubaPay (legacy, pas un partenaire externe), sous Oracle -- référentiel des médias (table CRD), pour tous les types de support y compris NAM et la carte Modalis multimodale, et des contrats CBT routier (CSC). Les contrats sur support magnétique, papier ou BSC n'ont eux aucun référentiel, nulle part. Héberge aussi GUA (Gestion des Utilisateurs et des Accès, table T_UTILISATEURS) : les comptes et permissions du back-office Kuba, synchronisés vers Keycloak pour l'authentification mais toujours arbitrés depuis GUA, qui reste la source de vérité des droits. Une migration vers PostgreSQL (projet interne visant à sortir de la dépendance Oracle, budget validé fin 2025) est en préparation, pas encore réalisée. Certaines fonctions TPV legacy (reconstitution carte, vente/consultation VPC) y accèdent en direct depuis le TPV, via des composants locaux dédiés, sans passer par aucune API -- confirmé par la table de fonctionnalités TPV KP 1.2." },
-        ["kp_sdh"] = new() { Cat = ArchCategory.Integration, Title = "SDH", Text = "Sales Distribution Hub : plateforme API implémentant la spécification OSDM (Open Sales and Distribution Model), hébergée par Kuba sur un compte AWS dédié (udot) -- pas un partenaire externe. Deux bases : masterdata (contrats, catalogues, gares...) et distributions (dédiée au reporting). Référentiel des contrats CBT ferré, tous supports, hors Dispatch Scolaire (déjà porté par le domaine Contract lui-même). Live en production pour les ventes DAT Ferré (ex. NAM TER) : notifie directement le domaine Finance par webhook (abonnement FULL_BOOKING_FULFILLED) à chaque vente finalisée, sans passer par UD Manager. Le domaine Contract est prévu pour reprendre ce rôle à terme (PDLL / NAM), ainsi que celui de SBI pour le CBT routier CSC (BFC)." },
+        ["kp_sdh"] = new() { Cat = ArchCategory.Integration, Title = "SDH", DetailOptions = SdhDetailOptions, Text = "Sales Distribution Hub : plateforme API implémentant la spécification OSDM (Open Sales and Distribution Model), hébergée par Kuba sur un compte AWS dédié (udot) -- pas un partenaire externe. Deux bases : masterdata (contrats, catalogues, gares...) et distributions (dédiée au reporting). Référentiel des contrats CBT ferré, tous supports, hors Dispatch Scolaire (déjà porté par le domaine Contract lui-même). Live en production pour les ventes DAT Ferré (ex. NAM TER) : notifie directement le domaine Finance par webhook (abonnement FULL_BOOKING_FULFILLED) à chaque vente finalisée, sans passer par UD Manager. Le domaine Contract est prévu pour reprendre ce rôle à terme (PDLL / NAM), ainsi que celui de SBI pour le CBT routier CSC (BFC).\n\nOSDM : SDH suit le modèle OSDM (Open Sales and Distribution Model, v3.7), un standard du secteur du transport public visant à simplifier la réservation côté client et réduire la complexité/les coûts de distribution côté revendeurs/distributeurs/transporteurs. SDH en est un profil, pas une implémentation complète -- ne pas déduire une compatibilité totale du seul nom du modèle (ex. la réponse d'offre SDH n'a pas de tableau problems[], les réponses d'erreur SDH portent leur propre code et pointeurs). Rôles OSDM : Fare Provider (définit les tarifs et règles de combinaison, les fournit aux distributeurs), Distributor (combine les tarifs, gère les transactions de réservation, la sécurité des titres et l'après-vente), Retailer (vend les titres d'un ou plusieurs distributeurs aux clients)." },
         ["kp_compensation"] = new() { Cat = ArchCategory.KubaPay, Title = "Compensation", Text = "Abonné interne du WebHook, au même titre que CCH et Titan, via sa propre intégration API Gateway (CompensationIntegration) : s'abonne à order.received (endpoint /compensation/orders) et validation.received (endpoint /compensation/usages), avec filtrage possible par code produit. Calcule les sommes à reverser entre opérateurs/exploitants pour des rapports mensuels ; la seule documentation disponible sur le calcul lui-même (2017, VIX/eBrio) décrit une implémentation antérieure à cette intégration WebHook." },
         ["kp_interopbroker"] = new() { Cat = ArchCategory.Hub, Title = "interopBroker (interBob ABT)", Text = "Hub billettique dédié aux partenaires tiers de billettique ABT (M-Ticket, UBI...), séparé de ce WebHook interne : chaque partenaire notifie ses propres événements (vente, distribution, validation) via une API, et s'abonne en retour aux événements Kuba via son propre webhook. Ne fait aucune intégration de données -- ce qui transite ici n'alimente ni le reporting Kuba ni UD Manager." },
         ["kp_mticket"] = new() { Cat = ArchCategory.Partner, Title = "M-Ticket (MobeePass)", Detail = "mticket_purchase", Text = "Système billettique tiers indépendant, avec son propre moteur de vente/distribution/validation. Notifie l'interopBroker de ses actions pour que les dernières transactions apparaissent côté Kuba (fiche client), et se connecte directement à CCH pour la répartition des recettes -- sans passer par ce WebHook. Pour les billets code-barres vendus directement via l'API Sales de Kuba (plutôt que par son propre moteur), voir le détail : achat standard puis activation/consommation via une eTicket API dédiée." },
@@ -2019,6 +2149,24 @@ public static class ArchitectureData
         ["op_authorisations"] = new() { Cat = ArchCategory.Source, Title = "authorisations", Text = "Autorisation bancaire, rattachée à un regroupement de micropayments via aggregation_id." },
         ["op_customerfundingsource"] = new() { Cat = ArchCategory.Source, Title = "customerfundingsource", Text = "Moyen de paiement (source de financement) du client : référencé depuis micropayments par funding_source_vault_id, et relié à settlements par funding_source_id." },
         ["op_settlements"] = new() { Cat = ArchCategory.Source, Title = "settlements", Text = "Règlement bancaire (clé settlement_id), rattaché à la fois à une autorisation (aggregation_id) et à un moyen de paiement (funding_source_id)." },
+        ["sdho_offers"] = new() { Cat = ArchCategory.Pipeline, Title = "Génération des offres", Text = "POST /offers : le retailer demande des offres de voyage ; SDH les génère et répond avec les offres et leurs « offer parts » (étape 1-2 du flux OSDM générique)." },
+        ["sdho_booking"] = new() { Cat = ArchCategory.Pipeline, Title = "Création du booking", Detail = "sdh_booking_lifecycle", Text = "POST /bookings : le retailer crée un booking à partir des offres sélectionnées. SDH répond avec le booking, dont les parts sont au statut PREBOOKED -- voir le cycle de vie du booking part." },
+        ["sdho_passenger"] = new() { Cat = ArchCategory.Pipeline, Title = "MAJ passager (optionnel)", Text = "PATCH /bookings/{id}/passengers/{passengerId} : met à jour les détails d'un passager sur le booking déjà créé. Étape optionnelle du flux OSDM générique." },
+        ["sdho_purchaser"] = new() { Cat = ArchCategory.Pipeline, Title = "Ajout acheteur (optionnel)", Text = "PATCH /bookings/{id}/purchaser : ajoute les informations de l'acheteur (celui qui paie, pas forcément un passager). Étape optionnelle du flux OSDM générique." },
+        ["sdho_payment"] = new() { Cat = ArchCategory.Pipeline, Title = "Ajout moyen de paiement", Text = "PATCH /bookings/{id} : ajoute le ou les moyens de paiement au booking, dernière étape avant la confirmation." },
+        ["sdho_fulfillments"] = new() { Cat = ArchCategory.Hub, Title = "Confirmation & génération des titres", Detail = "sdh_booking_lifecycle", Text = "POST /bookings/{id}/fulfillments : confirme le booking et déclenche la génération des titres de transport. Les parts passent à FULFILLED directement sur les routes synchrones (non versionné, V1, V2), ou transitent par CONFIRMED en V3 (génération asynchrone) -- voir le cycle de vie du booking part." },
+        ["sdhv3_offers"] = new() { Cat = ArchCategory.Pipeline, Title = "Offres (V3)", Text = "POST /v3/offers : génère les offres et leurs références associées. Première étape du cycle de vente V3 actuellement implémenté par SDH." },
+        ["sdhv3_booking"] = new() { Cat = ArchCategory.Pipeline, Title = "Booking (V3)", Detail = "sdh_booking_lifecycle", Text = "POST /v3/bookings, avec les détails passager/acheteur inclus directement dans l'appel (contrairement au flux OSDM générique, qui les sépare en appels PATCH distincts). Répond avec l'enveloppe du booking et les identifiants générés." },
+        ["sdhv3_payment"] = new() { Cat = ArchCategory.Pipeline, Title = "Moyens de paiement (V3)", Text = "PATCH /v3/bookings/{bookingId} avec usedPaymentMethods : ajoute les moyens de paiement utilisés, répond avec le booking mis à jour." },
+        ["sdhv3_fulfillments"] = new() { Cat = ArchCategory.Hub, Title = "Fulfillments (V3, async)", Detail = "sdh_booking_lifecycle", Text = "POST /v3/bookings/{bookingId}/fulfillments : déclenche la génération des titres. Répond 202 (accepté) avec la collection de fulfillments -- la génération des documents est asynchrone en V3, d'où le statut intermédiaire CONFIRMED avant FULFILLED." },
+        ["sdhv3_update"] = new() { Cat = ArchCategory.Report, Title = "MAJ des fulfillments (V3)", Text = "PATCH fulfillments avec fulfillmentUpdates : le client récupère (ou SDH notifie) l'avancement de la génération asynchrone. Répond 200 avec la collection traitée, une fois les documents générés." },
+        ["sdhl_prebooked"] = new() { Cat = ArchCategory.Pipeline, Title = "PREBOOKED", Text = "Statut initial d'un booking part juste après sa création (POST /bookings). Une création peut toujours renvoyer des admissions PREBOOKED." },
+        ["sdhl_cancelled"] = new() { Cat = ArchCategory.Fraud, Title = "CANCELLED", Text = "Le booking a été annulé avant confirmation -- état terminal." },
+        ["sdhl_confirmed"] = new() { Cat = ArchCategory.Pipeline, Title = "CONFIRMED", Text = "État intermédiaire propre à la route V3 : la génération des documents étant asynchrone, CONFIRMED signale que la demande de fulfillment a été acceptée, avant que la génération ne se termine (→ FULFILLED)." },
+        ["sdhl_fulfilled"] = new() { Cat = ArchCategory.Hub, Title = "FULFILLED", Detail = "sdh_refund_flow", Text = "Les titres de transport sont générés et disponibles. Sur les routes synchrones (non versionné, V1, V2), on y arrive directement depuis PREBOOKED ; en V3, en passant par CONFIRMED. Le statut du booking part et celui du fulfillment décrivent des ressources différentes : mieux vaut inspecter l'état courant et les documents que d'exiger la visibilité de chaque transition intermédiaire." },
+        ["sdhl_refunded"] = new() { Cat = ArchCategory.Report, Title = "REFUNDED", Text = "Le remboursement a été confirmé -- voir le flux après-vente pour le détail (proposition puis confirmation du remboursement)." },
+        ["sdhr_propose"] = new() { Cat = ArchCategory.Pipeline, Title = "Proposition de remboursement", Text = "POST /bookings/{id}/refund-offers : SDH calcule le montant remboursable et répond avec une Refund Offer au statut PROPOSED. La transition de la ressource SDH et le règlement financier externe sont deux choses distinctes -- proposer n'est pas rembourser." },
+        ["sdhr_confirm"] = new() { Cat = ArchCategory.Report, Title = "Confirmation du remboursement", Text = "PATCH /bookings/{id}/refund-offers/{refundId} : confirme l'offre de remboursement proposée, qui passe au statut CONFIRMED. Les routes de cancellation dégradées (cancel-fulfillments offers) sont spécifiques à une version (non versionné, V1, V2) et peuvent être bloquées une fois le booking acquitté -- ne pas mélanger la complétion V3 normale avec une route de cancellation V3 supposée : le service de fulfillment ne la publie pas." },
         ["kpe_generation"] = new() { Cat = ArchCategory.Hub, Title = "Génération quotidienne", Text = "Par flux, à une heure paramétrable : fichier CSV avec en-tête (séparateur « ; », UTF-8, saut de ligne LF), nommé <tenant>_<flux>_v<version>_<seq>_<date>.csv. Limité à 50 Mo ou 100 000 lignes (au-delà, plusieurs fichiers numérotés). Deux modes selon ce que permet le flux : complet (le dossier est vidé puis rechargé en entier) ou différentiel/incrémental (nouveautés depuis le dernier export -- date de modification pour un référentiel, date d'intégration pour du transactionnel). En cas d'échec, un rejeu est possible : la numérotation reprend alors après le dernier fichier généré. Alimenté par l'ensemble du système billettique -- aucun composant source unique n'est confirmé ici pour chaque domaine." },
         ["kpe_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 partenaire", Text = "Bucket S3 dédié au partenaire, par tenant_id. Fichiers conservés 30 jours. Pas de cloisonnement par société billettique : à la charge du partenaire." },
         ["kpe_partner"] = new() { Cat = ArchCategory.Partner, Title = "Partenaire", Text = "Importe les fichiers à sa discrétion (peut ignorer certains flux). Responsable de l'ordre d'intégration -- par numéro de séquence croissant dans le nom du fichier -- et donc de la cohérence des données qui en résulte." },
