@@ -828,22 +828,22 @@ public static class ArchitectureData
         H = 740,
         Nodes = new List<ArchNode>
         {
-            new() { Id = "kpe_client", X = 20, Y = 150, W = 200, H = 100, Cat = ArchCategory.Source, Label = "Client\nCustomer, Profile" },
-            new() { Id = "kpe_contract", X = 250, Y = 150, W = 220, H = 100, Cat = ArchCategory.Source, Label = "Contrat-Média\nContract, Media, Usage" },
-            new() { Id = "kpe_exploitation", X = 500, Y = 150, W = 220, H = 100, Cat = ArchCategory.Source, Label = "Exploitation\nUser, Session, Validation, Inspection" },
-            new() { Id = "kpe_finance", X = 750, Y = 150, W = 220, H = 100, Cat = ArchCategory.Source, Label = "Finance\nOrder, Régularisation, Prélèvement, CB" },
-            new() { Id = "kpe_openpayment", X = 1000, Y = 150, W = 230, H = 100, Cat = ArchCategory.Source, Label = "Openpayment\nMicropayments, Authorisations, Settlements", Detail = "openpayment_emv" },
+            new() { Id = "kpe_client", X = 20, Y = 150, W = 200, H = 130, Cat = ArchCategory.Source, Label = "Client\nCustomer, Profile" },
+            new() { Id = "kpe_contract", X = 250, Y = 150, W = 220, H = 130, Cat = ArchCategory.Source, Label = "Contrat-Média\nContract, Media, Usage" },
+            new() { Id = "kpe_exploitation", X = 500, Y = 150, W = 220, H = 130, Cat = ArchCategory.Source, Label = "Exploitation\nUser, Session, Validation, Inspection" },
+            new() { Id = "kpe_finance", X = 750, Y = 150, W = 220, H = 130, Cat = ArchCategory.Source, Label = "Finance\nOrder, Régularisation, Prélèvement, CB" },
+            new() { Id = "kpe_openpayment", X = 1000, Y = 150, W = 230, H = 130, Cat = ArchCategory.Source, Label = "Openpayment\nMicropayments, Authorisations, Settlements", Detail = "openpayment_emv" },
             new() { Id = "kpe_generation", X = 490, Y = 320, W = 320, H = 110, Cat = ArchCategory.Hub, Label = "Génération quotidienne\nCSV versionné (complet ou différentiel)" },
             new() { Id = "kpe_s3", X = 560, Y = 480, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "S3 partenaire\n(bucket dédié par tenant)" },
             new() { Id = "kpe_partner", X = 560, Y = 620, W = 220, H = 90, Cat = ArchCategory.Partner, Label = "Partenaire\n(import à sa charge)" }
         },
         Edges = new List<ArchEdge>
         {
-            new() { From = "kpe_client", To = "kpe_generation", Points = Pts((120,250),(120,262),(530,262),(530,320)) },
-            new() { From = "kpe_contract", To = "kpe_generation", Points = Pts((360,250),(360,278),(590,278),(590,320)) },
-            new() { From = "kpe_exploitation", To = "kpe_generation", Points = Pts((610,250),(610,300),(650,300),(650,320)), Label = "export quotidien (par domaine)", LabelX = 650, LabelY = 230, PinLabel = true },
-            new() { From = "kpe_finance", To = "kpe_generation", Points = Pts((860,250),(860,282),(710,282),(710,320)) },
-            new() { From = "kpe_openpayment", To = "kpe_generation", Points = Pts((1115,250),(1115,266),(770,266),(770,320)) },
+            new() { From = "kpe_client", To = "kpe_generation", Points = Pts((120,280),(120,295),(530,295),(530,320)) },
+            new() { From = "kpe_contract", To = "kpe_generation", Points = Pts((360,280),(360,295),(590,295),(590,320)) },
+            new() { From = "kpe_exploitation", To = "kpe_generation", Points = Pts((610,280),(610,300),(650,300),(650,320)), Label = "export quotidien (par domaine)", LabelX = 650, LabelY = 305, PinLabel = true },
+            new() { From = "kpe_finance", To = "kpe_generation", Points = Pts((860,280),(860,295),(710,295),(710,320)) },
+            new() { From = "kpe_openpayment", To = "kpe_generation", Points = Pts((1115,280),(1115,295),(770,295),(770,320)) },
             new() { From = "kpe_generation", To = "kpe_s3", Points = Pts((670,430),(670,480)), Label = "<tenant>_<flux>_v<version>_<seq>_<date>.csv", LabelX = 670, LabelY = 455, PinLabel = true },
             new() { From = "kpe_s3", To = "kpe_partner", Points = Pts((670,570),(670,620)), Label = "import (ordre de séquence à respecter)", LabelX = 670, LabelY = 595, PinLabel = true }
         }
