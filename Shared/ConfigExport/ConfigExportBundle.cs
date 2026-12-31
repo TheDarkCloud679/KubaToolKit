@@ -44,6 +44,12 @@ public class ConfigExportBundle
     // just whatever the exporting machine's own overrides are.
     public Dictionary<string, ArchEdgeOverride> ArchitectureEdgeOverrides { get; set; } = new();
 
+    // Where the user has dragged an Architecture card to, keyed the same
+    // way ArchitectureNodePositionsService itself keys them
+    // ("{viewKey}|{nodeId}"). Same "no seed content" reasoning as
+    // ArchitectureEdgeOverrides above.
+    public Dictionary<string, ArchNodePosition> ArchitectureNodePositions { get; set; } = new();
+
     // Table Viewer's and API Client's own "map a decoded field's value to
     // a label" files -- same shape and same merge rule as
     // ArchitectureLabels, just keyed field -> {raw value -> label}

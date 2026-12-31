@@ -46,6 +46,7 @@ public class ConfigExportService
         CollectProjectFolders(bundle);
         CollectArchitectureLabels(bundle);
         CollectArchitectureEdgeOverrides(bundle);
+        CollectArchitectureNodePositions(bundle);
         CollectTableValueLabels(bundle);
         CollectApiClientValueLabels(bundle);
         CollectConfigFieldDescriptions(bundle);
@@ -84,6 +85,7 @@ public class ConfigExportService
         ImportProjectFolders(bundle, summary);
         ImportArchitectureLabels(bundle, summary);
         ImportArchitectureEdgeOverrides(bundle, summary);
+        ImportArchitectureNodePositions(bundle, summary);
         ImportTableValueLabels(bundle, summary);
         ImportApiClientValueLabels(bundle, summary);
         ImportConfigFieldDescriptions(bundle, summary);
@@ -183,6 +185,11 @@ public class ConfigExportService
     CollectArchitectureEdgeOverrides(
         ConfigExportBundle bundle) =>
         bundle.ArchitectureEdgeOverrides = new ArchitectureEdgeOverridesService().Load();
+
+    private static void
+    CollectArchitectureNodePositions(
+        ConfigExportBundle bundle) =>
+        bundle.ArchitectureNodePositions = new ArchitectureNodePositionsService().Load();
 
     private static void
     CollectTableValueLabels(
@@ -591,6 +598,13 @@ public class ConfigExportService
         ConfigImportSummary summary) =>
         summary.ArchitectureEdgeOverridesImported =
             new ArchitectureEdgeOverridesService().ImportEntries(bundle.ArchitectureEdgeOverrides);
+
+    private static void
+    ImportArchitectureNodePositions(
+        ConfigExportBundle bundle,
+        ConfigImportSummary summary) =>
+        summary.ArchitectureNodePositionsImported =
+            new ArchitectureNodePositionsService().ImportEntries(bundle.ArchitectureNodePositions);
 
     private static void
     ImportTableValueLabels(

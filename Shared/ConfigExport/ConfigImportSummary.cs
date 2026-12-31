@@ -25,6 +25,7 @@ public class ConfigImportSummary
     public int ProjectFilesSkippedExisting { get; set; }
     public int ArchitectureLabelsImported { get; set; }
     public int ArchitectureEdgeOverridesImported { get; set; }
+    public int ArchitectureNodePositionsImported { get; set; }
     public int TableValueLabelsImported { get; set; }
     public int ApiClientValueLabelsImported { get; set; }
     public int ConfigFieldDescriptionsImported { get; set; }
@@ -63,6 +64,7 @@ public class ConfigImportSummary
 
         lines.AppendLine($"Architecture labels: {ArchitectureLabelsImported} added.");
         lines.AppendLine($"Architecture edge overrides: {ArchitectureEdgeOverridesImported} added.");
+        lines.AppendLine($"Architecture card positions: {ArchitectureNodePositionsImported} added.");
         lines.AppendLine($"Table value labels: {TableValueLabelsImported} added.");
         lines.AppendLine($"API Client value labels: {ApiClientValueLabelsImported} added.");
         lines.Append($"Config field descriptions: {ConfigFieldDescriptionsImported} added.");

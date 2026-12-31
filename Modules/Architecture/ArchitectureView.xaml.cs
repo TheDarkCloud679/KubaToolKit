@@ -17,11 +17,14 @@ namespace KubaToolKit.Modules.Architecture;
 // then Next/Previous walk a curated sequence of steps, possibly crossing
 // from the general view into a detail view and back, with the current step
 // centered and everything else dimmed). The data itself (nodes, edges,
-// descriptions) is read-only, hardcoded in ArchitectureData -- the one
-// editable thing, free-exploration mode only, is an edge endpoint's anchor
-// point: hover it to reveal a small handle, drag it to re-anchor that end
-// on a different side of its node (useful for untangling two arrows that
-// cross), persisted via ArchitectureEdgeOverridesService.
+// descriptions) is read-only, hardcoded in ArchitectureData -- the layout
+// is the only editable part, free-exploration mode only: drag a whole card
+// anywhere on the canvas (persisted via ArchitectureNodePositionsService,
+// which also translates every edge touching it so the lines follow), or
+// hover an edge endpoint to reveal a small handle and drag just that one
+// anchor to a different side of its node (useful for untangling two arrows
+// that cross without moving either card), persisted via
+// ArchitectureEdgeOverridesService.
 public partial class ArchitectureView
     : UserControl
 {
@@ -57,12 +60,45 @@ public partial class ArchitectureView
         public required Ellipse Handle { get; init; }
     }
 
+    // One edge touching the card currently being dragged: which end is the
+    // dragged node's (so the live reroute knows which anchor to translate
+    // and which to leave alone), and both anchors as they stood the
+    // instant the drag started (translating from there every tick keeps
+    // the math a single fixed add, instead of compounding rounding error
+    // tick over tick).
+    private sealed class NodeDragAffectedEdge
+    {
+        public required ArchEdge Edge { get; init; }
+        public required EdgeVisual Visual { get; init; }
+        public required bool NodeIsFrom { get; init; }
+        public required (ArchEdgeSide Side, Point Point) MovedAnchor { get; init; }
+        public required (ArchEdgeSide Side, Point Point) OtherAnchor { get; init; }
+    }
+
+    // State for an in-progress drag of a whole card. A plain click (no
+    // movement past the threshold) still selects the node on release,
+    // same as before this feature existed -- Moved only flips once the
+    // cursor has actually travelled far enough to count as a drag rather
+    // than a shaky click.
+    private sealed class NodeDragState
+    {
+        public required ArchNode Node { get; init; }
+        public required Border Border { get; init; }
+        public required Point StartMouse { get; init; }
+        public required Point StartPosition { get; init; }
+        public required IReadOnlyList<NodeDragAffectedEdge> AffectedEdges { get; init; }
+        public bool Moved { get; set; }
+    }
+
     private readonly Dictionary<string, Border> _nodeElements = new();
     private readonly List<EdgeVisual> _edgeElements = new();
     private readonly ArchitectureCardLabelsService _cardLabelsService = new();
     private readonly ArchitectureEdgeOverridesService _edgeOverridesService = new();
+    private readonly ArchitectureNodePositionsService _nodePositionsService = new();
     private Dictionary<string, ArchEdgeOverride> _edgeOverrides = new();
+    private Dictionary<string, ArchNodePosition> _nodePositions = new();
     private EdgeDragState? _edgeDrag;
+    private NodeDragState? _nodeDrag;
 
     private string _currentView = ArchitectureData.GeneralViewKey;
     private string? _currentSelection;
@@ -94,6 +130,7 @@ public partial class ArchitectureView
         CacheBrushes();
 
         _edgeOverrides = _edgeOverridesService.Load();
+        _nodePositions = _nodePositionsService.Load();
 
         var journeyOptionsView = CollectionViewSource.GetDefaultView(ArchitectureData.JourneyOptions);
         journeyOptionsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ArchJourneyOption.Group)));
@@ -358,21 +395,62 @@ public partial class ArchitectureView
                 Child = content
             };
 
-        Canvas.SetLeft(border, node.X);
-        Canvas.SetTop(border, node.Y);
+        var (startX, startY) = EffectiveNodePosition(node);
+
+        Canvas.SetLeft(border, startX);
+        Canvas.SetTop(border, startY);
 
         // Left click just selects (shows the side panel); the detail
         // drill-down lives on right click instead of a double click, which
-        // would otherwise be ambiguous with two quick single clicks.
+        // would otherwise be ambiguous with two quick single clicks. A
+        // left-button drag past a small threshold instead picks up the
+        // whole card (free mode only) -- release without ever crossing
+        // that threshold still falls through to a plain selection, so a
+        // shaky click doesn't accidentally nudge a card by a pixel or two.
         border.MouseLeftButtonDown +=
-            (_, _) =>
+            (_, e) =>
             {
                 if (_guided)
                 {
                     return;
                 }
 
-                Select(node.Id);
+                _nodeDrag = BeginNodeDrag(node, border, e.GetPosition(Stage));
+
+                border.CaptureMouse();
+            };
+
+        border.MouseMove +=
+            (_, e) =>
+            {
+                if (_nodeDrag == null || _nodeDrag.Node.Id != node.Id || e.LeftButton != MouseButtonState.Pressed)
+                {
+                    return;
+                }
+
+                UpdateNodeDrag(_nodeDrag, e.GetPosition(Stage));
+            };
+
+        border.MouseLeftButtonUp +=
+            (_, e) =>
+            {
+                if (_nodeDrag == null || _nodeDrag.Node.Id != node.Id)
+                {
+                    return;
+                }
+
+                border.ReleaseMouseCapture();
+
+                var drag = _nodeDrag;
+                _nodeDrag = null;
+
+                if (!drag.Moved)
+                {
+                    Select(node.Id);
+                    return;
+                }
+
+                CommitNodeDrag(drag, e.GetPosition(Stage));
             };
 
         if (!_guided && hasDetail)
@@ -383,6 +461,149 @@ public partial class ArchitectureView
         _nodeElements[node.Id] = border;
 
         return border;
+    }
+
+    // ---------- card dragging (free mode only) ----------
+
+    // Snapshots every edge touching this card (both anchors, as they stand
+    // right now) before the first pixel of movement, so each drag tick is
+    // a single fixed translation from a known-good starting point rather
+    // than a running recomputation that could drift.
+    private NodeDragState
+    BeginNodeDrag(
+        ArchNode node,
+        Border border,
+        Point mousePosition)
+    {
+        var view = ArchitectureData.Views[_currentView];
+        var (startX, startY) = EffectiveNodePosition(node);
+
+        var affected = new List<NodeDragAffectedEdge>();
+
+        foreach (var edge in view.Edges)
+        {
+            if (edge.From != node.Id && edge.To != node.Id)
+            {
+                continue;
+            }
+
+            var visual = _edgeElements.FirstOrDefault(v => v.From == edge.From && v.To == edge.To);
+
+            if (visual == null)
+            {
+                continue;
+            }
+
+            _ = EffectiveEdgePoints(edge, view.Nodes, out var fromAnchor, out var toAnchor);
+
+            var nodeIsFrom = edge.From == node.Id;
+
+            affected.Add(
+                new NodeDragAffectedEdge
+                {
+                    Edge = edge,
+                    Visual = visual,
+                    NodeIsFrom = nodeIsFrom,
+                    MovedAnchor = nodeIsFrom ? fromAnchor : toAnchor,
+                    OtherAnchor = nodeIsFrom ? toAnchor : fromAnchor
+                });
+        }
+
+        return new NodeDragState
+        {
+            Node = node,
+            Border = border,
+            StartMouse = mousePosition,
+            StartPosition = new Point(startX, startY),
+            AffectedEdges = affected
+        };
+    }
+
+    // Live feedback while the mouse is still down: moves the card and
+    // reroutes whatever touches it, but doesn't persist anything yet --
+    // labels and drag handles are left wherever they were until the drop,
+    // which repaints everything correctly in one pass (CommitNodeDrag).
+    private void
+    UpdateNodeDrag(
+        NodeDragState drag,
+        Point mousePosition)
+    {
+        var delta = mousePosition - drag.StartMouse;
+
+        if (!drag.Moved && delta.Length < 4)
+        {
+            return;
+        }
+
+        drag.Moved = true;
+
+        Canvas.SetLeft(drag.Border, drag.StartPosition.X + delta.X);
+        Canvas.SetTop(drag.Border, drag.StartPosition.Y + delta.Y);
+
+        foreach (var affected in drag.AffectedEdges)
+        {
+            var movedPoint = new Point(affected.MovedAnchor.Point.X + delta.X, affected.MovedAnchor.Point.Y + delta.Y);
+
+            var fromPoint = affected.NodeIsFrom ? movedPoint : affected.OtherAnchor.Point;
+            var fromSide = affected.NodeIsFrom ? affected.MovedAnchor.Side : affected.OtherAnchor.Side;
+            var toPoint = affected.NodeIsFrom ? affected.OtherAnchor.Point : movedPoint;
+            var toSide = affected.NodeIsFrom ? affected.OtherAnchor.Side : affected.MovedAnchor.Side;
+
+            var route = BuildOrthogonalRoute(fromPoint, fromSide, toPoint, toSide);
+
+            affected.Visual.Path.Data = BuildPathGeometry(route);
+
+            var last = route[^1];
+            var prev = route[^2];
+
+            affected.Visual.Arrow.Points = BuildArrowheadPoints(new Point(last.X, last.Y), new Point(prev.X, prev.Y));
+        }
+    }
+
+    // Drop: persists the card's new position and, for every edge that
+    // touches it, a translated anchor override for its moved end (the
+    // other end stays exactly where it already was) -- then a full
+    // RenderView picks all of it back up through the exact same
+    // override-aware paths a plain reload uses, so there's no separate
+    // "just-dragged" rendering branch to keep in sync.
+    private void
+    CommitNodeDrag(
+        NodeDragState drag,
+        Point mousePosition)
+    {
+        var delta = mousePosition - drag.StartMouse;
+
+        var newX = drag.StartPosition.X + delta.X;
+        var newY = drag.StartPosition.Y + delta.Y;
+
+        var positionKey = NodePositionKey(drag.Node.Id);
+        var position = new ArchNodePosition { X = newX, Y = newY };
+
+        _nodePositionsService.SetPosition(positionKey, position);
+        _nodePositions[positionKey] = position;
+
+        foreach (var affected in drag.AffectedEdges)
+        {
+            var movedPoint = new Point(affected.MovedAnchor.Point.X + delta.X, affected.MovedAnchor.Point.Y + delta.Y);
+
+            var fromAnchor = affected.NodeIsFrom ? (Side: affected.MovedAnchor.Side, Point: movedPoint) : affected.OtherAnchor;
+            var toAnchor = affected.NodeIsFrom ? affected.OtherAnchor : (Side: affected.MovedAnchor.Side, Point: movedPoint);
+
+            var overrideValue =
+                new ArchEdgeOverride
+                {
+                    From = new ArchEdgeAnchor { Side = fromAnchor.Side, X = fromAnchor.Point.X, Y = fromAnchor.Point.Y },
+                    To = new ArchEdgeAnchor { Side = toAnchor.Side, X = toAnchor.Point.X, Y = toAnchor.Point.Y }
+                };
+
+            var key = EdgeOverrideKey(affected.Edge);
+
+            _edgeOverridesService.SetOverride(key, overrideValue);
+            _edgeOverrides[key] = overrideValue;
+        }
+
+        RenderView(_currentView);
+        Select(drag.Node.Id);
     }
 
     // ERD-style entity box: a header bar (entity/table name) over one row
@@ -663,10 +884,29 @@ public partial class ArchitectureView
         ArchEdge edge) =>
         $"{_currentView}|{EdgeLabelKey(edge)}";
 
-    private static Rect
+    private Rect
     NodeRect(
+        ArchNode node)
+    {
+        var (x, y) = EffectiveNodePosition(node);
+
+        return new Rect(x, y, node.W, node.H);
+    }
+
+    // A dragged card's position, read back from the per-view override file
+    // the moment it's persisted -- falls back to the diagram's own
+    // hardcoded X/Y when the card has never been moved.
+    private (double X, double Y)
+    EffectiveNodePosition(
         ArchNode node) =>
-        new(node.X, node.Y, node.W, node.H);
+        _nodePositions.TryGetValue(NodePositionKey(node.Id), out var position)
+            ? (position.X, position.Y)
+            : (node.X, node.Y);
+
+    private string
+    NodePositionKey(
+        string nodeId) =>
+        $"{_currentView}|{nodeId}";
 
     // A hand-tuned Points array always lands exactly on its node's border,
     // so an exact (within rounding) match is the common case; the fallback
@@ -1009,7 +1249,7 @@ public partial class ArchitectureView
     // the label back toward the line, not leave it stranded).
     private static readonly double[] LabelNudgeOffsets = { 0, 14, -14, 28, -28, 42, -42 };
 
-    private static Point
+    private Point
     PlaceLabel(
         ArchEdge edge,
         IReadOnlyList<(double X, double Y)> points,
@@ -1034,7 +1274,7 @@ public partial class ArchitectureView
                 nodes.Any(
                     n =>
                     {
-                        var nodeRect = new Rect(n.X, n.Y, n.W, n.H);
+                        var nodeRect = NodeRect(n);
 
                         nodeRect.Inflate(3, 3);
 
@@ -1047,10 +1287,14 @@ public partial class ArchitectureView
             }
         }
 
-        // Nothing near the line clears every card -- fall back to the
-        // spot hand-picked to clear them even for this edge's longest
-        // text, rather than keep drifting away from the arrow.
-        return new Point(edge.LabelX, edge.LabelY);
+        // Nothing near the line clears every card -- most edges never set
+        // LabelX/LabelY at all (only a PinLabel edge relies on them), so
+        // falling back to that pair here used to silently land an
+        // unrelated, un-pinned label at the Canvas origin (0,0) -- reading
+        // as "floating anywhere" to anyone who didn't know that convention.
+        // The un-nudged anchor itself is always on the edge's own path, so
+        // it's the only fallback that can't drift away from the arrow.
+        return anchor;
     }
 
     // The point halfway along the polyline's total length, and the
