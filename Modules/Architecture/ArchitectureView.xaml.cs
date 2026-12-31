@@ -273,9 +273,6 @@ public partial class ArchitectureView
                 BorderThickness = new Thickness(1),
                 Background = node.Fields != null ? _surfaceBrush : Tint(CategoryColor(node.Cat), 0.10),
                 Cursor = Cursors.Hand,
-                ToolTip = node.DetailOptions != null
-                    ? "Clic droit pour choisir une vue détaillée"
-                    : node.Detail != null ? "Clic droit pour voir le détail AWS" : null,
                 ClipToBounds = true,
                 Child = content
             };
