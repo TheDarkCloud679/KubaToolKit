@@ -66,6 +66,15 @@ public partial class ArchitectureView
 
     private string _currentView = ArchitectureData.GeneralViewKey;
     private string? _currentSelection;
+
+    // Free-mode navigation history (browser-style back/forward): each
+    // entry is a (view, selection) pair actually navigated to -- plain
+    // re-selection within the same view doesn't push a new entry, only
+    // moving to a different view does. Navigating from the middle (after
+    // a Back) truncates whatever was ahead, same as a browser.
+    private readonly List<(string View, string? Selection)> _navHistory = new();
+    private int _navIndex = -1;
+
     private bool _guided;
     private string? _journeyKey;
     private int _journeyStepIndex;
@@ -91,6 +100,10 @@ public partial class ArchitectureView
         JourneyStartCombo.ItemsSource = journeyOptionsView;
 
         RenderLegend();
+
+        _navHistory.Add((ArchitectureData.GeneralViewKey, ArchitectureData.DefaultSelection[ArchitectureData.GeneralViewKey]));
+        _navIndex = 0;
+
         RenderView(ArchitectureData.GeneralViewKey);
         Select(ArchitectureData.DefaultSelection[ArchitectureData.GeneralViewKey]);
 
@@ -158,16 +171,11 @@ public partial class ArchitectureView
         _edgeElements.Clear();
 
         CrumbTitleText.Text = view.Title;
-        BackButton.Visibility = key == ArchitectureData.GeneralViewKey ? Visibility.Collapsed : Visibility.Visible;
 
         StageTitleText.Text = view.Title;
         StageTitleText.Visibility = _guided && key != ArchitectureData.GeneralViewKey ? Visibility.Visible : Visibility.Collapsed;
 
-        // Nothing useful to show here at the top-level general view (no
-        // breadcrumb, no way back) -- collapse the whole row rather than
-        // waste a line on a static "Vue générale" label, so the stage
-        // keeps that space.
-        FreeBar.Visibility = !_guided && key != ArchitectureData.GeneralViewKey ? Visibility.Visible : Visibility.Collapsed;
+        UpdateNavButtons();
 
         var labels = _cardLabelsService.Load();
 
@@ -180,6 +188,79 @@ public partial class ArchitectureView
         {
             Stage.Children.Add(BuildNode(node, labels));
         }
+    }
+
+    // ---------- free-mode navigation history (back/forward) ----------
+
+    // Every "drill into a detail view" action (context menu, side panel
+    // button) goes through here instead of calling RenderView/Select
+    // directly, so it lands in the history the Back/Forward buttons walk.
+    // Navigating away from a point earlier than the end of the history
+    // (i.e. after at least one Back) drops everything ahead of it first,
+    // same as a browser's own back/forward stack.
+    private void
+    NavigateTo(
+        string viewKey,
+        string? selectionId)
+    {
+        if (_navIndex < _navHistory.Count - 1)
+        {
+            _navHistory.RemoveRange(_navIndex + 1, _navHistory.Count - _navIndex - 1);
+        }
+
+        _navHistory.Add((viewKey, selectionId));
+        _navIndex = _navHistory.Count - 1;
+
+        RenderView(viewKey);
+        Select(selectionId ?? ArchitectureData.DefaultSelection[viewKey]);
+    }
+
+    private void
+    GoBack()
+    {
+        if (_navIndex <= 0)
+        {
+            return;
+        }
+
+        _navIndex--;
+
+        var (view, selection) = _navHistory[_navIndex];
+
+        RenderView(view);
+        Select(selection ?? ArchitectureData.DefaultSelection[view]);
+    }
+
+    private void
+    GoForward()
+    {
+        if (_navIndex >= _navHistory.Count - 1)
+        {
+            return;
+        }
+
+        _navIndex++;
+
+        var (view, selection) = _navHistory[_navIndex];
+
+        RenderView(view);
+        Select(selection ?? ArchitectureData.DefaultSelection[view]);
+    }
+
+    private void
+    UpdateNavButtons()
+    {
+        var canBack = _navIndex > 0;
+        var canForward = _navIndex < _navHistory.Count - 1;
+
+        BackButton.IsEnabled = canBack;
+        ForwardButton.IsEnabled = canForward;
+
+        // Nothing useful to show here with no history to walk -- collapse
+        // the whole row rather than waste a line on two disabled arrows,
+        // so the stage keeps that space (same reasoning as the old
+        // "nothing at the general view" rule, generalized to history).
+        FreeBar.Visibility = !_guided && (canBack || canForward) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // "from->to" -- stable and readable as a JSON key, and unambiguous
@@ -389,8 +470,7 @@ public partial class ArchitectureView
                 item.Click +=
                     (_, _) =>
                     {
-                        RenderView(optionDetail);
-                        Select(optionSelect ?? ArchitectureData.DefaultSelection[optionDetail]);
+                        NavigateTo(optionDetail, optionSelect);
                     };
 
                 menu.Items.Add(item);
@@ -404,8 +484,7 @@ public partial class ArchitectureView
         single.Click +=
             (_, _) =>
             {
-                RenderView(detail!);
-                Select(detailSelect ?? ArchitectureData.DefaultSelection[detail!]);
+                NavigateTo(detail!, detailSelect);
             };
 
         menu.Items.Add(single);
@@ -1252,8 +1331,7 @@ public partial class ArchitectureView
                 optionButton.Click +=
                     (_, _) =>
                     {
-                        RenderView(optionDetail);
-                        Select(optionSelect ?? ArchitectureData.DefaultSelection[optionDetail]);
+                        NavigateTo(optionDetail, optionSelect);
                     };
 
                 PanelContent.Children.Add(optionButton);
@@ -1276,8 +1354,7 @@ public partial class ArchitectureView
             detailButton.Click +=
                 (_, _) =>
                 {
-                    RenderView(detailKey);
-                    Select(detailSelect ?? ArchitectureData.DefaultSelection[detailKey]);
+                    NavigateTo(detailKey, detailSelect);
                 };
 
             PanelContent.Children.Add(detailButton);
@@ -1452,8 +1529,7 @@ public partial class ArchitectureView
         {
             _journeyKey = null;
 
-            RenderView(ArchitectureData.GeneralViewKey);
-            Select(ArchitectureData.DefaultSelection[ArchitectureData.GeneralViewKey]);
+            NavigateTo(ArchitectureData.GeneralViewKey, ArchitectureData.DefaultSelection[ArchitectureData.GeneralViewKey]);
         }
         else
         {
@@ -1469,8 +1545,15 @@ public partial class ArchitectureView
         object sender,
         RoutedEventArgs e)
     {
-        RenderView(ArchitectureData.GeneralViewKey);
-        Select(ArchitectureData.DefaultSelection[ArchitectureData.GeneralViewKey]);
+        GoBack();
+    }
+
+    private void
+    ForwardButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        GoForward();
     }
 
     private void

@@ -108,16 +108,30 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Free mode: breadcrumb / back, shown only once drilled
-                     into a detail view; at the top-level general view there
-                     is nothing to show here, so this row disappears
-                     entirely and the stage gets that space back. -->
+                <!-- Free mode: back/forward history + breadcrumb, shown
+                     only once there is somewhere to go (back or forward);
+                     with a fresh session on the general view there is
+                     nothing to show here, so this row disappears entirely
+                     and the stage gets that space back. -->
                 <StackPanel x:Name="FreeBar" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
                     <Button
                         x:Name="BackButton"
-                        Content="&#8592; Vue générale"
+                        Width="26" Height="26"
+                        Padding="0"
+                        Margin="0,0,4,0"
+                        ToolTip="Section précédente"
+                        Click="BackButton_Click">
+                        <TextBlock Text="&#8592;" FontSize="14" FontWeight="Bold"/>
+                    </Button>
+                    <Button
+                        x:Name="ForwardButton"
+                        Width="26" Height="26"
+                        Padding="0"
                         Margin="0,0,10,0"
-                        Click="BackButton_Click"/>
+                        ToolTip="Section suivante"
+                        Click="ForwardButton_Click">
+                        <TextBlock Text="&#8594;" FontSize="14" FontWeight="Bold"/>
+                    </Button>
                     <TextBlock
                         x:Name="CrumbTitleText"
                         FontWeight="SemiBold"
