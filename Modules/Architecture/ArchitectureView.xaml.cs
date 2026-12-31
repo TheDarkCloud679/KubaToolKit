@@ -199,56 +199,67 @@ public partial class ArchitectureView
                 ? custom
                 : node.Label;
 
-        var stripe =
-            new Border
-            {
-                Width = 4,
-                Background = new SolidColorBrush(CategoryColor(node.Cat)),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch
-            };
+        Panel content;
 
-        var tag =
-            new TextBlock
-            {
-                Text = ArchitectureData.CategoryLabels[node.Cat],
-                FontSize = 9,
-                FontWeight = FontWeights.Bold,
-                Foreground = _textMutedBrush,
-                Opacity = 0.8,
-                TextAlignment = TextAlignment.Center,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 2)
-            };
+        if (node.Fields != null)
+        {
+            content = BuildEntityTableContent(node, displayLabel);
+        }
+        else
+        {
+            var stripe =
+                new Border
+                {
+                    Width = 4,
+                    Background = new SolidColorBrush(CategoryColor(node.Cat)),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch
+                };
 
-        var label =
-            new TextBlock
-            {
-                Text = displayLabel,
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                TextAlignment = TextAlignment.Center,
-                Foreground = _textPrimaryBrush
-            };
+            var tag =
+                new TextBlock
+                {
+                    Text = ArchitectureData.CategoryLabels[node.Cat],
+                    FontSize = 9,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = _textMutedBrush,
+                    Opacity = 0.8,
+                    TextAlignment = TextAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 2)
+                };
 
-        var content =
-            new StackPanel
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8, 6, 8, 6)
-            };
+            var label =
+                new TextBlock
+                {
+                    Text = displayLabel,
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    TextAlignment = TextAlignment.Center,
+                    Foreground = _textPrimaryBrush
+                };
 
-        content.Children.Add(tag);
-        content.Children.Add(label);
+            var labelStack =
+                new StackPanel
+                {
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(8, 6, 8, 6)
+                };
 
-        var grid = new Grid();
+            labelStack.Children.Add(tag);
+            labelStack.Children.Add(label);
 
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid.SetColumn(stripe, 0);
-        Grid.SetColumn(content, 1);
-        grid.Children.Add(stripe);
-        grid.Children.Add(content);
+            var grid = new Grid();
+
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(stripe, 0);
+            Grid.SetColumn(labelStack, 1);
+            grid.Children.Add(stripe);
+            grid.Children.Add(labelStack);
+
+            content = grid;
+        }
 
         var hasDetail = node.DetailOptions != null || node.Detail != null;
 
@@ -257,16 +268,16 @@ public partial class ArchitectureView
             {
                 Width = node.W,
                 Height = node.H,
-                CornerRadius = new CornerRadius(10),
+                CornerRadius = new CornerRadius(node.Fields != null ? 4 : 10),
                 BorderBrush = _borderBrush,
                 BorderThickness = new Thickness(1),
-                Background = Tint(CategoryColor(node.Cat), 0.10),
+                Background = node.Fields != null ? _surfaceBrush : Tint(CategoryColor(node.Cat), 0.10),
                 Cursor = Cursors.Hand,
                 ToolTip = node.DetailOptions != null
                     ? "Clic droit pour choisir une vue détaillée"
                     : node.Detail != null ? "Clic droit pour voir le détail AWS" : null,
                 ClipToBounds = true,
-                Child = grid
+                Child = content
             };
 
         Canvas.SetLeft(border, node.X);
@@ -294,6 +305,73 @@ public partial class ArchitectureView
         _nodeElements[node.Id] = border;
 
         return border;
+    }
+
+    // ERD-style entity box: a header bar (entity/table name) over one row
+    // per field, key fields bolded -- used instead of the plain
+    // category-tag/label layout when the node carries Fields.
+    private Grid
+    BuildEntityTableContent(
+        ArchNode node,
+        string displayLabel)
+    {
+        var grid = new Grid();
+
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        foreach (var _ in node.Fields!)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
+        var header =
+            new Border
+            {
+                Background = Tint(CategoryColor(node.Cat), 0.35),
+                BorderBrush = _borderBrush,
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(8, 5, 8, 5),
+                Child =
+                    new TextBlock
+                    {
+                        Text = displayLabel,
+                        FontSize = 12,
+                        FontWeight = FontWeights.Bold,
+                        TextAlignment = TextAlignment.Center,
+                        TextWrapping = TextWrapping.Wrap,
+                        Foreground = _textPrimaryBrush
+                    }
+            };
+
+        Grid.SetRow(header, 0);
+        grid.Children.Add(header);
+
+        for (var i = 0; i < node.Fields!.Count; i++)
+        {
+            var field = node.Fields[i];
+
+            var row =
+                new Border
+                {
+                    BorderBrush = _borderBrush,
+                    BorderThickness = new Thickness(0, 0, 0, i == node.Fields.Count - 1 ? 0 : 1),
+                    Padding = new Thickness(8, 4, 8, 4),
+                    Child =
+                        new TextBlock
+                        {
+                            Text = field.Name,
+                            FontSize = 11,
+                            FontWeight = field.IsKey ? FontWeights.Bold : FontWeights.Normal,
+                            Foreground = _textPrimaryBrush,
+                            TextWrapping = TextWrapping.Wrap
+                        }
+                };
+
+            Grid.SetRow(row, i + 1);
+            grid.Children.Add(row);
+        }
+
+        return grid;
     }
 
     // One "Voir le détail ... ->" entry per DetailOptions choice, or a
@@ -375,6 +453,16 @@ public partial class ArchitectureView
         Stage.Children.Add(path);
         Stage.Children.Add(arrow);
 
+        if (!string.IsNullOrWhiteSpace(edge.FromCardinality))
+        {
+            AddCardinalityLabel(edge.FromCardinality!, points[0], points[1]);
+        }
+
+        if (!string.IsNullOrWhiteSpace(edge.ToCardinality))
+        {
+            AddCardinalityLabel(edge.ToCardinality!, points[^1], points[^2]);
+        }
+
         var displayLabel =
             labels.TryGetValue(EdgeLabelKey(edge), out var custom) && !string.IsNullOrWhiteSpace(custom)
                 ? custom
@@ -413,6 +501,47 @@ public partial class ArchitectureView
         {
             Stage.Children.Add(BuildEndpointHandle(edge, isFromEnd: false, toAnchor, fromAnchor, NodeRect(toNode), path, arrow));
         }
+    }
+
+    // ERD cardinality marker: small text planted just inside one endpoint
+    // of an edge, nudged off the line itself -- the textual stand-in for a
+    // crow's-foot tick/circle/fork, used by ArchEdge.From/ToCardinality.
+    private void
+    AddCardinalityLabel(
+        string text,
+        (double X, double Y) nearPoint,
+        (double X, double Y) towardPoint)
+    {
+        var dir = new Vector(towardPoint.X - nearPoint.X, towardPoint.Y - nearPoint.Y);
+
+        if (dir.Length < 0.001)
+        {
+            return;
+        }
+
+        dir.Normalize();
+
+        var perp = new Vector(-dir.Y, dir.X);
+        var anchor =
+            new Point(
+                nearPoint.X + dir.X * 16 + perp.X * 9,
+                nearPoint.Y + dir.Y * 16 + perp.Y * 9);
+
+        var label =
+            new TextBlock
+            {
+                Text = text,
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = _textSecondaryBrush
+            };
+
+        label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+        Canvas.SetLeft(label, anchor.X - label.DesiredSize.Width / 2);
+        Canvas.SetTop(label, anchor.Y - label.DesiredSize.Height / 2);
+
+        Stage.Children.Add(label);
     }
 
     // Which of an edge's Points to actually draw: the diagram's own

@@ -45,6 +45,11 @@ public sealed class ArchNode
     // right-click offers one menu entry per option instead of the single
     // Detail/DetailSelect pair above, which can only point at one place.
     public IReadOnlyList<ArchDetailOption>? DetailOptions { get; init; }
+
+    // When set, the node renders as an ERD-style database table (header +
+    // one row per field, key fields bolded) instead of the plain
+    // category-tag/label box used by every flow/pipeline diagram.
+    public IReadOnlyList<ArchField>? Fields { get; init; }
 }
 
 // One entry in a node's or description's DetailOptions list -- see there.
@@ -53,6 +58,15 @@ public sealed class ArchDetailOption
     public required string Label { get; init; }
     public required string Detail { get; init; }
     public string? DetailSelect { get; init; }
+}
+
+// One row of an ERD-style entity node (ArchNode.Fields): a database table's
+// own field name, bolded in the rendered box when it is that table's
+// (primary) key.
+public sealed class ArchField
+{
+    public required string Name { get; init; }
+    public bool IsKey { get; init; }
 }
 
 public sealed class ArchEdge
@@ -82,6 +96,14 @@ public sealed class ArchEdge
     // such as which raw SILR1 table feeds which SILR2 one. Null uses the
     // default muted stroke.
     public string? Color { get; init; }
+
+    // ERD cardinality markers (e.g. "1", "0..1", "1..N", "0..N"), rendered
+    // as small text right next to each endpoint -- the textual equivalent
+    // of a crow's-foot notation's tick/circle/fork, used by ERD-style
+    // diagrams (entity nodes with Fields) only. From/To follow the same
+    // ends as the edge's own From/To node ids.
+    public string? FromCardinality { get; init; }
+    public string? ToCardinality { get; init; }
 }
 
 public sealed class ArchDiagram
@@ -168,6 +190,7 @@ public static class ArchitectureData
         ["sil"] = "sil2_session",
         ["kubapay"] = "kp_webhook",
         ["kubapay_export"] = "kpe_generation",
+        ["openpayment_emv"] = "op_micropayments",
         ["fine_settlement"] = "fs_fraudapi",
         ["titan_files"] = "tf_kuba",
         ["sepa_direct_debit"] = "sdd_directdebit",
@@ -809,7 +832,7 @@ public static class ArchitectureData
             new() { Id = "kpe_contract", X = 250, Y = 150, W = 220, H = 100, Cat = ArchCategory.Source, Label = "Contrat-Média\nContract, Media, Usage" },
             new() { Id = "kpe_exploitation", X = 500, Y = 150, W = 220, H = 100, Cat = ArchCategory.Source, Label = "Exploitation\nUser, Session, Validation, Inspection" },
             new() { Id = "kpe_finance", X = 750, Y = 150, W = 220, H = 100, Cat = ArchCategory.Source, Label = "Finance\nOrder, Régularisation, Prélèvement, CB" },
-            new() { Id = "kpe_openpayment", X = 1000, Y = 150, W = 230, H = 100, Cat = ArchCategory.Source, Label = "Openpayment\nMicropayments, Authorisations, Settlements" },
+            new() { Id = "kpe_openpayment", X = 1000, Y = 150, W = 230, H = 100, Cat = ArchCategory.Source, Label = "Openpayment\nMicropayments, Authorisations, Settlements", Detail = "openpayment_emv" },
             new() { Id = "kpe_generation", X = 490, Y = 320, W = 320, H = 110, Cat = ArchCategory.Hub, Label = "Génération quotidienne\nCSV versionné (complet ou différentiel)" },
             new() { Id = "kpe_s3", X = 560, Y = 480, W = 220, H = 90, Cat = ArchCategory.Integration, Label = "S3 partenaire\n(bucket dédié par tenant)" },
             new() { Id = "kpe_partner", X = 560, Y = 620, W = 220, H = 90, Cat = ArchCategory.Partner, Label = "Partenaire\n(import à sa charge)" }
@@ -823,6 +846,104 @@ public static class ArchitectureData
             new() { From = "kpe_openpayment", To = "kpe_generation", Points = Pts((1115,250),(1115,266),(770,266),(770,320)) },
             new() { From = "kpe_generation", To = "kpe_s3", Points = Pts((670,430),(670,480)), Label = "<tenant>_<flux>_v<version>_<seq>_<date>.csv", LabelX = 670, LabelY = 455, PinLabel = true },
             new() { From = "kpe_s3", To = "kpe_partner", Points = Pts((670,570),(670,620)), Label = "import (ordre de séquence à respecter)", LabelX = 670, LabelY = 595, PinLabel = true }
+        }
+    };
+
+    // Openpayment (tap EMV) detailed data model -- sourced from the ERD the
+    // user shared (Stoplight doc "Architecture et règles de gestion des
+    // données Open Payment", page not fetchable from here: 404 on the
+    // public link, likely auth-gated). Field lists and the 7 entities are
+    // read directly off that diagram. Cardinalities are only set
+    // (FromCardinality/ToCardinality = "1"/"N") on the two joins where the
+    // ERD itself shows the shared field bolded (= primary key) on exactly
+    // one side -- micropayments.micropayment_id, feeding both
+    // micropaymentdevicetransactions and micropaymentadjustements. The
+    // other three joins (aggregation_id, funding_source_vault_id,
+    // funding_source_id) show no bolded owner on either side in the
+    // source image, so their one/many direction isn't asserted here --
+    // à confirmer auprès de l'utilisateur si besoin.
+    private static ArchDiagram BuildOpenpaymentEmv() => new()
+    {
+        Key = "openpayment_emv",
+        Title = "Openpayment (EMV) — modèle détaillé",
+        W = 1700,
+        H = 660,
+        Nodes = new List<ArchNode>
+        {
+            new()
+            {
+                Id = "op_devicetransactions", X = 40, Y = 40, W = 300, H = 88, Cat = ArchCategory.Source,
+                Label = "devicetransactions",
+                Fields = new List<ArchField>
+                {
+                    new() { Name = "littlepay_transaction_id" },
+                    new() { Name = "device_transaction_id", IsKey = true }
+                }
+            },
+            new()
+            {
+                Id = "op_micropaymentdevicetransactions", X = 420, Y = 40, W = 320, H = 88, Cat = ArchCategory.Source,
+                Label = "micropaymentdevicetransactions",
+                Fields = new List<ArchField>
+                {
+                    new() { Name = "littlepay_transaction_id" },
+                    new() { Name = "micropayment_id" }
+                }
+            },
+            new()
+            {
+                Id = "op_micropayments", X = 420, Y = 220, W = 320, H = 116, Cat = ArchCategory.Hub,
+                Label = "micropayments",
+                Fields = new List<ArchField>
+                {
+                    new() { Name = "micropayment_id", IsKey = true },
+                    new() { Name = "aggregation_id" },
+                    new() { Name = "funding_source_vault_id" }
+                }
+            },
+            new()
+            {
+                Id = "op_micropaymentadjustements", X = 860, Y = 220, W = 300, H = 60, Cat = ArchCategory.Source,
+                Label = "micropaymentadjustements",
+                Fields = new List<ArchField> { new() { Name = "micropayment_id" } }
+            },
+            new()
+            {
+                Id = "op_authorisations", X = 860, Y = 320, W = 300, H = 60, Cat = ArchCategory.Source,
+                Label = "authorisations",
+                Fields = new List<ArchField> { new() { Name = "aggregation_id" } }
+            },
+            new()
+            {
+                Id = "op_customerfundingsource", X = 860, Y = 460, W = 300, H = 88, Cat = ArchCategory.Source,
+                Label = "customerfundingsource",
+                Fields = new List<ArchField>
+                {
+                    new() { Name = "funding_source_vault_id" },
+                    new() { Name = "funding_source_id" }
+                }
+            },
+            new()
+            {
+                Id = "op_settlements", X = 1300, Y = 330, W = 300, H = 116, Cat = ArchCategory.Source,
+                Label = "settlements",
+                Fields = new List<ArchField>
+                {
+                    new() { Name = "settlement_id", IsKey = true },
+                    new() { Name = "aggregation_id" },
+                    new() { Name = "funding_source_id" }
+                }
+            }
+        },
+        Edges = new List<ArchEdge>
+        {
+            new() { From = "op_devicetransactions", To = "op_micropaymentdevicetransactions", Points = Pts((340,84),(420,84)), Label = "littlepay_transaction_id" },
+            new() { From = "op_micropaymentdevicetransactions", To = "op_micropayments", Points = Pts((580,128),(580,220)), Label = "micropayment_id", FromCardinality = "N", ToCardinality = "1" },
+            new() { From = "op_micropayments", To = "op_micropaymentadjustements", Points = Pts((740,278),(800,278),(800,250),(860,250)), Label = "micropayment_id", FromCardinality = "1", ToCardinality = "N" },
+            new() { From = "op_micropayments", To = "op_authorisations", Points = Pts((740,278),(810,278),(810,350),(860,350)), Label = "aggregation_id" },
+            new() { From = "op_micropayments", To = "op_customerfundingsource", Points = Pts((740,278),(820,278),(820,504),(860,504)), Label = "funding_source_vault_id" },
+            new() { From = "op_authorisations", To = "op_settlements", Points = Pts((1160,350),(1230,350),(1230,388),(1300,388)), Label = "aggregation_id" },
+            new() { From = "op_customerfundingsource", To = "op_settlements", Points = Pts((1160,504),(1240,504),(1240,388),(1300,388)), Label = "funding_source_id" }
         }
     };
 
@@ -1691,6 +1812,7 @@ public static class ArchitectureData
         ["sil"] = BuildSil(),
         ["kubapay"] = BuildKubapay(),
         ["kubapay_export"] = BuildKubapayExport(),
+        ["openpayment_emv"] = BuildOpenpaymentEmv(),
         ["fine_settlement"] = BuildFineSettlement(),
         ["titan_files"] = BuildTitanFiles(),
         ["sepa_direct_debit"] = BuildSepaDirectDebit(),
@@ -1889,7 +2011,14 @@ public static class ArchitectureData
         ["kpe_contract"] = new() { Cat = ArchCategory.Source, Title = "Contrat-Média", Text = "Flux du domaine Contrat-Média : Contract, Media (distribution d'un contrat sur un média, lien media_serial_number), ContractUsage (validations, lien contract_serial_number) et ContractDistribution." },
         ["kpe_exploitation"] = new() { Cat = ArchCategory.Source, Title = "Exploitation", Text = "Flux du domaine Exploitation : User (agent), Session (lien internal_user_id), Validation localisée/nominative (lien internal_session_id), Inspection (contrôle), et des relevés de caisse agent (agent_account_statements)." },
         ["kpe_finance"] = new() { Cat = ArchCategory.Source, Title = "Finance", Text = "Flux du domaine Finance : Order, OrderedProduct, MeansOfPayment, Regularization (ventes) ; DirectDebitFile/Installment/Payment/Unpaid/UnpaidSettlement (prélèvement automatique) ; BankCardPaymentDetails (paiement bancaire)." },
-        ["kpe_openpayment"] = new() { Cat = ArchCategory.Source, Title = "Openpayment", Text = "Flux du tap EMV (Open Payment) : Device Transactions, Micropayment Device Transactions, Micropayments, Micropayment Adjustements, Authorisations, Settlements, Customer Funding Source." },
+        ["kpe_openpayment"] = new() { Cat = ArchCategory.Source, Title = "Openpayment", Detail = "openpayment_emv", Text = "Flux du tap EMV (Open Payment) : Device Transactions, Micropayment Device Transactions, Micropayments, Micropayment Adjustements, Authorisations, Settlements, Customer Funding Source. Voir le détail pour le modèle de données complet (ERD)." },
+        ["op_devicetransactions"] = new() { Cat = ArchCategory.Source, Title = "devicetransactions", Text = "Transaction brute du tap EMV sur le device (eO). Clé : device_transaction_id. Porte aussi littlepay_transaction_id, qui la relie à micropaymentdevicetransactions." },
+        ["op_micropaymentdevicetransactions"] = new() { Cat = ArchCategory.Source, Title = "micropaymentdevicetransactions", Text = "Table de liaison entre une devicetransactions (via littlepay_transaction_id) et le micropayments qui en résulte (via micropayment_id) -- un même micropayment pouvant regrouper plusieurs transactions device." },
+        ["op_micropayments"] = new() { Cat = ArchCategory.Hub, Title = "micropayments", Text = "Micropaiement EMV : clé micropayment_id. Porte aggregation_id (regroupement vers authorisations/settlements) et funding_source_vault_id (vers le moyen de paiement du client, customerfundingsource)." },
+        ["op_micropaymentadjustements"] = new() { Cat = ArchCategory.Source, Title = "micropaymentadjustements", Text = "Ajustement (correction) d'un micropayments existant, référencé par micropayment_id." },
+        ["op_authorisations"] = new() { Cat = ArchCategory.Source, Title = "authorisations", Text = "Autorisation bancaire, rattachée à un regroupement de micropayments via aggregation_id." },
+        ["op_customerfundingsource"] = new() { Cat = ArchCategory.Source, Title = "customerfundingsource", Text = "Moyen de paiement (source de financement) du client : référencé depuis micropayments par funding_source_vault_id, et relié à settlements par funding_source_id." },
+        ["op_settlements"] = new() { Cat = ArchCategory.Source, Title = "settlements", Text = "Règlement bancaire (clé settlement_id), rattaché à la fois à une autorisation (aggregation_id) et à un moyen de paiement (funding_source_id)." },
         ["kpe_generation"] = new() { Cat = ArchCategory.Hub, Title = "Génération quotidienne", Text = "Par flux, à une heure paramétrable : fichier CSV avec en-tête (séparateur « ; », UTF-8, saut de ligne LF), nommé <tenant>_<flux>_v<version>_<seq>_<date>.csv. Limité à 50 Mo ou 100 000 lignes (au-delà, plusieurs fichiers numérotés). Deux modes selon ce que permet le flux : complet (le dossier est vidé puis rechargé en entier) ou différentiel/incrémental (nouveautés depuis le dernier export -- date de modification pour un référentiel, date d'intégration pour du transactionnel). En cas d'échec, un rejeu est possible : la numérotation reprend alors après le dernier fichier généré. Alimenté par l'ensemble du système billettique -- aucun composant source unique n'est confirmé ici pour chaque domaine." },
         ["kpe_s3"] = new() { Cat = ArchCategory.Integration, Title = "S3 partenaire", Text = "Bucket S3 dédié au partenaire, par tenant_id. Fichiers conservés 30 jours. Pas de cloisonnement par société billettique : à la charge du partenaire." },
         ["kpe_partner"] = new() { Cat = ArchCategory.Partner, Title = "Partenaire", Text = "Importe les fichiers à sa discrétion (peut ignorer certains flux). Responsable de l'ordre d'intégration -- par numéro de séquence croissant dans le nom du fichier -- et donc de la cohérence des données qui en résulte." },
