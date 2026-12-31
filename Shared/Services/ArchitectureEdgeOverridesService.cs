@@ -32,6 +32,15 @@ public sealed class ArchEdgeOverride
 {
     public required ArchEdgeAnchor From { get; init; }
     public required ArchEdgeAnchor To { get; init; }
+
+    // Only ever set for a PinLabel edge whose attached card has been
+    // dragged: a pinned label's position is an absolute point, independent
+    // of the edge's own path, so it doesn't otherwise move when a card
+    // drag re-anchors that path -- translating it here keeps it where it
+    // sat relative to the card that moved, instead of looking detached
+    // from the line it annotates. Null for every other edge.
+    public double? LabelX { get; init; }
+    public double? LabelY { get; init; }
 }
 
 // Persists edge-endpoint drags from the Architecture module's diagram

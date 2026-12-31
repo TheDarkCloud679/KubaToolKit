@@ -73,6 +73,13 @@ public partial class ArchitectureView
         public required bool NodeIsFrom { get; init; }
         public required (ArchEdgeSide Side, Point Point) MovedAnchor { get; init; }
         public required (ArchEdgeSide Side, Point Point) OtherAnchor { get; init; }
+
+        // Only set for a PinLabel edge: its label position before the
+        // drag (its own override, if a previous drag already translated
+        // it, otherwise its hardcoded LabelX/Y), translated by the same
+        // delta as the card so the annotation stays where it sat relative
+        // to it instead of snapping back to an increasingly stale spot.
+        public Point? StartLabel { get; init; }
     }
 
     // State for an in-progress drag of a whole card. A plain click (no
@@ -505,7 +512,8 @@ public partial class ArchitectureView
                     Visual = visual,
                     NodeIsFrom = nodeIsFrom,
                     MovedAnchor = nodeIsFrom ? fromAnchor : toAnchor,
-                    OtherAnchor = nodeIsFrom ? toAnchor : fromAnchor
+                    OtherAnchor = nodeIsFrom ? toAnchor : fromAnchor,
+                    StartLabel = edge.PinLabel ? EffectivePinnedLabelPosition(edge) : null
                 });
         }
 
@@ -519,10 +527,12 @@ public partial class ArchitectureView
         };
     }
 
-    // Live feedback while the mouse is still down: moves the card and
-    // reroutes whatever touches it, but doesn't persist anything yet --
-    // labels and drag handles are left wherever they were until the drop,
-    // which repaints everything correctly in one pass (CommitNodeDrag).
+    // Live feedback while the mouse is still down: moves the card,
+    // reroutes whatever touches it, and drags along any pinned label
+    // (the only kind that doesn't already derive from the path), but
+    // doesn't persist anything yet -- drag handles and auto-placed labels
+    // are left wherever they were until the drop, which repaints
+    // everything correctly in one pass (CommitNodeDrag).
     private void
     UpdateNodeDrag(
         NodeDragState drag,
@@ -557,6 +567,19 @@ public partial class ArchitectureView
             var prev = route[^2];
 
             affected.Visual.Arrow.Points = BuildArrowheadPoints(new Point(last.X, last.Y), new Point(prev.X, prev.Y));
+
+            // A pinned label doesn't derive from the path at all (unlike
+            // the auto-placed kind, which CommitNodeDrag's final
+            // RenderView recomputes correctly from the new route anyway),
+            // so it has to be moved explicitly here or it would otherwise
+            // sit frozen in place while its line slides out from under it.
+            if (affected.StartLabel is { } startLabel && affected.Visual.Label is { } labelBorder)
+            {
+                var labelCenter = new Point(startLabel.X + delta.X, startLabel.Y + delta.Y);
+
+                Canvas.SetLeft(labelBorder, labelCenter.X - labelBorder.Width / 2);
+                Canvas.SetTop(labelBorder, labelCenter.Y - labelBorder.Height / 2);
+            }
         }
     }
 
@@ -589,11 +612,17 @@ public partial class ArchitectureView
             var fromAnchor = affected.NodeIsFrom ? (Side: affected.MovedAnchor.Side, Point: movedPoint) : affected.OtherAnchor;
             var toAnchor = affected.NodeIsFrom ? affected.OtherAnchor : (Side: affected.MovedAnchor.Side, Point: movedPoint);
 
+            var labelPoint = affected.StartLabel is { } startLabel
+                ? new Point(startLabel.X + delta.X, startLabel.Y + delta.Y)
+                : (Point?)null;
+
             var overrideValue =
                 new ArchEdgeOverride
                 {
                     From = new ArchEdgeAnchor { Side = fromAnchor.Side, X = fromAnchor.Point.X, Y = fromAnchor.Point.Y },
-                    To = new ArchEdgeAnchor { Side = toAnchor.Side, X = toAnchor.Point.X, Y = toAnchor.Point.Y }
+                    To = new ArchEdgeAnchor { Side = toAnchor.Side, X = toAnchor.Point.X, Y = toAnchor.Point.Y },
+                    LabelX = labelPoint?.X,
+                    LabelY = labelPoint?.Y
                 };
 
             var key = EdgeOverrideKey(affected.Edge);
@@ -884,6 +913,18 @@ public partial class ArchitectureView
         ArchEdge edge) =>
         $"{_currentView}|{EdgeLabelKey(edge)}";
 
+    // A PinLabel edge's label normally sits at its own hardcoded LabelX/Y,
+    // independent of the edge's path -- but once a card drag has
+    // translated it (see CommitNodeDrag), that override takes precedence
+    // so the label stays where it sat relative to the card that moved
+    // instead of snapping back to its original, now-stale spot.
+    private Point
+    EffectivePinnedLabelPosition(
+        ArchEdge edge) =>
+        _edgeOverrides.TryGetValue(EdgeOverrideKey(edge), out var ov) && ov.LabelX.HasValue && ov.LabelY.HasValue
+            ? new Point(ov.LabelX.Value, ov.LabelY.Value)
+            : new Point(edge.LabelX, edge.LabelY);
+
     private Rect
     NodeRect(
         ArchNode node)
@@ -1143,11 +1184,19 @@ public partial class ArchitectureView
 
                 var key = EdgeOverrideKey(drag.Edge);
 
+                // Carries forward a label position a card drag may already
+                // have translated for this edge (see CommitNodeDrag) --
+                // re-anchoring just one endpoint here shouldn't silently
+                // drop that.
+                _edgeOverrides.TryGetValue(key, out var existingOverride);
+
                 var value =
                     new ArchEdgeOverride
                     {
                         From = new ArchEdgeAnchor { Side = finalFrom.Side, X = finalFrom.Point.X, Y = finalFrom.Point.Y },
-                        To = new ArchEdgeAnchor { Side = finalTo.Side, X = finalTo.Point.X, Y = finalTo.Point.Y }
+                        To = new ArchEdgeAnchor { Side = finalTo.Side, X = finalTo.Point.X, Y = finalTo.Point.Y },
+                        LabelX = existingOverride?.LabelX,
+                        LabelY = existingOverride?.LabelY
                     };
 
                 _edgeOverridesService.SetOverride(key, value);
@@ -1259,7 +1308,7 @@ public partial class ArchitectureView
     {
         if (edge.PinLabel)
         {
-            return new Point(edge.LabelX, edge.LabelY);
+            return EffectivePinnedLabelPosition(edge);
         }
 
         var (anchor, direction) = PathMidpoint(points);
